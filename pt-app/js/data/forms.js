@@ -88,6 +88,8 @@ export const FORMS = [
       { id: 'h1', type: 'heading', label: 'Work and daily life' },
       { id: 'occupation', type: 'text', label: 'Occupation' },
       { id: 'workType', type: 'select', label: 'Your day is mostly…', options: ['Sitting', 'Standing', 'Active / manual work', 'Shift work', 'Not working / retired'] },
+      { id: 'travel', type: 'select', label: 'How do you get to and from work?', options: ['Car', 'Public transport', 'Walk', 'Cycle', 'Mix of these', 'Work from home', 'Not applicable'] },
+      { id: 'outside', type: 'textarea', label: 'How active are you outside work? (housework, kids, dog walks, hobbies, DIY)' },
       { id: 'steps', type: 'select', label: 'Daily activity', options: ['Sedentary (under 5,000 steps)', 'Lightly active (5,000–7,500)', 'Active (7,500–10,000)', 'Very active (10,000+)'] },
       { id: 'h2', type: 'heading', label: 'Sleep and stress' },
       { id: 'sleep', type: 'number', label: 'Average sleep (hours per night)', step: 0.5, min: 0, max: 14 },
@@ -99,9 +101,13 @@ export const FORMS = [
       { id: 'water', type: 'select', label: 'Water / fluids per day', options: ['Under 1 litre', '1–1.5 litres', '1.5–2 litres', 'Over 2 litres'] },
       { id: 'diet', type: 'textarea', label: 'Typical day of eating', placeholder: 'Breakfast, lunch, dinner, snacks, drinks…' },
       { id: 'h4', type: 'heading', label: 'Exercise history' },
-      { id: 'current', type: 'textarea', label: 'Current activity (what, how often)' },
+      { id: 'active', type: 'yesno', label: 'Are you doing any physical activity at the moment?' },
+      { id: 'activityTypes', type: 'multi', label: 'What kind?', options: ['Team sport', 'Individual sport', 'Gym', 'Running', 'Cycling', 'Swimming', 'Classes', 'Walking', 'Home workouts', 'Other'], showIf: v => v.active === 'yes' },
+      { id: 'frequency', type: 'number', label: 'Sessions per week', min: 0, max: 21, showIf: v => v.active === 'yes' },
+      { id: 'current', type: 'textarea', label: 'What does it involve? (type, how long, how hard)', showIf: v => v.active === 'yes' },
       { id: 'previous', type: 'textarea', label: 'Previous exercise or sport (good and bad experiences)' },
       { id: 'injuries', type: 'textarea', label: 'Past injuries or operations' },
+      { id: 'prefs', type: 'multi', label: 'Exercise preferences', options: ['Free weights', 'Machines', 'Cardio machines', 'Bodyweight / home', 'Classes / group', 'Outdoors', 'Sport / games', 'Mind-body (yoga, Pilates)', 'Train alone', 'Train with others', 'Short, intense sessions', 'Longer, steady sessions'] },
       { id: 'likes', type: 'text', label: 'Activities you enjoy' },
       { id: 'dislikes', type: 'text', label: 'Activities you dislike' },
       { id: 'h5', type: 'heading', label: 'Practicalities' },
@@ -202,12 +208,45 @@ export const FORMS = [
     id: 'goals', title: 'Goals', step: 'SMART goal setting', custom: true,
     description: 'Goal-setting consultation, then SMART goals for the short, medium and long term.',
     fields: [
+      { id: 'h0', type: 'heading', label: 'Client' },
       { id: 'primary', type: 'select', label: 'Main goal', options: ['Fat loss', 'Muscle gain', 'Strength', 'General fitness and health', 'Sport performance', 'Rehab / pain-free movement', 'Manage a health condition', 'Event (e.g. 10 km, wedding)', 'Other'] },
+      { id: 'achieve', type: 'textarea', label: 'Reasons for starting a programme, and what you would like to achieve' },
       { id: 'why', type: 'textarea', label: 'Why does this matter to you? (the "R" in SMART)' },
       { id: 'success', type: 'textarea', label: 'What will success look and feel like?' },
       { id: 'reward', type: 'text', label: 'Rewards for milestones (optional)' },
+      { id: 'h1', type: 'heading', label: 'Trainer: motivation and adherence plan' },
+      { id: 'fromLifestyle', type: 'computed', label: 'From the lifestyle questionnaire', compute: (v, c) => {
+        const l = c?.forms?.lifestyle?.values; if (!l) return 'Complete the lifestyle questionnaire first';
+        const parts = [];
+        if (l.barriers?.length) parts.push('Barriers: ' + l.barriers.join(', '));
+        if (l.prefs?.length) parts.push('Prefers: ' + l.prefs.join(', '));
+        if (l.likes) parts.push('Enjoys: ' + l.likes);
+        if (l.stage) parts.push('Stage: ' + l.stage.split(':')[0]);
+        return parts.join(' · ') || 'No barriers or preferences recorded';
+      } },
+      { id: 'barrierPlan', type: 'textarea', label: 'Strategy to help the client overcome their barriers', placeholder: 'e.g. Time: 3 × 40-minute sessions planned around the shift rota; a 20-minute home plan for busy weeks' },
+      { id: 'prefsPlan', type: 'textarea', label: 'How their exercise preferences are built into the programme (motivation and adherence)', placeholder: 'e.g. Enjoys free weights and training with a friend: compound lifts each session, a partner session on Saturdays' },
+      { id: 'responsibility', type: 'textarea', label: 'How you will encourage personal responsibility and help them build their own motivation strategy', placeholder: 'e.g. Client logs sessions in a diary, sets next week’s targets at each check-in, plans one solo session a week' },
+      { id: 'behaviour', type: 'multi', label: 'Behaviour change approaches you will use', options: ['Goal setting and review', 'Self-monitoring (diary, app, steps)', 'Feedback and praise', 'Decisional balance (pros and cons)', 'Motivational interviewing', 'Action and coping planning', 'Social support / buddy', 'Rewards for milestones', 'Prompts and reminders', 'Education (why it matters)', 'Building confidence (self-efficacy)', 'Relapse prevention plan', 'Written agreement / contract'] },
+      { id: 'behaviourNotes', type: 'textarea', label: 'How you will use them' },
     ],
   },
 ];
+
+/** Review plan and sign-off, shown under the SMART goals (not an onboarding step of its own). */
+export const GOAL_REVIEW = {
+  id: 'goalReview', title: 'Review and sign-off',
+  fields: [
+    { id: 'info', type: 'info', label: 'How will you review and revise each set of goals? Say when you will check, what you will measure, and what you will change if the client is ahead or behind.' },
+    { id: 'reviewShort', type: 'textarea', label: 'Short-term goals', placeholder: 'e.g. Weekly check-ins on the session log and how they feel. If all sessions are hit in 4 weeks, add a session; if not, review the reasons.' },
+    { id: 'reviewMedium', type: 'textarea', label: 'Medium-term goals', placeholder: 'e.g. Re-test 8RM at weeks 6 and 12, weekly weight and steps. If progress is slow, adjust intensity, programme or nutrition.' },
+    { id: 'reviewLong', type: 'textarea', label: 'Long-term goals', placeholder: 'e.g. Re-measure body fat and weight. On track: keep going or set harder goals. Off track: agree a more realistic target.' },
+    { id: 'h1', type: 'heading', label: 'Sign-off' },
+    { id: 'trainerSig', type: 'signature', label: 'Trainer signature' },
+    { id: 'trainerDate', type: 'date', label: 'Date', default: 'today' },
+    { id: 'clientSig', type: 'signature', label: 'Client signature' },
+    { id: 'clientDate', type: 'date', label: 'Date', default: 'today' },
+  ],
+};
 
 export const FORM_BY_ID = Object.fromEntries(FORMS.map(f => [f.id, f]));

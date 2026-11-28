@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { FORMS, FORM_BY_ID } from '../data/forms.js';
+import { FORMS, FORM_BY_ID, GOAL_REVIEW, bmi } from '../data/forms.js';
 import { screening, onboarding } from '../data/screening.js';
 import { EXERCISES } from '../data/exercises.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
@@ -31,6 +31,7 @@ export function render(ctx) {
   if (!section || section === 'overview') return renderOverview(sub, client);
   if (section === 'notes') return renderNotes(sub, client);
   if (section === 'goals') return renderGoals(sub, client);
+  if (section === 'summary') return renderSummary(sub, client);
   const form = FORM_BY_ID[section];
   if (form) return renderForm(sub, client, form);
   body.append(h('<p class="empty">Unknown section.</p>'));
@@ -118,6 +119,7 @@ function renderOverview(ctx, c) {
           ${ob.map(s => `<li class="${s.done ? 'done' : ''}"><a href="#/clients/${c.id}/${s.id}">${esc(s.title)}</a>${s.done ? `<span class="small muted">${s.savedAt ? fmtDate(s.savedAt) : 'done'}</span>` : ''}</li>`).join('')}
         </ol>
         ${next ? `<a class="btn primary block" style="margin-top:12px" href="#/clients/${c.id}/${next.id}">Next: ${esc(next.title)}</a>` : '<div class="banner ok" style="margin-top:12px">Onboarding complete</div>'}
+        <a class="btn block" style="margin-top:8px" href="#/clients/${c.id}/summary">Screening summary</a>
       </div>
     </div>
 
@@ -382,6 +384,64 @@ function renderGoals(ctx, client) {
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   draw();
+
+  const saved = client.forms.goalReview;
+  ctx.el.append(h(`<div class="stack narrow" style="margin-top:20px"><div class="section-title">3. Review plan and sign-off</div>
+    ${saved ? `<div class="banner ok">Last saved ${fmtDate(saved.savedAt)}</div>` : ''}</div>`));
+  const review = buildForm(GOAL_REVIEW, client, saved?.values || {}, 'Save review plan and signatures');
+  ctx.el.append(review.el);
+  review.el.addEventListener('submit', e => { e.preventDefault(); store.saveForm(client.id, 'goalReview', review.read()); toast('Review plan saved'); });
+  ctx.el.append(h(`<div class="stack narrow" style="margin-top:16px"><a class="btn block" href="#/clients/${client.id}/summary">View screening summary</a></div>`));
+}
+
+/* ================= Screening summary (printable) ================= */
+
+function renderSummary(ctx, c) {
+  const L = c.forms.lifestyle?.values || {}, G = c.forms.goals?.values || {}, R = c.forms.goalReview?.values || {}, A = c.forms.assessment?.values || {};
+  const list = v => Array.isArray(v) ? v.join(', ') : v;
+  const row = (label, v) => `<tr><th>${esc(label)}</th><td>${v ? esc(list(v)) : '<span class="muted">—</span>'}</td></tr>`;
+  const b = bmi(A.height, A.weight);
+  const goals = c.smartGoals || [];
+  const termRows = term => {
+    const gs = goals.filter(g => g.term === term && g.status !== 'Revised');
+    if (!gs.length) return `<tr><th>${term.split(' ')[0]}</th><td class="muted">No goal set</td></tr>`;
+    return gs.map((g, i) => `<tr><th>${i ? '' : term.split(' ')[0]}</th><td><strong>${esc(g.title)}</strong>
+      <div class="smart-lines"><div><b>S</b> ${esc(g.specific || '—')}</div>
+      <div><b>M</b> ${esc([g.measure, g.baseline && 'now ' + g.baseline, g.target && 'target ' + g.target].filter(Boolean).join(' · ') || '—')}</div>
+      <div><b>A</b> ${esc(g.achievable || '—')}${g.agreed ? ' (agreed)' : ''}</div>
+      <div><b>R</b> ${esc(g.relevant || '—')}</div>
+      <div><b>T</b> ${g.due ? fmtDate(g.due) : '—'}</div></div></td></tr>`).join('');
+  };
+  const sig = (label, img, date) => `<div class="sig-box"><div class="muted small">${label}</div>${img ? `<img src="${img}" alt="${label}">` : '<div class="muted">Not signed</div>'}<div class="small">Date: ${date ? fmtDate(date) : '—'}</div></div>`;
+
+  ctx.el.append(h(`<div class="stack summary">
+    <div class="btn-row no-print"><button type="button" class="btn primary" data-print>Print / save as PDF</button><a class="btn" href="#/clients/${c.id}/goals">Edit goals</a></div>
+    <section class="card"><h3>Client</h3><table class="sum"><tbody>
+      ${row('Name', c.name)}${row('Date of birth', c.dob ? fmtDate(c.dob) + ` (age ${ageFrom(c.dob)})` : '')}${row('Sex', c.sex)}
+    </tbody></table></section>
+    <section class="card"><h3>Physical activity screening</h3><table class="sum"><tbody>
+      ${row('Occupation', [L.occupation, L.workType].filter(Boolean).join(' · '))}
+      ${row('Travel to and from work', L.travel)}
+      ${row('Activity outside work', [L.outside, L.steps].filter(Boolean).join(' · '))}
+      ${row('Current physical activity', L.active === 'yes' ? [list(L.activityTypes), L.frequency && L.frequency + ' × per week', L.current].filter(Boolean).join(' · ') : L.active === 'no' ? 'None at present' : '')}
+      ${row('Exercise preferences', [list(L.prefs), L.likes && 'enjoys ' + L.likes, L.dislikes && 'dislikes ' + L.dislikes].filter(Boolean).join(' · '))}
+      ${row('Height / weight / BMI', [A.height && A.height + ' cm', A.weight && A.weight + ' kg', b && 'BMI ' + b.toFixed(1)].filter(Boolean).join(' · '))}
+    </tbody></table></section>
+    <section class="card"><h3>Goal setting</h3><table class="sum"><tbody>
+      ${row('Reasons and what they want to achieve', [G.primary, G.achieve, list(L.reasons)].filter(Boolean).join(' · '))}
+      ${row('Barriers to exercise', list(L.barriers))}
+      ${row('Strategy to overcome barriers', G.barrierPlan || L.strategies)}
+      ${row('Using their preferences for motivation and adherence', G.prefsPlan)}
+      ${row('Personal responsibility and own motivation strategy', G.responsibility)}
+      ${row('Behaviour change approaches', [list(G.behaviour), G.behaviourNotes].filter(Boolean).join(' · '))}
+    </tbody></table></section>
+    <section class="card"><h3>SMART goals</h3><table class="sum"><tbody>${termRows('Short term')}${termRows('Medium term')}${termRows('Long term')}</tbody></table></section>
+    <section class="card"><h3>Review and revise</h3><table class="sum"><tbody>
+      ${row('Short', R.reviewShort)}${row('Medium', R.reviewMedium)}${row('Long', R.reviewLong)}
+    </tbody></table>
+    <div class="sig-row">${sig('Trainer signature', R.trainerSig, R.trainerDate)}${sig('Client signature', R.clientSig, R.clientDate)}</div></section>
+  </div>`));
+  ctx.el.querySelector('[data-print]').addEventListener('click', () => window.print());
 }
 
 /* ================= Signature pad ================= */
