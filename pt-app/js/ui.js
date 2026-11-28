@@ -14,6 +14,7 @@ export function h(html) {
 export const chevron = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function toast(msg) {
+  document.querySelectorAll('.toast').forEach(o => o.remove());
   const t = h(`<div class="toast" role="status">${esc(msg)}</div>`);
   document.body.append(t);
   setTimeout(() => t.remove(), 2300);

@@ -3,8 +3,9 @@
 import * as exercises from './views/exercises.js';
 import * as knowledge from './views/knowledge.js';
 import * as clients from './views/clients.js';
+import * as calendar from './views/calendar.js';
 
-const routes = { exercises, knowledge, clients };
+const routes = { exercises, knowledge, clients, calendar };
 
 const viewEl = document.getElementById('view');
 const titleEl = document.getElementById('page-title');

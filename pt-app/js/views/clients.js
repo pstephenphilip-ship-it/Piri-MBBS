@@ -2,6 +2,7 @@ import * as store from '../store.js';
 import { FORMS, FORM_BY_ID, GOAL_REVIEW, bmi } from '../data/forms.js';
 import { screening, onboarding } from '../data/screening.js';
 import { EXERCISES } from '../data/exercises.js';
+import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
 
 const EX_NAME = Object.fromEntries(EXERCISES.map(e => [e.id, e.name]));
@@ -142,6 +143,19 @@ function renderOverview(ctx, c) {
       ${sc.avoid.size ? `<section><div class="section-title" style="margin-top:0">Exercises to avoid (${sc.avoid.size})</div><ul class="list">${exList(sc.avoid, 'danger')}</ul></section>` : ''}
       ${sc.caution.size ? `<section><details class="ex-more" ${sc.caution.size <= 6 ? 'open' : ''}><summary class="section-title" style="margin-top:0">Use with caution or modify (${sc.caution.size}) <span class="small">tap to ${sc.caution.size <= 6 ? 'hide' : 'show'}</span></summary><ul class="list">${exList(sc.caution, 'warn')}</ul></details></section>` : ''}
     </div>` : ''}
+
+    ${(() => {
+      const t = ymd(new Date());
+      const evs = store.listEvents().filter(e => e.clientId === c.id);
+      const up = evs.filter(e => e.date >= t && e.status === 'Booked').slice(0, 4);
+      const done = evs.filter(e => e.type === 'training' && e.status === 'Done').length;
+      return `<section class="card">
+        <h3>Upcoming sessions</h3>
+        ${up.length ? `<ul class="agenda">${up.map(e => `<li><a class="agenda-item ${TYPES[e.type].cls}" href="#/calendar/event/${e.id}" style="text-decoration:none"><span class="agenda-time">${esc(shortDate(e.date))}<br>${esc(timeRange(e))}</span><span class="grow"><strong>${esc(TYPES[e.type].label)}</strong><span class="sub">${esc(eventTitle(e))}</span></span></a></li>`).join('')}</ul>` : '<p class="muted">Nothing booked.</p>'}
+        <p class="muted small">${done} training session${done === 1 ? '' : 's'} completed.</p>
+        <a class="btn block" href="#/calendar/book/${c.id}">+ Book a session or check-up</a>
+      </section>`;
+    })()}
 
     <section class="card">
       <h3>Active goals</h3>

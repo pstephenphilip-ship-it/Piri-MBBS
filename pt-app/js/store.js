@@ -48,6 +48,7 @@ export function updateClient(id, patch) {
 export function deleteClient(id) {
   const db = load();
   db.clients = db.clients.filter(c => c.id !== id);
+  db.events = (db.events || []).filter(e => e.clientId !== id);
   save(db);
 }
 
@@ -70,6 +71,27 @@ export function deleteNote(clientId, noteId) {
   const c = getClient(clientId);
   if (!c) return null;
   return updateClient(clientId, { notes: c.notes.filter(n => n.id !== noteId) });
+}
+
+/* ---- Calendar events ----
+   { id, clientId, type: 'training'|'checkup', date: 'YYYY-MM-DD', start: 'HH:MM',
+     duration (min), focus, checkType, notes, status: 'Booked'|'Done'|'Cancelled'|'No-show', series } */
+export function listEvents() {
+  return (load().events || []).slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+}
+export function saveEvents(list) {
+  const db = load(); db.events = db.events || [];
+  for (const ev of list) {
+    const i = db.events.findIndex(e => e.id === ev.id);
+    if (i >= 0) db.events[i] = { ...db.events[i], ...ev };
+    else db.events.push({ id: uid(), status: 'Booked', ...ev });
+  }
+  save(db);
+}
+export function deleteEvents(ids) {
+  const db = load();
+  db.events = (db.events || []).filter(e => !ids.includes(e.id));
+  save(db);
 }
 
 export function exportAll() {
