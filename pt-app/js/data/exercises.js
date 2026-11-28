@@ -1,6 +1,7 @@
 // Exercise bank.
 // Fields:
-//   id, name, pattern, equipment, level, primary[], secondary[]
+//   id, name, pattern (movement pattern), equipment, level, primary[], secondary[]
+//   categories[]  added below from CAT (body area: Quads, Hamstrings, Abs…)
 //   setup[]       set-up steps "from the ground up"
 //   execution[]   step-by-step movement (lowering / lifting phases)
 //   breathing     when to breathe and brace
@@ -413,6 +414,32 @@ const BASE = [
   },
 ];
 
-// All exercises, grouped by movement pattern then name.
+// Body-area categories (first layer of filters). An exercise can sit in more
+// than one; the first is its main category. Glute-dominant moves sit with
+// Hamstrings (the posterior chain).
+export const CATEGORIES = ['Quads', 'Hamstrings', 'Abs', 'Back', 'Chest', 'Shoulders', 'Arms', 'Calves', 'Cardio', 'Stretches'];
+const CAT = {
+  'back-squat': ['Quads'], 'bodyweight-squat': ['Quads'], 'goblet-squat': ['Quads'], 'leg-press': ['Quads'], 'wall-sit': ['Quads'],
+  'squat-jump': ['Quads', 'Calves', 'Cardio'], 'leg-extension': ['Quads'], 'bulgarian-split-squat': ['Quads'], 'forward-lunge': ['Quads'],
+  'lateral-lunge': ['Quads'], 'reverse-lunge': ['Quads'], 'split-squat': ['Quads'], 'step-up': ['Quads'], 'walking-lunge': ['Quads'],
+  'rdl': ['Hamstrings'], 'single-leg-rdl': ['Hamstrings'], 'deadlift': ['Hamstrings', 'Back'], 'kb-swing': ['Hamstrings', 'Cardio'],
+  'leg-curl': ['Hamstrings'], 'hip-thrust': ['Hamstrings'], 'glute-bridge': ['Hamstrings'],
+  'crunch': ['Abs'], 'dead-bug': ['Abs'], 'plank': ['Abs'], 'hanging-knee-raise': ['Abs'], 'pallof-press': ['Abs'], 'side-plank': ['Abs'],
+  'bird-dog': ['Abs', 'Back'],
+  'bent-over-row': ['Back'], 'inverted-row': ['Back'], 'lat-pulldown': ['Back'], 'pull-up': ['Back'], 'seated-cable-row': ['Back'],
+  'row-db': ['Back'], 'farmer-carry': ['Back', 'Abs'],
+  'bench-press': ['Chest'], 'db-bench': ['Chest'], 'incline-db-press': ['Chest', 'Shoulders'], 'chest-press-machine': ['Chest'], 'push-up': ['Chest'],
+  'ohp': ['Shoulders'], 'db-shoulder-press': ['Shoulders'], 'lateral-raise': ['Shoulders'], 'reverse-fly': ['Shoulders', 'Back'], 'face-pull': ['Shoulders', 'Back'],
+  'biceps-curl': ['Arms'], 'hammer-curl': ['Arms'], 'triceps-pushdown': ['Arms'], 'overhead-triceps-extension': ['Arms'], 'bench-dip': ['Arms', 'Chest'],
+  'calf-raise': ['Calves'],
+  'burpee': ['Cardio', 'Quads'], 'jumping-jack': ['Cardio', 'Calves'], 'mountain-climber': ['Cardio', 'Abs'], 'rower-intervals': ['Cardio', 'Back'],
+};
+/** Second layer of filters: equipment, or stretch type inside Stretches. */
+export const STRETCH_TYPES = ['Dynamic', 'Static'];
+export const subOf = e => e.kind === 'stretch' ? (e.pattern === 'Dynamic stretch' ? 'Dynamic' : 'Static') : e.equipment;
+
+// All exercises, ordered by main category then name.
 export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...STRETCHES]
-  .sort((a, b) => PATTERNS.indexOf(a.pattern) - PATTERNS.indexOf(b.pattern) || a.name.localeCompare(b.name));
+  .map(e => ({ ...e, categories: e.kind === 'stretch' ? ['Stretches'] : CAT[e.id] || ['Uncategorised'] }))
+  .sort((a, b) => CATEGORIES.indexOf(a.categories[0]) - CATEGORIES.indexOf(b.categories[0])
+    || (a.kind === 'stretch' ? PATTERNS.indexOf(a.pattern) - PATTERNS.indexOf(b.pattern) : 0) || a.name.localeCompare(b.name));

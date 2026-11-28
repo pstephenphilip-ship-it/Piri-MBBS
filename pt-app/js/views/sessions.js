@@ -8,7 +8,7 @@
 //   #/clients/:id/sessions/event/:eventId  open (or create) the report for a calendar booking
 //   #/clients/:id/sessions/:sid            open a session
 import * as store from '../store.js';
-import { EXERCISES } from '../data/exercises.js';
+import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
@@ -341,11 +341,13 @@ function renderEditor(ctx, client, s) {
 
 function openPicker(client, sc, mode, onPick) {
   const filters = mode === 'main' ? ['All', 'Machine', 'Free weights', 'Bodyweight'] : null;
-  let filter = 'All', q = '';
+  const areas = mode === 'main' ? ['All', ...CATEGORIES.filter(c => c !== 'Stretches')] : null;
+  let filter = 'All', area = 'All', q = '';
   const back = h(`<div class="sheet-backdrop"><div class="sheet stack picker" role="dialog" aria-label="Choose an exercise">
     <div class="sheet-head"><h3>${mode === 'main' ? 'Choose an exercise' : `Choose a ${mode.toLowerCase()}`}</h3><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <input type="search" placeholder="Search name or muscle…" data-q>
-    ${filters ? `<div class="chips">${filters.map(f => `<button type="button" class="chip" data-f="${f}">${f}</button>`).join('')}</div>` : ''}
+    ${areas ? `<div class="chips">${areas.map(a => `<button type="button" class="chip" data-a="${a}">${a}</button>`).join('')}</div>` : ''}
+    ${filters ? `<div class="chips chips-sub">${filters.map(f => `<button type="button" class="chip" data-f="${f}">${f}</button>`).join('')}</div>` : ''}
     <ul class="list pick-list"></ul>
   </div></div>`);
   document.body.append(back);
@@ -353,19 +355,22 @@ function openPicker(client, sc, mode, onPick) {
   const close = () => back.remove();
   const draw = () => {
     back.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('active', b.dataset.f === filter));
+    back.querySelectorAll('[data-a]').forEach(b => b.classList.toggle('active', b.dataset.a === area));
     const items = EXERCISES.filter(e => (mode === 'main' ? kindOf(e) !== 'Stretch' : e.pattern === mode)
       && (filter === 'All' || kindOf(e) === filter)
-      && (!q || (e.name + ' ' + e.primary.join(' ') + ' ' + e.pattern).toLowerCase().includes(q)));
+      && (area === 'All' || e.categories.includes(area))
+      && (!q || (e.name + ' ' + e.primary.join(' ') + ' ' + e.categories.join(' ')).toLowerCase().includes(q)));
     ul.innerHTML = items.map(e => {
       const av = sc.avoid.get(e.id), ca = sc.caution.get(e.id);
       return `<li><button type="button" data-id="${e.id}"><div class="grow"><div class="title">${esc(e.name)}</div>
-        <div class="sub">${mode === 'main' ? esc(kindOf(e) + ' · ' + e.pattern + ' · ') : ''}${esc(e.primary.join(', '))}${av || ca ? ` · <em>${esc((av || ca).join(', '))}</em>` : ''}</div></div>
+        <div class="sub">${mode === 'main' ? esc(e.categories.join(', ') + ' · ' + kindOf(e) + ' · ') : ''}${esc(e.primary.join(', '))}${av || ca ? ` · <em>${esc((av || ca).join(', '))}</em>` : ''}</div></div>
         ${av ? '<span class="tag danger">Avoid</span>' : ca ? '<span class="tag warn">Caution</span>' : ''}</button></li>`;
     }).join('') || '<li class="empty">No matches.</li>';
   };
   back.addEventListener('click', e => {
     if (e.target === back || e.target.closest('[data-close]')) return close();
     const f = e.target.closest('[data-f]'); if (f) { filter = f.dataset.f; return draw(); }
+    const a = e.target.closest('[data-a]'); if (a) { area = a.dataset.a; return draw(); }
     const b = e.target.closest('[data-id]');
     if (b) { const id = b.dataset.id; if (sc.avoid.has(id)) toast('Heads up: this one is on the avoid list'); close(); onPick(id); }
   });

@@ -1,8 +1,8 @@
-import { EXERCISES, PATTERNS, EQUIPMENT } from '../data/exercises.js';
+import { EXERCISES, CATEGORIES, EQUIPMENT, STRETCH_TYPES, subOf } from '../data/exercises.js';
 import { esc, h, chevron } from '../ui.js';
 
 // Filter state survives navigating into a detail page and back.
-const state = { q: '', pattern: null, equipment: null };
+const state = { q: '', category: null, sub: null };
 
 export function render(ctx) {
   const [id] = ctx.params;
@@ -15,51 +15,63 @@ function renderList(ctx) {
 
   const root = h(`<div class="stack">
     <input class="search" type="search" placeholder="Search exercises or muscles…" value="${esc(state.q)}" aria-label="Search exercises">
-    <div class="chips" data-group="pattern"></div>
-    <div class="chips" data-group="equipment"></div>
+    <div class="chips" data-group="category" role="group" aria-label="Body area"></div>
+    <div class="chips chips-sub" data-group="sub" role="group" aria-label="Equipment or stretch type"></div>
     <p class="muted small" data-count></p>
-    <ul class="list cols"></ul>
+    <div data-list></div>
   </div>`);
   ctx.el.append(root);
 
-  const listEl = root.querySelector('.list');
+  const listEl = root.querySelector('[data-list]');
   const countEl = root.querySelector('[data-count]');
+  const subValues = () => state.category === 'Stretches' ? STRETCH_TYPES
+    : EQUIPMENT.filter(eq => EXERCISES.some(x => x.equipment === eq && x.kind !== 'stretch' && (!state.category || x.categories.includes(state.category))));
 
-  const makeChips = (group, values) => {
+  const chips = (group, values) => {
     const wrap = root.querySelector(`[data-group="${group}"]`);
-    wrap.innerHTML = ['All', ...values].map(v =>
-      `<button class="chip${(state[group] ?? 'All') === v ? ' active' : ''}" data-v="${esc(v)}">${esc(v)}</button>`).join('');
-    wrap.addEventListener('click', e => {
-      const b = e.target.closest('.chip'); if (!b) return;
-      state[group] = b.dataset.v === 'All' ? null : b.dataset.v;
-      wrap.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === b));
-      draw();
-    });
+    wrap.innerHTML = ['All', ...values].map(v => {
+      const n = v === 'All' ? '' : group === 'category' ? EXERCISES.filter(x => x.categories.includes(v)).length : '';
+      return `<button class="chip${(state[group] ?? 'All') === v ? ' active' : ''}" data-v="${esc(v)}">${esc(v)}${n ? ` <span class="chip-n">${n}</span>` : ''}</button>`;
+    }).join('');
   };
-  makeChips('pattern', PATTERNS);
-  makeChips('equipment', EQUIPMENT);
-
+  const drawChips = () => {
+    chips('category', CATEGORIES);
+    if (state.sub && !subValues().includes(state.sub)) state.sub = null;
+    chips('sub', subValues());
+  };
+  root.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const group = b.parentElement.dataset.group;
+    state[group] = b.dataset.v === 'All' ? null : b.dataset.v;
+    drawChips(); draw();
+  });
   root.querySelector('.search').addEventListener('input', e => { state.q = e.target.value; draw(); });
+
+  const row = x => `<li><a href="#/exercises/${x.id}">
+      <div class="grow">
+        <div class="title">${esc(x.name)}</div>
+        <div class="sub">${esc(x.primary.join(', '))}</div>
+      </div>
+      <span class="tag">${esc(subOf(x))}</span>
+      ${chevron}
+    </a></li>`;
 
   function draw() {
     const q = state.q.trim().toLowerCase();
     const items = EXERCISES.filter(x =>
-      (!state.pattern || x.pattern === state.pattern) &&
-      (!state.equipment || x.equipment === state.equipment) &&
-      (!q || [x.name, ...x.primary, ...x.secondary].some(s => s.toLowerCase().includes(q))));
-
+      (!state.category || x.categories.includes(state.category)) &&
+      (!state.sub || subOf(x) === state.sub) &&
+      (!q || [x.name, ...x.primary, ...x.secondary, ...x.categories].some(s => s.toLowerCase().includes(q))));
     countEl.textContent = `${items.length} exercise${items.length === 1 ? '' : 's'}`;
-    listEl.innerHTML = items.length ? items.map(x => `
-      <li><a href="#/exercises/${x.id}">
-        <div class="grow">
-          <div class="title">${esc(x.name)}</div>
-          <div class="sub">${esc(x.primary.join(', '))} · ${esc(x.equipment)}</div>
-        </div>
-        <span class="tag">${esc(x.pattern)}</span>
-        ${chevron}
-      </a></li>`).join('')
-      : `<li class="empty">No exercises match.</li>`;
+    if (!items.length) { listEl.innerHTML = '<ul class="list"><li class="empty">No exercises match.</li></ul>'; return; }
+    // Group under body-area headings (by the selected category, or each exercise's main one).
+    const groups = state.category ? [[state.category, items]]
+      : CATEGORIES.map(c => [c, items.filter(x => x.categories[0] === c)]).filter(([, xs]) => xs.length);
+    listEl.innerHTML = groups.map(([c, xs]) => `<section class="ex-group">
+      ${state.category ? '' : `<div class="section-title">${esc(c)} <span class="chip-n">${xs.length}</span></div>`}
+      <ul class="list cols">${xs.map(row).join('')}</ul></section>`).join('');
   }
+  drawChips();
   draw();
 }
 
@@ -104,7 +116,8 @@ function renderDetail(ctx, id) {
     <div class="card stack detail-grid" style="align-items:center">
       <div class="stack">
         <div class="tags">
-          <span class="tag">${esc(x.pattern)}</span>
+          ${x.categories.map(c => `<span class="tag">${esc(c)}</span>`).join('')}
+          <span class="tag">${esc(x.kind === 'stretch' ? x.pattern : x.pattern + ' pattern')}</span>
           <span class="tag">${esc(x.equipment)}</span>
           <span class="tag ${x.level === 'Beginner' ? 'ok' : x.level === 'Advanced' ? 'danger' : 'warn'}">${esc(x.level)}</span>
         </div>
