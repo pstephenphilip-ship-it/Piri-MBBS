@@ -206,7 +206,7 @@ function openSheet(ctx, ev, fromClient = false) {
       <div data-clash></div>
       <div class="btn-row"><button class="btn primary" type="submit">${isNew ? 'Book' : 'Save'}</button>${!isNew ? `<button type="button" class="btn danger" data-del>Delete</button>` : ''}</div>
       ${!isNew && e.series ? '<button type="button" class="btn sm danger" data-del-series>Delete this and all later repeats</button>' : ''}
-      ${!isNew && e.clientId ? `<a class="btn sm" href="#/clients/${e.clientId}">Open client file</a>` : ''}
+      ${!isNew && e.clientId ? `<div class="btn-row"><a class="btn sm primary" data-go href="#/clients/${e.clientId}/sessions/event/${e.id}">${e.type === 'checkup' ? 'Catch-up report' : 'Plan workout / report'}</a><a class="btn sm" data-go href="#/clients/${e.clientId}">Client file</a></div>` : ''}
     </form>
   </div>`);
   document.body.append(back);
@@ -214,7 +214,10 @@ function openSheet(ctx, ev, fromClient = false) {
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey); if (fromClient && location.hash !== '#/calendar') history.replaceState(null, '', '#/calendar'); };
   const onKey = k => { if (k.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
-  back.addEventListener('click', k => { if (k.target === back || k.target.closest('[data-close]')) close(); });
+  back.addEventListener('click', k => {
+    if (k.target === back || k.target.closest('[data-close]')) close();
+    else if (k.target.closest('[data-go], .banner a')) { back.remove(); document.removeEventListener('keydown', onKey); }
+  });
 
   const sync = () => {
     const type = f.elements.type.value;

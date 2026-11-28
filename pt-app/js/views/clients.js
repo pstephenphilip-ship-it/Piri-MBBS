@@ -2,6 +2,7 @@ import * as store from '../store.js';
 import { FORMS, FORM_BY_ID, GOAL_REVIEW, bmi } from '../data/forms.js';
 import { screening, onboarding } from '../data/screening.js';
 import { EXERCISES } from '../data/exercises.js';
+import { renderSessions } from './sessions.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
 
@@ -15,7 +16,7 @@ const EX_NAME = Object.fromEntries(EXERCISES.map(e => [e.id, e.name]));
 //   #/clients/:id/:formId        a form from data/forms.js (goals has its own planner)
 //   #/clients/:id/notes          session notes
 export function render(ctx) {
-  const [id, section] = ctx.params;
+  const [id, section, ...rest] = ctx.params;
   if (!id) return renderList(ctx);
   if (id === 'new') return renderProfileForm(ctx, null);
 
@@ -33,6 +34,7 @@ export function render(ctx) {
   if (section === 'notes') return renderNotes(sub, client);
   if (section === 'goals') return renderGoals(sub, client);
   if (section === 'summary') return renderSummary(sub, client);
+  if (section === 'sessions') return renderSessions(sub, client, rest);
   const form = FORM_BY_ID[section];
   if (form) return renderForm(sub, client, form);
   body.append(h('<p class="empty">Unknown section.</p>'));
@@ -76,7 +78,7 @@ function renderList(ctx) {
 
 function sectionTabs(client, active) {
   const ob = Object.fromEntries(onboarding(client).map(s => [s.id, s.done]));
-  const tabs = [['overview', 'Overview'], ...FORMS.map(f => [f.id, f.title]), ['notes', 'Notes']];
+  const tabs = [['overview', 'Overview'], ...FORMS.map(f => [f.id, f.title]), ['sessions', 'Sessions'], ['notes', 'Notes']];
   const el = h(`<nav class="seg" aria-label="Client sections">
     ${tabs.map(([id, label]) => `<a href="#/clients/${client.id}/${id}" class="${id === active ? 'active' : ''}">${esc(label)}${ob[id] ? ' ✓' : ''}</a>`).join('')}
   </nav>`);
@@ -153,7 +155,9 @@ function renderOverview(ctx, c) {
         <h3>Upcoming sessions</h3>
         ${up.length ? `<ul class="agenda">${up.map(e => `<li><a class="agenda-item ${TYPES[e.type].cls}" href="#/calendar/event/${e.id}" style="text-decoration:none"><span class="agenda-time">${esc(shortDate(e.date))}<br>${esc(timeRange(e))}</span><span class="grow"><strong>${esc(TYPES[e.type].label)}</strong><span class="sub">${esc(eventTitle(e))}</span></span></a></li>`).join('')}</ul>` : '<p class="muted">Nothing booked.</p>'}
         <p class="muted small">${done} training session${done === 1 ? '' : 's'} completed.</p>
-        <a class="btn block" href="#/calendar/book/${c.id}">+ Book a session or check-up</a>
+        <div class="btn-row"><a class="btn" href="#/calendar/book/${c.id}">+ Book</a><a class="btn" href="#/clients/${c.id}/sessions/new/workout">+ Plan workout</a></div>
+        ${(() => { const last = (c.sessions || []).filter(x => x.status === 'Completed').sort((a, b) => b.date.localeCompare(a.date))[0];
+          return last ? `<p class="small" style="margin:8px 0 0">Last session: <a href="#/clients/${c.id}/sessions/${last.id}">${esc(shortDate(last.date))} · ${last.kind === 'workout' ? 'Workout' : 'Catch-up'}${last.report?.rpe ? ' · RPE ' + esc(last.report.rpe) : ''}</a>${last.report?.next ? `<br><span class="muted">Next time: ${esc(last.report.next)}</span>` : ''}</p>` : ''; })()}
       </section>`;
     })()}
 
