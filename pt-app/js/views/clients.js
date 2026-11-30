@@ -3,6 +3,7 @@ import { FORMS, FORM_BY_ID, GOAL_REVIEW, bmi } from '../data/forms.js';
 import { screening, onboarding } from '../data/screening.js';
 import { EXERCISES } from '../data/exercises.js';
 import { renderSessions } from './sessions.js';
+import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
 
@@ -35,6 +36,7 @@ export function render(ctx) {
   if (section === 'goals') return renderGoals(sub, client);
   if (section === 'summary') return renderSummary(sub, client);
   if (section === 'sessions') return renderSessions(sub, client, rest);
+  if (section === 'progress') return renderProgress(sub, client, rest);
   const form = FORM_BY_ID[section];
   if (form) return renderForm(sub, client, form);
   body.append(h('<p class="empty">Unknown section.</p>'));
@@ -78,7 +80,7 @@ function renderList(ctx) {
 
 function sectionTabs(client, active) {
   const ob = Object.fromEntries(onboarding(client).map(s => [s.id, s.done]));
-  const tabs = [['overview', 'Overview'], ...FORMS.map(f => [f.id, f.title]), ['sessions', 'Sessions'], ['notes', 'Notes']];
+  const tabs = [['overview', 'Overview'], ...FORMS.map(f => [f.id, f.title]), ['sessions', 'Sessions'], ['progress', 'Progress'], ['notes', 'Notes']];
   const el = h(`<nav class="seg" aria-label="Client sections">
     ${tabs.map(([id, label]) => `<a href="#/clients/${client.id}/${id}" class="${id === active ? 'active' : ''}">${esc(label)}${ob[id] ? ' ✓' : ''}</a>`).join('')}
   </nav>`);

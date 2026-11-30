@@ -12,6 +12,7 @@ import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
+import { exerciseHistory, progressionHint } from '../data/performance.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Outdoor walk / jog'];
@@ -151,6 +152,13 @@ function renderEditor(ctx, client, s) {
   /* ---- workout ---- */
   function workoutHtml() {
     const w = s.workout;
+    // Keep one log row per planned set (never drop rows that hold data).
+    for (const m of w.main) if (m.type !== 'cardio') {
+      m.log = m.log || [];
+      const want = Math.min(Math.max(parseInt(m.sets) || 0, m.log.length ? 0 : 1), 12);
+      while (m.log.length < want) m.log.push({ kg: '', reps: '' });
+      while (m.log.length > want && m.log.length > 1 && !m.log.at(-1).kg && !m.log.at(-1).reps) m.log.pop();
+    }
     const stretchRow = (list, i, kind) => `<li class="slot">
       <span class="slot-n">${i + 1}</span>
       <div class="slot-main">${exBtn(`workout.${list}.${i}.ex`, kind === 'dyn' ? 'Choose a dynamic stretch' : 'Choose a static stretch')}</div>
@@ -180,7 +188,32 @@ function renderEditor(ctx, client, s) {
           <label class="field"><span>Rest</span>${inp(`workout.main.${i}.rest`, 'placeholder="60 s"')}</label>
         </div>
         ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (tempo, cues, regression)…"')}
-        ${actual(i, 'e.g. 3×10 @ 20 kg, last set RPE 8')}</li>`;
+        ${m.ex ? historyBox(m, i) : ''}
+        ${m.ex ? setLog(m, i) : ''}</li>`;
+    const historyBox = (m, i) => {
+      const hist = exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date });
+      if (!hist.length) return `<div class="perf-box muted small">First time logging this exercise for ${esc(client.name.split(' ')[0])}.</div>`;
+      return `<div class="perf-box">
+        <div class="perf-head"><strong class="small">Last ${Math.min(3, hist.length)} time${hist.length === 1 ? '' : 's'}</strong>
+          <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${hist.length})</a></div>
+        <table class="perf-table"><tbody>${hist.slice(0, 3).map(h => `<tr><td>${esc(shortDate(h.date))}</td><td>${esc(h.summary)}</td></tr>`).join('')}</tbody></table>
+        <div class="perf-hint small">${esc(progressionHint(hist[0], m.ex, m.reps))}</div>
+        ${hist[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : ''}
+      </div>`;
+    };
+    const setLog = (m, i) => {
+      const plannedKg = (String(m.load || '').match(/[\d.]+(?=\s*kg)/i) || [''])[0];
+      return `<div class="set-log">
+        <div class="set-log-head small"><span>Set</span><span>kg</span><span>Reps</span><span></span></div>
+        ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}</span>
+          <input data-k="workout.main.${i}.log.${j}.kg" value="${esc(r.kg)}" inputmode="decimal" placeholder="${esc(plannedKg || 'BW')}" aria-label="Set ${j + 1} weight in kg">
+          <input data-k="workout.main.${i}.log.${j}.reps" value="${esc(r.reps)}" inputmode="numeric" placeholder="${esc((String(m.reps || '').match(/\d+/g) || ['']).pop())}" aria-label="Set ${j + 1} reps">
+          <button type="button" class="icon-btn sm" data-rm-set="${i}.${j}" aria-label="Remove set ${j + 1}">✕</button></div>`).join('')}
+        <div class="set-log-foot"><button type="button" class="btn sm" data-add-set="${i}">+ Set</button>
+          <label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${m.done ? 'checked' : ''}><span>Done</span></label></div>
+        ${m.actual && !(m.log || []).some(r => r.reps) ? `<p class="muted small" style="margin:0">Earlier note: ${esc(m.actual)}</p>` : ''}
+      </div>`;
+    };
     const actual = (i, ph) => `<div class="mi-actual"><label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${w.main[i].done ? 'checked' : ''}><span>Done</span></label>${inp(`workout.main.${i}.actual`, `placeholder="What was actually done: ${ph}"`)}</div>`;
     const moveBtns = i => `<span class="mi-btns"><button type="button" class="icon-btn sm" data-up="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn sm" data-down="${i}" aria-label="Move down" ${i < w.main.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn sm" data-rm="main.${i}" aria-label="Remove">✕</button></span>`;
     const prev = sessionsOf(client.id).filter(x => x.kind === 'workout' && x.id !== s.id && x.workout.main.length).sort((x, y) => y.date.localeCompare(x.date));
@@ -282,10 +315,14 @@ function renderEditor(ctx, client, s) {
     later();
   });
   root.addEventListener('change', e => {
-    if (e.target.dataset.k) { e.target.dispatchEvent(new Event('input', { bubbles: true })); if (e.target.tagName === 'SELECT') persist(); }
+    if (e.target.dataset.k) {
+      e.target.dispatchEvent(new Event('input', { bubbles: true }));
+      if (e.target.tagName === 'SELECT') persist();
+      if (/^workout\.main\.\d+\.sets$/.test(e.target.dataset.k)) { persist(); draw(); }
+    }
     if (e.target.matches('[data-copy]') && e.target.value) {
       const p = sessionsOf(client.id).find(x => x.id === e.target.value);
-      const w = structuredClone(p.workout); w.main.forEach(m => { m.actual = ''; m.done = false; });
+      const w = structuredClone(p.workout); w.main.forEach(m => { m.actual = ''; m.done = false; if (m.log) m.log = m.log.map(() => ({ kg: '', reps: '' })); });
       s.workout = w; if (!s.title) s.title = p.title; persist(); draw(); toast('Copied: adjust the loads for today');
     }
   });
@@ -302,6 +339,16 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
     if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
     if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); persist(); draw(); });
+    if (t.dataset.addSet) { const m = w.main[+t.dataset.addSet]; const last = m.log.at(-1) || {}; m.log.push({ kg: last.kg || '', reps: '' }); m.sets = String(m.log.length); persist(); return draw(); }
+    if (t.dataset.rmSet) { const [i, j] = t.dataset.rmSet.split('.').map(Number); const m = w.main[i]; m.log.splice(j, 1); m.sets = String(Math.max(m.log.length, 1)); persist(); return draw(); }
+    if (t.dataset.useLast) {
+      const m = w.main[+t.dataset.useLast];
+      const last = exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date })[0];
+      m.log = last.sets.map((x, j) => ({ kg: x.kg ?? '', reps: m.log[j]?.reps || '' }));
+      m.sets = String(m.log.length);
+      if (!m.load && last.top.kg) m.load = `${last.top.kg} kg`;
+      persist(); draw(); return toast('Filled in last session\'s weights');
+    }
     if (t.hasAttribute('data-add-cardio')) { w.main.push({ type: 'cardio', machine: '', mins: 10, level: '' }); persist(); return draw(); }
     if (t.dataset.addSlot) { const l = t.dataset.addSlot; w[l].push(l === 'dynamic' ? { ex: '', reps: '10 each side' } : { ex: '', hold: '15 s' }); persist(); return draw(); }
     if (t.dataset.suggest) { suggest(t.dataset.suggest); persist(); draw(); return toast('Suggested from the muscles in the main workout'); }
