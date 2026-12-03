@@ -60,3 +60,11 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 4.9 | The atmosphere: evolution, greenhouse effect, climate change, carbon footprint, pollutants |
 | 4.10 A | Sustainability, potable water, RP8, waste water, (HT) phytomining and bioleaching, LCA, recycling |
 | 4.10 B | Corrosion, alloys, ceramics, polymers, composites, Haber process (HT conditions), NPK fertilisers |
+
+## OCR A Level Chemistry A (H432)
+
+`ocr-alevel-chemistry/` holds the A Level decks, one per specification section, in the AQA lesson style (they reuse `aqa-maths/maths_lesson.js`). `alevel_common.js` adds OCR branding, the OCR Data Sheet Ar values, a formula parser for charges and hydrates, an equation checker (atoms, charge, state symbols) and drawing helpers such as mass spectra. The deck plan is in `briefs/OCR_ALEVEL_CHEM_PLAN.md`. Build and render one deck with `ocr-alevel-chemistry/render_<code>.sh`.
+
+| Section | Deck |
+|---|---|
+| 2.1.1 | Atomic structure and isotopes |
