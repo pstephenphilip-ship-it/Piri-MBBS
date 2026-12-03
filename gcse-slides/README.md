@@ -70,3 +70,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 2.1.1 | Atomic structure and isotopes |
 | 2.1.2 | Compounds, formulae and equations |
 | 2.1.3 A | Amount of substance: moles, empirical and molecular formulae, hydrated salts (PAG 1) |
+| 2.1.3 B | Amount of substance: gas volumes, pV = nRT, solutions, reacting quantities, yield, atom economy (PAG 1) |
