@@ -16,7 +16,7 @@ const DECK = {
 };
 const D = T.init(DECK);
 const { line, arrow, label, box, SH } = D;
-const { ball, nuclide, massSpec } = draw(D);
+const { ball, nuclide, massSpec, whereFits } = draw(D);
 const SLIDES = [];
 const reg = (s, name) => { SLIDES.push(`${s._no}. ${name}`); return s; };
 const P = (lab, arr, exp) => { assert.deepStrictEqual(arr, exp, 'pne ' + lab); calc('pne ' + lab, 1, 1); };
@@ -91,44 +91,12 @@ reg(D.objectivesSlide([
 ], { subtitle: 'By the end of this deck, you will be able to:', notes: 'Spec 2.1.1 (a) isotopes; (b) particles in atoms and ions; (c) relative isotopic mass and relative atomic mass; (d) mass spectrometry and Ar; (e) Mr and relative formula mass. Letters from memory.' }), 'Learning objectives');
 
 // ======================= 3 WHERE THIS FITS =======================
-{
-  const s = D.contentHeader('Where this fits in the specification', 'OCR A Level Chemistry A (H432)', { tag: 'Context' });
-  box(s, 0.45, 1.3, 7.0, 5.55, C.panel, 'DDD3EC', { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
-  label(s, 0.7, 1.42, 5, '**Module 2: Foundations in chemistry**', { size: 12, align: 'left', color: C.ink, h: 0.3 });
-  const rows = [
-    ['2.1.1', 'Atomic structure and isotopes', true], ['2.1.2', 'Compounds, formulae and equations'], ['2.1.3', 'Amount of substance'],
-    ['2.1.4', 'Acids'], ['2.1.5', 'Redox'], ['2.2.1', 'Electron structure'], ['2.2.2', 'Bonding and structure'],
-    ['3', 'Module 3: Periodic table and energy'], ['4', 'Module 4: Core organic chemistry'], ['5–6', 'Modules 5–6: Year 2 content'],
-  ];
-  rows.forEach(([c, t, on], i) => {
-    const y = 1.85 + i * 0.47, fade = i >= 7;
-    box(s, 0.75, y, 0.95, 0.36, on ? C.blue : fade ? 'D9D0E8' : 'C9B8E6', null, { shape: SH.ROUNDED_RECTANGLE, r: 0.05 });
-    label(s, 0.75, y, 0.95, c, { size: 10, bold: true, color: on ? C.white : C.ink, h: 0.36 });
-    label(s, 1.85, y, 5.3, t, { size: on ? 11.5 : 10.5, bold: on, color: fade ? C.grey : C.ink, align: 'left', h: 0.36 });
-  });
-  box(s, 7.7, 1.3, 5.18, 2.7, C.navy, null, { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
-  s.addText([
-    { text: 'How this is assessed', options: { fontFace: 'Georgia', bold: true, fontSize: 15, color: C.white, breakLine: true } },
-    ...D.para([
-      '**Paper 1** Periodic table, elements and physical chemistry (2 h 15, 100 marks).',
-      '**Paper 2** Synthesis and analytical techniques (2 h 15, 100 marks).',
-      '**Paper 3** Unified chemistry (1 h 30, 70 marks).',
-      'Module 2 can appear on **all three** papers.',
-    ], { size: 11.5, color: 'E9E1F7' }),
-  ], { x: 7.9, y: 1.4, w: 4.8, h: 2.5, valign: 'top', margin: 0, fontFace: 'Calibri' });
-  box(s, 7.7, 4.15, 5.18, 2.7, C.cream, 'F1D9A8', { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
-  s.addText([
-    { text: 'A Level focus', options: { fontFace: 'Georgia', bold: true, fontSize: 15, color: C.orange, breakLine: true } },
-    ...D.para([
-      'Definitions are marked **word for word**: learn them exactly.',
-      'Answers to **2 decimal places** when asked.',
-      'Use the **OCR Data Sheet** Aᵣ values (1 d.p.).',
-      'Mass spectrometry returns in **4.2.4** (organic) and **6.3.2**.',
-    ], { size: 11.5 }),
-  ], { x: 7.9, y: 4.25, w: 4.8, h: 2.5, valign: 'top', margin: 0, fontFace: 'Calibri' });
-  D.notes(s, 'Section order and paper details from memory of the H432 specification: check against the OCR PDF. Paper weightings: 37%, 37%, 26%.');
-  reg(s, 'Where this fits');
-}
+reg(whereFits('2.1.1', [
+  'Definitions are marked **word for word**: learn them exactly.',
+  'Answers to **2 decimal places** when asked.',
+  'Use the **OCR Data Sheet** Aᵣ values (1 d.p.).',
+  'Mass spectrometry returns in **4.2.4** (organic) and **6.3.2**.',
+]), 'Where this fits');
 
 // ======================= 4 RETRIEVAL =======================
 reg(D.retrievalSlide([

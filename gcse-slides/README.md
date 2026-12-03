@@ -68,3 +68,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | Section | Deck |
 |---|---|
 | 2.1.1 | Atomic structure and isotopes |
+| 2.1.2 | Compounds, formulae and equations |

@@ -106,6 +106,21 @@ assert.strictEqual(fmtF('Ca(OH)2'), 'Ca(OH)₂');
 assert.strictEqual(r1(Mr('H2SO4')), 98.1);
 assert.throws(() => eq('t1', [[1, 'Mg', 's'], [1, 'HCl', 'aq']], [[1, 'MgCl2', 'aq'], [1, 'H2', 'g']]));
 
+
+// ---- ionic formulae from charges: ion = [formula, charge, polyatomic?] ----
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+function ionic(cat, an) {
+  const [cf, cq, cp] = cat, [af, aq, ap] = an;
+  const l = cq * Math.abs(aq) / gcd(cq, Math.abs(aq));
+  const nc = l / cq, na = l / Math.abs(aq);
+  const part = (f, n, poly) => n === 1 ? f : (poly ? `(${f})${n}` : `${f}${n}`);
+  const out = part(cf, nc, cp) + part(af, na, ap);
+  assert.strictEqual(parseF(out).charge, 0);
+  return out;
+}
+// charge expected from group number (main-group ions)
+const groupCharge = g => ({ 1: 1, 2: 2, 3: 3, 13: 3, 5: -3, 15: -3, 6: -2, 16: -2, 7: -1, 17: -1 })[g];
+
 // ---- particles in an atom or ion: sym, mass number A, charge q -> [p, n, e] ----
 function pne(sym, A, q = 0) { const p = Z[sym]; assert(p, 'no Z for ' + sym); return [p, A - p, p - q]; }
 // weighted mean from [mass, abundance] pairs (abundances need not total 100)
@@ -145,7 +160,47 @@ function draw(D) {
     label(s, x, y + h + 0.36, w, o.xlabel || 'm/z', { size: 11, bold: true, h: 0.28 });
     label(s, x - 0.8 - h / 2, y + h / 2 - 0.14, h, o.ylabel || 'relative abundance (%)', { size: 11, bold: true, h: 0.28, rotate: 270 });
   }
-  return { ball, nuclide, massSpec };
+  // "Where this fits" slide: Module 2 ladder with the current section highlighted
+  const MOD2 = [['2.1.1', 'Atomic structure and isotopes'], ['2.1.2', 'Compounds, formulae and equations'], ['2.1.3', 'Amount of substance'],
+    ['2.1.4', 'Acids'], ['2.1.5', 'Redox'], ['2.2.1', 'Electron structure'], ['2.2.2', 'Bonding and structure'],
+    ['3', 'Module 3: Periodic table and energy'], ['4', 'Module 4: Core organic chemistry'], ['5–6', 'Modules 5–6: Year 2 content']];
+  function whereFits(current, focus, note) {
+    const s = D.contentHeader('Where this fits in the specification', 'OCR A Level Chemistry A (H432)', { tag: 'Context' });
+    box(s, 0.45, 1.3, 7.0, 5.55, C.panel, 'DDD3EC', { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
+    label(s, 0.7, 1.42, 5, '**Module 2: Foundations in chemistry**', { size: 12, align: 'left', color: C.ink, h: 0.3 });
+    MOD2.forEach(([c, t2], i) => {
+      const y = 1.85 + i * 0.47, on = c === current, fade = i >= 7;
+      box(s, 0.75, y, 0.95, 0.36, on ? C.blue : fade ? 'D9D0E8' : 'C9B8E6', null, { shape: SH.ROUNDED_RECTANGLE, r: 0.05 });
+      label(s, 0.75, y, 0.95, c, { size: 10, bold: true, color: on ? C.white : C.ink, h: 0.36 });
+      label(s, 1.85, y, 5.3, t2, { size: on ? 11.5 : 10.5, bold: on, color: fade ? C.grey : C.ink, align: 'left', h: 0.36 });
+    });
+    box(s, 7.7, 1.3, 5.18, 2.7, C.navy, null, { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
+    s.addText([
+      { text: 'How this is assessed', options: { fontFace: 'Georgia', bold: true, fontSize: 15, color: C.white, breakLine: true } },
+      ...D.para([
+        '**Paper 1** Periodic table, elements and physical chemistry (2 h 15, 100 marks).',
+        '**Paper 2** Synthesis and analytical techniques (2 h 15, 100 marks).',
+        '**Paper 3** Unified chemistry (1 h 30, 70 marks).',
+        'Module 2 can appear on **all three** papers.',
+      ], { size: 11.5, color: 'E9E1F7' }),
+    ], { x: 7.9, y: 1.4, w: 4.8, h: 2.5, valign: 'top', margin: 0, fontFace: 'Calibri' });
+    box(s, 7.7, 4.15, 5.18, 2.7, C.cream, 'F1D9A8', { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
+    s.addText([
+      { text: 'A Level focus', options: { fontFace: 'Georgia', bold: true, fontSize: 15, color: C.orange, breakLine: true } },
+      ...D.para(focus, { size: 11.5 }),
+    ], { x: 7.9, y: 4.25, w: 4.8, h: 2.5, valign: 'top', margin: 0, fontFace: 'Calibri' });
+    D.notes(s, note || 'Section order and paper details from memory of the H432 specification: check against the OCR PDF. Paper weightings: 37%, 37%, 26%.');
+    return s;
+  }
+  // charge blocks: each ion is a block whose width = |charge| units; cations above the line, anions below
+  function chargeBlocks(s, x, y, u, cat, an, o = {}) {
+    const [cl, cq, cn] = cat, [al, aq, anN] = an, h = o.h || 0.5;
+    for (let i = 0; i < cn; i++) { box(s, x + i * cq * u, y, cq * u, h, 'F3C1C5', C.red, { lw: 1.25 }); label(s, x + i * cq * u, y, cq * u, `**${cl}**`, { size: o.size || 11, h, color: C.ink }); }
+    for (let i = 0; i < anN; i++) { box(s, x + i * Math.abs(aq) * u, y + h + 0.08, Math.abs(aq) * u, h, 'D2C3EE', C.blue, { lw: 1.25 }); label(s, x + i * Math.abs(aq) * u, y + h + 0.08, Math.abs(aq) * u, `**${al}**`, { size: o.size || 11, h, color: C.ink }); }
+    assert.strictEqual(cn * cq, anN * Math.abs(aq), 'charge blocks do not balance');
+    return cn * cq * u;
+  }
+  return { ball, nuclide, massSpec, whereFits, chargeBlocks };
 }
 
-module.exports = { T, C, calc, AR, Z, CONST, parseF, Mr, mrCheck, r1, r2, fmtF, eq, EQ, EQLIST, pne, wmean, draw };
+module.exports = { T, C, calc, AR, Z, CONST, parseF, Mr, mrCheck, r1, r2, fmtF, eq, EQ, EQLIST, pne, wmean, ionic, groupCharge, draw };
