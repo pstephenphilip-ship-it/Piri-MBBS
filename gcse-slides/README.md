@@ -63,7 +63,7 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 
 ## OCR A Level Chemistry A (H432)
 
-`ocr-alevel-chemistry/` holds the A Level decks, one per specification section, in the AQA lesson style (they reuse `aqa-maths/maths_lesson.js`). `alevel_common.js` adds OCR branding, the OCR Data Sheet Ar values, a formula parser for charges and hydrates, an equation checker (atoms, charge, state symbols) and drawing helpers such as mass spectra. The deck plan is in `briefs/OCR_ALEVEL_CHEM_PLAN.md`. Build and render one deck with `ocr-alevel-chemistry/render_<code>.sh`.
+`ocr-alevel-chemistry/` holds the A Level decks, one per specification section, in the teacher's house style. The template `ocr_alevel_template.js` is a rebranded copy of the Edexcel chemistry template. `alevel_common.js` adds the OCR Data Sheet Ar values, a formula parser for charges and hydrates, an equation checker (atoms, charge, state symbols) and drawing helpers such as mass spectra. The deck plan is in `briefs/OCR_ALEVEL_CHEM_PLAN.md`. Build and render one deck with `ocr-alevel-chemistry/render_<code>.sh`.
 
 | Section | Deck |
 |---|---|

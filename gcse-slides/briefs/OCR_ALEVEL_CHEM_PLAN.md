@@ -4,7 +4,8 @@ Agreed with the teacher on 3 Dec 2026:
 - Specification: **OCR A Level Chemistry A (H432)**.
 - Size: **one deck per specification section** (e.g. 2.1.3). The few very large sections are split into A and B.
 - Order: **Module 2 onwards, in specification order**. Module 1 (practical skills) and the PAGs are built into the decks where they belong. There is no separate Module 1 deck.
-- Style: **AQA lesson style**, the phone-safe Arial decks built on `aqa-maths/maths_lesson.js` (Do Now, key vocabulary, My turn / Your turn, hinge questions, exam question). Every deck comes with a PDF.
+- Style (changed 3 Dec 2026 after the first deck): the teacher's **house style**, as in their AQA Trilogy 5.2.1 deck and the Edexcel GCSE decks. That means Georgia titles, a lilac header band, a diagram panel with key-ideas and worked-example cards, quick checks, exam-style recaps, a key-word grid, a full question and homework. Template: `ocr-alevel-chemistry/ocr_alevel_template.js`, a rebranded copy of `edexcel-chemistry/edx_chem_template.js`.
+- Deliver the **pptx only** (no PDF). Still render privately to check every slide.
 
 Spec status: the OCR specification PDF could not be downloaded from this session (network policy, 403). Section numbers and titles below are **from memory** and checked only against secondary sources (Save My Exams, Tutordex, school handouts). Every deck's `SPEC_*.md` will record what is confirmed and what is UNVERIFIED.
 
@@ -75,7 +76,7 @@ PAG 11 pH measurement • PAG 12 research skills.
 
 Note: 6.3 may be split into 6.3.1 and 6.3.2 if it runs over about 45 slides.
 
-## Lesson structure (each deck)
+## Lesson structure (each deck; superseded by the house-style structure: cover, objectives, where this fits, retrieval, content slides with a recap every 2–3 slides, key words, full question, homework)
 
 1. Title slide (spec code, paper, PAG if any).
 2. Objectives, with the spec sub-points.

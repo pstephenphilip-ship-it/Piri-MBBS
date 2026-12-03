@@ -1,22 +1,10 @@
-// alevel_common.js — shared settings and helpers for OCR A Level Chemistry A (H432) lesson decks.
-// Built on the AQA lesson template (aqa-maths/maths_lesson.js) like aqa-chemistry/chem_common.js:
-// OCR branding, the OCR data-sheet relative atomic masses, a formula parser that handles charges and hydrates,
-// an equation checker (atoms, charge, state symbols) and drawing helpers that later decks add to.
+// alevel_common.js — shared chemistry data, checks and drawing helpers for OCR A Level Chemistry A (H432) decks.
+// Used with ocr_alevel_template.js: the OCR data-sheet relative atomic masses, a formula parser that handles charges and
+// hydrates, an equation checker (atoms, charge, state symbols) and drawing helpers that later decks add to.
 'use strict';
 const assert = require('assert');
-const T = require('../aqa-maths/maths_lesson');
-const chem = require('../aqa-chemistry/chem_common');
+const T = require('./ocr_alevel_template');
 const { C, calc } = T;
-
-function deck(code, title) {
-  return {
-    code, title,
-    kicker: 'OCR A LEVEL CHEMISTRY A (H432)',
-    footer: 'OCR A Level Chemistry A H432', author: 'A Level Chemistry', docPrefix: 'OCR H432',
-    palette: { maroon: '0E4D64', accent: '137C8B', soft: 'EEF7F8', line: 'CFE6EA', ink: '14232B' },
-    light: 'CBE7EC',
-  };
-}
 
 // ---- relative atomic masses (OCR Data Sheet values, 1 d.p.) and atomic numbers ----
 const AR = {
@@ -123,42 +111,41 @@ function pne(sym, A, q = 0) { const p = Z[sym]; assert(p, 'no Z for ' + sym); re
 // weighted mean from [mass, abundance] pairs (abundances need not total 100)
 function wmean(list) { return list.reduce((a, [m, p]) => a + m * p, 0) / list.reduce((a, [, p]) => a + p, 0); }
 
-// ---- drawing helpers (added to as decks need them) ----
-function helpers(D) {
-  const base = chem.helpers(D);
-  const { txt, rect, circle, hline, vline } = D;
-  // nuclide symbol: A top-left, Z bottom-left, optional charge top-right
+// ---- drawing helpers (template primitives; added to as decks need them) ----
+function draw(D) {
+  const { line, label, box, SH } = D;
+  function ball(s, cx, cy, r, fill, edge, lw = 0.75) { s.addShape(SH.OVAL, { x: cx - r, y: cy - r, w: 2 * r, h: 2 * r, fill: fill ? { color: fill } : { type: 'none' }, line: { color: edge || fill, width: lw } }); }
+  // nuclide symbol: A top-left, Z bottom-left, optional charge top-right (size = symbol font size)
   function nuclide(s, x, y, A, Zn, sym, size = 40, charge) {
-    const big = size / 72;
-    txt(s, String(A), x, y, 0.9, 0.45, { size: Math.round(size * 0.5), bold: true, color: C.accent, align: 'right' });
-    txt(s, String(Zn), x, y + big * 0.95, 0.9, 0.45, { size: Math.round(size * 0.5), bold: true, color: C.red, align: 'right' });
-    txt(s, sym, x + 0.95, y + 0.12, big * 1.6, big * 1.4, { size, bold: true });
-    if (charge) txt(s, charge, x + 0.95 + D.textW(sym, size, true) + 0.03, y - 0.02, 0.9, 0.45, { size: Math.round(size * 0.5), bold: true, color: C.orange });
+    const k = size / 72, ns = Math.round(size * 0.48);
+    label(s, x, y, 0.75, String(A), { size: ns, bold: true, color: C.blue, align: 'right', h: k * 0.7 });
+    label(s, x, y + k * 0.75, 0.75, String(Zn), { size: ns, bold: true, color: C.red, align: 'right', h: k * 0.7 });
+    label(s, x + 0.8, y + k * 0.2, k * 1.4, sym, { size, bold: true, color: C.ink, align: 'left', h: k * 1.2, font: 'Georgia' });
+    if (charge) label(s, x + 0.8 + k * 0.62 * sym.length + 0.05, y, 0.7, charge, { size: ns, bold: true, color: C.orange, align: 'left', h: k * 0.7 });
   }
-  // mass spectrum: peaks [[m/z, height]], axes box at x,y,w,h
+  // mass spectrum: peaks [[m/z, height]] in the box x, y, w, h
   function massSpec(s, x, y, w, h, peaks, o = {}) {
     const xmin = o.xmin, xmax = o.xmax, ymax = o.ymax || 100, ystep = o.ystep || 20;
     const X = v => x + (v - xmin) / (xmax - xmin) * w, Y = v => y + h - v / ymax * h;
     for (let v = 0; v <= ymax + 1e-9; v += ystep) {
-      if (o.grid !== false && v > 0) hline(s, x, Y(v), x + w, 'E3ECEF', 0.75);
-      hline(s, x - 0.08, Y(v), x, C.ink, 1);
-      txt(s, String(v), x - 0.75, Y(v) - 0.15, 0.6, 0.3, { size: o.tick || 13, align: 'right' });
+      if (v > 0) line(s, x, Y(v), x + w, Y(v), 'E6DFF0', 0.75);
+      line(s, x - 0.07, Y(v), x, Y(v), C.ink, 1);
+      label(s, x - 0.6, Y(v) - 0.13, 0.5, String(v), { size: 10, align: 'right', h: 0.26 });
     }
     for (let v = xmin; v <= xmax; v += (o.xstep || 1)) {
-      vline(s, X(v), y + h, y + h + 0.08, C.ink, 1);
-      txt(s, String(v), X(v) - 0.35, y + h + 0.1, 0.7, 0.3, { size: o.tick || 13, align: 'center' });
+      line(s, X(v), y + h, X(v), y + h + 0.07, C.ink, 1);
+      label(s, X(v) - 0.3, y + h + 0.09, 0.6, String(v), { size: 10, h: 0.26 });
     }
-    vline(s, x, y, y + h, C.ink, 1.5); hline(s, x, y + h, x + w, C.ink, 1.5);
+    line(s, x, y, x, y + h, C.ink, 1.5); line(s, x, y + h, x + w, y + h, C.ink, 1.5);
     peaks.forEach(([m, a]) => {
-      const bw = o.bw || 0.09;
-      rect(s, X(m) - bw / 2, Y(a), bw, y + h - Y(a), o.col || C.accent);
-      if (o.labels !== false) txt(s, String(a), X(m) - 0.5, Y(a) - 0.36, 1.0, 0.32, { size: o.lsize || 14, bold: true, align: 'center', color: C.maroon });
+      const bw = o.bw || 0.08;
+      box(s, X(m) - bw / 2, Y(a), bw, y + h - Y(a), o.col || C.blue, null);
+      if (o.labels !== false && a >= (o.minLabel || 0.5)) label(s, X(m) - 0.4, Y(a) - 0.3, 0.8, String(a), { size: 10.5, bold: true, color: C.ink, h: 0.26 });
     });
-    txt(s, o.xlabel || 'm/z', x, y + h + 0.42, w, 0.35, { size: 15, bold: true, align: 'center' });
-    s.addText(o.ylabel || 'relative abundance (%)', { x: x - 0.95 - h / 2, y: y + h / 2 - 0.2, w: h, h: 0.4, rotate: 270, fontFace: 'Arial', fontSize: 15, bold: true, color: C.ink, align: 'center', margin: 0, valign: 'middle' });
-    void circle;
+    label(s, x, y + h + 0.36, w, o.xlabel || 'm/z', { size: 11, bold: true, h: 0.28 });
+    label(s, x - 0.8 - h / 2, y + h / 2 - 0.14, h, o.ylabel || 'relative abundance (%)', { size: 11, bold: true, h: 0.28, rotate: 270 });
   }
-  return Object.assign({}, base, { nuclide, massSpec });
+  return { ball, nuclide, massSpec };
 }
 
-module.exports = { T, C, calc, deck, AR, Z, CONST, parseF, Mr, mrCheck, r1, r2, fmtF, eq, EQ, EQLIST, pne, wmean, helpers };
+module.exports = { T, C, calc, AR, Z, CONST, parseF, Mr, mrCheck, r1, r2, fmtF, eq, EQ, EQLIST, pne, wmean, draw };

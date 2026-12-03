@@ -7,12 +7,12 @@ Statement letters and wording below are from memory; check against the current O
 
 | Point | Content (summary) | Deck slides | Confidence |
 |---|---|---|---|
-| 2.1.1 (a) | Isotopes: atoms of the same element with different numbers of neutrons and different masses | 12–14 | High |
-| 2.1.1 (b) | Atomic structure: protons, neutrons and electrons for atoms and ions from atomic number, mass number and ionic charge | 6–11 | High |
-| 2.1.1 (c) | Relative isotopic mass and relative atomic mass, based on the carbon-12 scale | 15–17 | High |
-| 2.1.1 (d) | Mass spectrometry: relative isotopic masses and abundances; calculating Ar from abundances | 18–27 | High (content); medium on "details of the spectrometer not required" |
-| 2.1.1 (e) | Relative molecular mass (Mr) and relative formula mass, calculated from Ar | 28–30 | High (content); letter medium |
+| 2.1.1 (a) | Isotopes: atoms of the same element with different numbers of neutrons and different masses | 9 | High |
+| 2.1.1 (b) | Atomic structure: protons, neutrons and electrons for atoms and ions from atomic number, mass number and ionic charge | 5–8 | High |
+| 2.1.1 (c) | Relative isotopic mass and relative atomic mass, based on the carbon-12 scale | 10–11 | High |
+| 2.1.1 (d) | Mass spectrometry: relative isotopic masses and abundances; calculating Ar from abundances | 12–17 | High (content); medium on "details of the spectrometer not required" |
+| 2.1.1 (e) | Relative molecular mass (Mr) and relative formula mass, calculated from Ar | 18–19 | High (content); letter medium |
 
-Stretch (slide 25): molecular ions of Cl2 (9 : 6 : 1). Not believed to be required by 2.1.1. Links to 4.2.4.
+Stretch (slide 16): molecular ions of Cl2 (9 : 6 : 1). Not believed to be required by 2.1.1. Links to 4.2.4.
 
-Ar values: OCR Data Sheet values to 1 d.p. (`alevel_common.js`). Every particle count, Ar, abundance and Mr in the deck is asserted in `build_2_1_1.js` (39 checks).
+Ar values: OCR Data Sheet values to 1 d.p. (`alevel_common.js`). Every particle count, Ar, abundance and Mr in the deck is asserted in `build_2_1_1.js` (60 checks).
