@@ -72,3 +72,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 2.1.3 A | Amount of substance: moles, empirical and molecular formulae, hydrated salts (PAG 1) |
 | 2.1.3 B | Amount of substance: gas volumes, pV = nRT, solutions, reacting quantities, yield, atom economy (PAG 1) |
 | 2.1.4 | Acids: strong and weak acids, neutralisation, standard solutions, titrations (PAG 2) |
+| 2.1.5 | Redox: oxidation numbers, Roman numerals, oxidation and reduction, metals with acids |
