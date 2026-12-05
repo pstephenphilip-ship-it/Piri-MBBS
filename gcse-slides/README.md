@@ -82,3 +82,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 3.1.4 | Qualitative analysis: carbonate, sulfate, halide and ammonium tests, sequence of tests, PAG 4 |
 | 3.2.1 A | Enthalpy changes and calorimetry: exo/endo, profiles, activation energy, standard enthalpy changes, q = mcΔT, PAG 3 |
 | 3.2.1 B | Bond enthalpies and Hess’ law: average bond enthalpy, bonds broken and made, formation, combustion and unfamiliar cycles |
+| 3.2.2 | Reaction rates: collision theory, tangents, catalysts, Boltzmann distribution, PAG 9 |
