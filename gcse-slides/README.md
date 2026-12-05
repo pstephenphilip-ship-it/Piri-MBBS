@@ -76,3 +76,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 2.2.1 | Electron structure: shells, sub-shells, orbitals, configurations of atoms and ions |
 | 2.2.2 A | Bonding and shapes: ionic, covalent and dative bonding, bond enthalpy, electron-pair repulsion |
 | 2.2.2 B | Polarity and intermolecular forces: electronegativity, polarity, London, dipole–dipole, hydrogen bonding |
+| 3.1.1 | Periodicity: blocks, ionisation energies and trends, metallic and giant covalent structures, melting points |

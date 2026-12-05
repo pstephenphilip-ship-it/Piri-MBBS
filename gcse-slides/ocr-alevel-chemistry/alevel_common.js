@@ -161,15 +161,25 @@ function draw(D) {
     label(s, x - 0.8 - h / 2, y + h / 2 - 0.14, h, o.ylabel || 'relative abundance (%)', { size: 11, bold: true, h: 0.28, rotate: 270 });
   }
   // "Where this fits" slide: Module 2 ladder with the current section highlighted
-  const MOD2 = [['2.1.1', 'Atomic structure and isotopes'], ['2.1.2', 'Compounds, formulae and equations'], ['2.1.3', 'Amount of substance'],
-    ['2.1.4', 'Acids'], ['2.1.5', 'Redox'], ['2.2.1', 'Electron structure'], ['2.2.2', 'Bonding and structure'],
-    ['3', 'Module 3: Periodic table and energy'], ['4', 'Module 4: Core organic chemistry'], ['5–6', 'Modules 5–6: Year 2 content']];
+  // section ladders: [code, title, faded]
+  const LADDER = {
+    2: { head: 'Module 2: Foundations in chemistry', papers: 'Module 2 can appear on **all three** papers.', rows: [['2.1.1', 'Atomic structure and isotopes'], ['2.1.2', 'Compounds, formulae and equations'], ['2.1.3', 'Amount of substance'],
+      ['2.1.4', 'Acids'], ['2.1.5', 'Redox'], ['2.2.1', 'Electron structure'], ['2.2.2', 'Bonding and structure'],
+      ['3', 'Module 3: Periodic table and energy', 1], ['4', 'Module 4: Core organic chemistry', 1], ['5–6', 'Modules 5–6: Year 2 content', 1]] },
+    3: { head: 'Module 3: Periodic table and energy', papers: 'Module 3 is assessed on **Paper 1** and **Paper 3**.', rows: [['2', 'Module 2: Foundations in chemistry (done)', 1],
+      ['3.1.1', 'Periodicity'], ['3.1.2', 'Group 2'], ['3.1.3', 'The halogens'], ['3.1.4', 'Qualitative analysis'],
+      ['3.2.1', 'Enthalpy changes'], ['3.2.2', 'Reaction rates'], ['3.2.3', 'Chemical equilibrium'],
+      ['4', 'Module 4: Core organic chemistry', 1], ['5–6', 'Modules 5–6: Year 2 content', 1]] },
+  };
   function whereFits(current, focus, note) {
+    const L = LADDER[current[0]];
+    assert(L, 'no ladder for ' + current);
     const s = D.contentHeader('Where this fits in the specification', 'OCR A Level Chemistry A (H432)', { tag: 'Context' });
     box(s, 0.45, 1.3, 7.0, 5.55, C.panel, 'DDD3EC', { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
-    label(s, 0.7, 1.42, 5, '**Module 2: Foundations in chemistry**', { size: 12, align: 'left', color: C.ink, h: 0.3 });
-    MOD2.forEach(([c, t2], i) => {
-      const y = 1.85 + i * 0.47, on = c === current, fade = i >= 7;
+    label(s, 0.7, 1.42, 5, `**${L.head}**`, { size: 12, align: 'left', color: C.ink, h: 0.3 });
+    assert(L.rows.some(r => r[0] === current), 'current not in ladder ' + current);
+    L.rows.forEach(([c, t2, fade], i) => {
+      const y = 1.85 + i * 0.47, on = c === current;
       box(s, 0.75, y, 0.95, 0.36, on ? C.blue : fade ? 'D9D0E8' : 'C9B8E6', null, { shape: SH.ROUNDED_RECTANGLE, r: 0.05 });
       label(s, 0.75, y, 0.95, c, { size: 10, bold: true, color: on ? C.white : C.ink, h: 0.36 });
       label(s, 1.85, y, 5.3, t2, { size: on ? 11.5 : 10.5, bold: on, color: fade ? C.grey : C.ink, align: 'left', h: 0.36 });
@@ -181,7 +191,7 @@ function draw(D) {
         '**Paper 1** Periodic table, elements and physical chemistry (2 h 15, 100 marks).',
         '**Paper 2** Synthesis and analytical techniques (2 h 15, 100 marks).',
         '**Paper 3** Unified chemistry (1 h 30, 70 marks).',
-        'Module 2 can appear on **all three** papers.',
+        L.papers,
       ], { size: 11.5, color: 'E9E1F7' }),
     ], { x: 7.9, y: 1.4, w: 4.8, h: 2.5, valign: 'top', margin: 0, fontFace: 'Calibri' });
     box(s, 7.7, 4.15, 5.18, 2.7, C.cream, 'F1D9A8', { shape: SH.ROUNDED_RECTANGLE, r: 0.06 });
