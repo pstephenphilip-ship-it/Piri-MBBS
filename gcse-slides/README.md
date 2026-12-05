@@ -80,3 +80,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 3.1.2 | Group 2: redox with oxygen, water and acids, reactivity trend, oxides and hydroxides, uses as bases |
 | 3.1.3 | The halogens: boiling points, displacement and colours, reactivity trend, disproportionation, water treatment, halide test |
 | 3.1.4 | Qualitative analysis: carbonate, sulfate, halide and ammonium tests, sequence of tests, PAG 4 |
+| 3.2.1 A | Enthalpy changes and calorimetry: exo/endo, profiles, activation energy, standard enthalpy changes, q = mcΔT, PAG 3 |
