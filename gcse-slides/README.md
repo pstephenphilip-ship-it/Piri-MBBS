@@ -78,3 +78,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 2.2.2 B | Polarity and intermolecular forces: electronegativity, polarity, London, dipole–dipole, hydrogen bonding |
 | 3.1.1 | Periodicity: blocks, ionisation energies and trends, metallic and giant covalent structures, melting points |
 | 3.1.2 | Group 2: redox with oxygen, water and acids, reactivity trend, oxides and hydroxides, uses as bases |
+| 3.1.3 | The halogens: boiling points, displacement and colours, reactivity trend, disproportionation, water treatment, halide test |
