@@ -170,6 +170,10 @@ function draw(D) {
       ['3.1.1', 'Periodicity'], ['3.1.2', 'Group 2'], ['3.1.3', 'The halogens'], ['3.1.4', 'Qualitative analysis'],
       ['3.2.1', 'Enthalpy changes'], ['3.2.2', 'Reaction rates'], ['3.2.3', 'Chemical equilibrium'],
       ['4', 'Module 4: Core organic chemistry', 1], ['5–6', 'Modules 5–6: Year 2 content', 1]] },
+    4: { head: 'Module 4: Core organic chemistry', papers: 'Module 4 is assessed on **Paper 2** and **Paper 3**.', rows: [['2–3', 'Modules 2–3 (done)', 1],
+      ['4.1.1', 'Basic concepts of organic chemistry'], ['4.1.2', 'Alkanes'], ['4.1.3', 'Alkenes'], ['4.2.1', 'Alcohols'],
+      ['4.2.2', 'Haloalkanes'], ['4.2.3', 'Organic synthesis'], ['4.2.4', 'Analytical techniques (IR and MS)'],
+      ['5', 'Module 5: Physical chemistry and transition elements', 1], ['6', 'Module 6: Organic chemistry and analysis', 1]] },
   };
   function whereFits(current, focus, note) {
     const L = LADDER[current[0]];
@@ -210,7 +214,89 @@ function draw(D) {
     assert.strictEqual(cn * cq, anN * Math.abs(aq), 'charge blocks do not balance');
     return cn * cq * u;
   }
-  return { ball, nuclide, massSpec, whereFits, chargeBlocks };
+  // ---------- organic structures ----------
+  // molecule graph: { at: [[sym, x, y]], bd: [[i, j, order]] } in grid units; hydrogens implicit (skeletal) or explicit (displayed)
+  function bondLines(s, x1, y1, x2, y2, order, cut1, cut2, col, lw) {
+    const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+    const ax = x1 + ux * cut1, ay = y1 + uy * cut1, bx = x2 - ux * cut2, by = y2 - uy * cut2;
+    if (order === 1) { line(s, ax, ay, bx, by, col, lw); return; }
+    const o = 0.035, nx = -uy * o, ny = ux * o;
+    line(s, ax + nx, ay + ny, bx + nx, by + ny, col, lw); line(s, ax - nx, ay - ny, bx - nx, by - ny, col, lw);
+    if (order === 3) line(s, ax, ay, bx, by, col, lw);
+  }
+  // skeletal formula: carbons unlabelled (unless o.showC), heteroatoms labelled with their H count
+  function skeletal(s, x0, y0, u, m, o = {}) {
+    const col = o.color || C.ink, lw = o.lw || 2, P = m.at.map(([, gx, gy]) => [x0 + gx * u, y0 + gy * u]);
+    const lab = i => { const sym = m.at[i][0]; if (sym === 'C' && !(o.showC || []).includes(i)) return null; const h = implicitH(m, i); return sym + (h ? 'H' + (h > 1 ? '₂₃'[h - 2] : '') : ''); };
+    m.bd.forEach(([i, j, ord]) => bondLines(s, P[i][0], P[i][1], P[j][0], P[j][1], ord, lab(i) ? 0.15 : 0, lab(j) ? 0.15 : 0, col, lw));
+    m.at.forEach((a, i) => { const t = lab(i); if (t) label(s, P[i][0] - 0.3, P[i][1] - 0.14, 0.6, `**${t}**`, { size: o.size || 11, h: 0.28, color: a[0] === 'O' ? 'C62828' : a[0] === 'N' ? '1565C0' : '2E7D32' }); });
+    (o.numbers || []).forEach(([i, n]) => label(s, P[i][0] - 0.2, P[i][1] + (o.numBelow ? 0.08 : -0.32), 0.4, String(n), { size: 9, h: 0.22, color: C.red }));
+    return P;
+  }
+  // displayed formula: every atom labelled, every bond drawn
+  function displayed(s, x0, y0, u, m, o = {}) {
+    const col = o.color || C.ink, P = m.at.map(([, gx, gy]) => [x0 + gx * u, y0 + gy * u]);
+    m.bd.forEach(([i, j, ord]) => bondLines(s, P[i][0], P[i][1], P[j][0], P[j][1], ord, 0.12, 0.12, col, o.lw || 1.5));
+    m.at.forEach(([sym], i) => label(s, P[i][0] - 0.2, P[i][1] - 0.13, 0.4, `**${sym}**`, { size: o.size || 11, h: 0.26, color: sym === 'O' ? 'C62828' : sym === 'C' ? C.ink : sym === 'H' ? '555555' : '2E7D32' }));
+    return P;
+  }
+  // curly arrow along a quadratic curve from (x1,y1) to (x2,y2); bend in inches (sign sets side); half = fish-hook
+  function curly(s, x1, y1, x2, y2, bend, col = C.red, half = false, lw = 1.5) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, L = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / L, ny = (x2 - x1) / L;
+    const cx = mx + nx * bend, cy = my + ny * bend, N = 16, pts = [];
+    for (let k = 0; k <= N; k++) { const t = k / N; pts.push([(1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2, (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2]); }
+    for (let k = 0; k < N - 1; k++) line(s, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], col, lw);
+    const [ax, ay] = pts[N - 1], [bx, by] = pts[N];
+    if (!half) { D.arrow(s, ax, ay, bx, by, col, lw); return; }
+    line(s, ax, ay, bx, by, col, lw);
+    const dl = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / dl, uy = (by - ay) / dl;
+    line(s, bx, by, bx - ux * 0.12 + uy * 0.08 * Math.sign(bend || 1), by - uy * 0.12 - ux * 0.08 * Math.sign(bend || 1), col, lw);
+  }
+  return { ball, nuclide, massSpec, whereFits, chargeBlocks, skeletal, displayed, curly };
 }
 
-module.exports = { T, C, calc, AR, Z, CONST, parseF, Mr, mrCheck, r1, r2, fmtF, eq, EQ, EQLIST, pne, wmean, ionic, groupCharge, draw };
+// ---- organic molecule graphs ----
+const VALENCE = { C: 4, O: 2, N: 3, H: 1, F: 1, Cl: 1, Br: 1, I: 1 };
+function bondSum(m, i) { return m.bd.reduce((a, [p, q, o]) => a + (p === i || q === i ? o : 0), 0); }
+function implicitH(m, i) { const h = VALENCE[m.at[i][0]] - bondSum(m, i); assert(h >= 0, `valence exceeded at atom ${i} (${m.at[i][0]})`); return m.explicitH ? 0 : h; }
+// molecular formula in Hill order (C, H, then alphabetical) from a skeletal or displayed graph
+function molFormula(m) {
+  const n = {};
+  m.at.forEach(([sym], i) => { n[sym] = (n[sym] || 0) + 1; if (!m.explicitH && sym !== 'H') n.H = (n.H || 0) + implicitH(m, i); });
+  if (m.explicitH) m.at.forEach(([sym], i) => { if (sym !== 'H') assert.strictEqual(bondSum(m, i), VALENCE[sym], `valence wrong at ${i} (${sym})`); });
+  const keys = Object.keys(n).filter(k => n[k]).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a < b ? -1 : 1));
+  return keys.map(k => k + (n[k] > 1 ? n[k] : '')).join('');
+}
+function empirical(f) { const p = parseF(f).atoms, g = Object.values(p).reduce(gcd); const keys = Object.keys(p).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a < b ? -1 : 1)); return keys.map(k => k + (p[k] / g > 1 ? p[k] / g : '')).join(''); }
+// zig-zag chain coordinates (grid units) for n carbons
+const zig = (n, x0 = 0, y0 = 0, up = true) => Array.from({ length: n }, (_, i) => ['C', x0 + i * 0.87, y0 + ((i % 2 === 0) === up ? 0 : -0.5)]);
+// a straight chain written as a skeletal graph: n carbons, optional double bond positions (1-based between k and k+1), substituents [[carbon(1-based), sym, order]]
+function chain(n, o = {}) {
+  const at = zig(n, 0, 0, o.up !== false), bd = [];
+  for (let i = 0; i < n - 1; i++) bd.push([i, i + 1, (o.dbl || []).includes(i + 1) ? 2 : 1]);
+  (o.subs || []).forEach(([c, sym, ord = 1, dir]) => { const [, x, y] = at[c - 1]; const isUp = y < 0; const d = dir || (c === 1 ? 'left' : c === n ? 'right' : isUp ? 'up' : 'down');
+    const [dx, dy] = { up: [0, -0.75], down: [0, 0.75], left: [-0.75, 0], right: [0.75, 0] }[d]; at.push([sym, x + dx, y + dy]); bd.push([c - 1, at.length - 1, ord]); });
+  return { at, bd };
+}
+// a straight chain as a fully displayed graph (all H shown), carbons on a straight line
+function dchain(n, o = {}) {
+  const at = [], bd = [], add = (sym, x, y) => { at.push([sym, x, y]); return at.length - 1; };
+  const Cs = Array.from({ length: n }, (_, i) => add('C', i, 0));
+  for (let i = 0; i < n - 1; i++) bd.push([Cs[i], Cs[i + 1], (o.dbl || []).includes(i + 1) ? 2 : 1]);
+  const sub = {}; (o.subs || []).forEach(([c, slot, grp]) => { sub[`${c}:${slot}`] = grp; });
+  const out = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  Cs.forEach((ci, i) => {
+    const slots = ['up', 'down']; if (i === 0) slots.push('left'); if (i === n - 1) slots.push('right');
+    slots.forEach(slot => {
+      const grp = sub[`${i + 1}:${slot}`];
+      if (grp === null || grp === '-') return;
+      const [dx, dy] = out[slot], x = i + dx, y = dy;
+      if (!grp || grp === 'H') { if (bondSum({ bd }, ci) < 4) bd.push([ci, add('H', x, y), 1]); return; }
+      if (grp === '=O') { bd.push([ci, add('O', x, y), 2]); return; }
+      if (grp === 'OH') { const oi = add('O', x, y); bd.push([ci, oi, 1]); bd.push([oi, add('H', x + dx, y + dy), 1]); return; }
+      bd.push([ci, add(grp, x, y), 1]);
+    });
+  });
+  return { at, bd, explicitH: true };
+}
+module.exports = { T, C, calc, AR, Z, CONST, parseF, Mr, mrCheck, r1, r2, fmtF, eq, EQ, EQLIST, pne, wmean, ionic, groupCharge, draw, molFormula, empirical, chain, dchain, zig, implicitH, VALENCE };
