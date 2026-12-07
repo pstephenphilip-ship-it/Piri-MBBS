@@ -15,6 +15,7 @@
 
 import { MORE_EXERCISES } from './exercises-more.js';
 import { STRETCHES } from './stretches.js';
+import { EXTRA_EXERCISES } from './exercises-extra.js';
 
 export const PATTERNS = ['Squat', 'Hinge', 'Push', 'Pull', 'Lunge', 'Carry', 'Core', 'Isolation', 'Conditioning', 'Dynamic stretch', 'Static stretch'];
 export const EQUIPMENT = ['Bodyweight', 'Barbell', 'Dumbbell', 'Kettlebell', 'Cable', 'Machine', 'Band'];
@@ -432,6 +433,10 @@ const CAT = {
   'ohp': ['Shoulders'], 'db-shoulder-press': ['Shoulders'], 'lateral-raise': ['Shoulders'], 'reverse-fly': ['Shoulders', 'Back'], 'face-pull': ['Shoulders', 'Back'],
   'biceps-curl': ['Arms'], 'hammer-curl': ['Arms'], 'triceps-pushdown': ['Arms'], 'overhead-triceps-extension': ['Arms'], 'bench-dip': ['Arms', 'Chest'],
   'calf-raise': ['Calves'],
+  'ez-bar-curl': ['Arms'], 'cable-curl': ['Arms'], 'preacher-curl': ['Arms'], 'incline-db-curl': ['Arms'],
+  'db-pullover': ['Back', 'Chest'], 'shrug': ['Back', 'Shoulders'],
+  'smith-incline-press': ['Chest', 'Shoulders'], 'cable-fly': ['Chest'], 'machine-shoulder-press': ['Shoulders'], 'front-raise': ['Shoulders'],
+  'cable-crunch': ['Abs'], 'cable-woodchop': ['Abs'], 'decline-sit-up': ['Abs'],
   'burpee': ['Cardio', 'Quads'], 'jumping-jack': ['Cardio', 'Calves'], 'mountain-climber': ['Cardio', 'Abs'], 'rower-intervals': ['Cardio', 'Back'],
 };
 /** Second layer of filters: equipment, or stretch type inside Stretches. */
@@ -439,7 +444,7 @@ export const STRETCH_TYPES = ['Dynamic', 'Static'];
 export const subOf = e => e.kind === 'stretch' ? (e.pattern === 'Dynamic stretch' ? 'Dynamic' : 'Static') : e.equipment;
 
 // All exercises, ordered by main category then name.
-export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...STRETCHES]
+export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...EXTRA_EXERCISES, ...STRETCHES]
   .map(e => ({ ...e, categories: e.kind === 'stretch' ? ['Stretches'] : CAT[e.id] || ['Uncategorised'] }))
   .sort((a, b) => CATEGORIES.indexOf(a.categories[0]) - CATEGORIES.indexOf(b.categories[0])
     || (a.kind === 'stretch' ? PATTERNS.indexOf(a.pattern) - PATTERNS.indexOf(b.pattern) : 0) || a.name.localeCompare(b.name));

@@ -1,5 +1,6 @@
 import { EXERCISES, CATEGORIES, EQUIPMENT, STRETCH_TYPES, subOf } from '../data/exercises.js';
 import { esc, h, chevron } from '../ui.js';
+import { libraryTabs } from './routines.js';
 
 // Filter state survives navigating into a detail page and back.
 const state = { q: '', category: null, sub: null };
@@ -14,6 +15,7 @@ function renderList(ctx) {
   ctx.setTitle('Exercise Bank');
 
   const root = h(`<div class="stack">
+    ${libraryTabs('exercises')}
     <input class="search" type="search" placeholder="Search exercises or muscles…" value="${esc(state.q)}" aria-label="Search exercises">
     <div class="chips" data-group="category" role="group" aria-label="Body area"></div>
     <div class="chips chips-sub" data-group="sub" role="group" aria-label="Equipment or stretch type"></div>

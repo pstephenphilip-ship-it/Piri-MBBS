@@ -274,4 +274,21 @@ export const CONDITIONS = [
   },
 ];
 
+// Exercises added later inherit the warnings of their closest relative.
+const RELATIVES = {
+  crunch: ['cable-crunch', 'decline-sit-up'], 'hanging-knee-raise': ['decline-sit-up'],
+  ohp: ['machine-shoulder-press'], 'db-shoulder-press': ['machine-shoulder-press'], 'lateral-raise': ['front-raise'],
+  'incline-db-press': ['smith-incline-press'], 'bench-press': ['smith-incline-press'], 'db-bench': ['db-pullover'],
+  'biceps-curl': ['ez-bar-curl', 'cable-curl', 'preacher-curl', 'incline-db-curl'], 'pull-up': ['db-pullover'],
+  'pallof-press': ['cable-woodchop'], 'farmer-carry': ['shrug'],
+};
+for (const c of CONDITIONS) for (const key of ['avoidEx', 'cautionEx']) {
+  const extra = c[key].flatMap(id => RELATIVES[id] || []);
+  c[key] = [...new Set([...c[key], ...extra])];
+}
+// Loaded flexion / rotation is a caution wherever plain spinal flexion is.
+for (const c of CONDITIONS) if (c.avoidEx.includes('crunch') || c.cautionEx.includes('crunch')) {
+  if (!c.avoidEx.includes('cable-woodchop')) c.cautionEx = [...new Set([...c.cautionEx, 'cable-woodchop'])];
+}
+
 export const CONDITION_BY_ID = Object.fromEntries(CONDITIONS.map(c => [c.id, c]));

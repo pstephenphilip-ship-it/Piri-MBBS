@@ -2,7 +2,7 @@ import * as store from '../store.js';
 import { FORMS, FORM_BY_ID, GOAL_REVIEW, bmi } from '../data/forms.js';
 import { screening, onboarding } from '../data/screening.js';
 import { EXERCISES } from '../data/exercises.js';
-import { renderSessions } from './sessions.js';
+import { renderSessions, nextProgrammeIndex } from './sessions.js';
 import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
@@ -162,6 +162,15 @@ function renderOverview(ctx, c) {
           return last ? `<p class="small" style="margin:8px 0 0">Last session: <a href="#/clients/${c.id}/sessions/${last.id}">${esc(shortDate(last.date))} · ${last.kind === 'workout' ? 'Workout' : 'Catch-up'}${last.report?.rpe ? ' · RPE ' + esc(last.report.rpe) : ''}</a>${last.report?.next ? `<br><span class="muted">Next time: ${esc(last.report.next)}</span>` : ''}</p>` : ''; })()}
       </section>`;
     })()}
+
+    <section class="card stack">
+      <h3>Programme</h3>
+      ${c.programme ? (() => { const p = c.programme, i = nextProgrammeIndex(c), n = (c.sessions || []).filter(x => x.programme?.assigned === p.assigned).length;
+        return `<p style="margin:0"><a href="#/routines/${esc(p.routine.id)}"><strong>${esc(p.routine.name)}</strong></a> <span class="muted small">since ${fmtDate(p.assigned)} · ${n} session${n === 1 ? '' : 's'}</span></p>
+          <a class="btn primary block" href="#/clients/${c.id}/sessions/new/programme">Plan next: ${esc(p.routine.workouts[i].name)}</a>
+          <a class="btn sm" href="#/routines/for/${c.id}">Change programme</a>`; })()
+        : `<p class="muted" style="margin:0">No programme yet.</p><a class="btn block" href="#/routines/for/${c.id}">Choose from the routine library</a>`}
+    </section>
 
     <section class="card">
       <h3>Active goals</h3>

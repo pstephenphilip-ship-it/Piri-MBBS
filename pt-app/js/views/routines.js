@@ -1,0 +1,129 @@
+// Routine library (lives under the Exercises tab).
+//   #/routines                 library
+//   #/routines/for/:clientId   library, choosing a programme for a client
+//   #/routines/:id             one routine: workouts, exercises, assign to a client
+import * as store from '../store.js';
+import { ROUTINES, routineExerciseIds } from '../data/routines.js';
+import { EXERCISES } from '../data/exercises.js';
+import { screening } from '../data/screening.js';
+import { esc, h, toast, chevron, confirmButton } from '../ui.js';
+
+const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
+let forClient = null; // client id when choosing a programme from a client file
+
+export const allRoutines = () => [...ROUTINES, ...store.listCustomRoutines()];
+export const libraryTabs = active => `<nav class="seg lib-tabs" aria-label="Library">
+  <a href="#/exercises" class="${active === 'exercises' ? 'active' : ''}">Exercises</a>
+  <a href="#/routines" class="${active === 'routines' ? 'active' : ''}">Routines</a></nav>`;
+
+export function render(ctx) {
+  const [a, b] = ctx.params;
+  if (a === 'for' && b) { forClient = b; location.replace('#/routines'); return; }
+  const r = a && allRoutines().find(x => x.id === a);
+  if (r) return renderDetail(ctx, r);
+  renderList(ctx);
+}
+
+const client = () => forClient && store.getClient(forClient);
+
+function renderList(ctx) {
+  ctx.setTitle('Routine Library');
+  ctx.setBack(false);
+  const c = client();
+  const list = allRoutines();
+  const count = r => routineExerciseIds(r).length;
+  ctx.el.append(h(`<div class="stack">
+    ${libraryTabs('routines')}
+    ${c ? `<div class="banner ok">Choosing a programme for <strong>${esc(c.name)}</strong>. Open a routine and tap <em>Assign</em>. <a href="#/clients/${c.id}" data-cancel-for>Cancel</a></div>` : ''}
+    <p class="muted small">Ready-made programmes to assign to a client. Their next workout can then be planned in one tap, with exercises, sets and reps filled in.</p>
+    <div class="routine-grid">${list.map(r => {
+      const sc = c ? screening(c) : null;
+      const flagged = sc ? routineExerciseIds(r).filter(id => sc.avoid.has(id)).length : 0;
+      return `<a class="card routine-card" href="#/routines/${r.id}">
+        <div class="rc-head"><strong>${esc(r.name)}</strong>${chevron}</div>
+        <div class="tags">${r.by === 'Piri' ? '<span class="tag ok">Your routine</span>' : r.custom ? '<span class="tag">Saved by you</span>' : ''}<span class="tag">${esc(r.level)}</span>${r.frequency ? `<span class="tag">${esc(r.frequency)}</span>` : ''}</div>
+        <p class="muted small">${esc(r.goal ? r.goal + ' · ' : '')}${r.workouts.length} workout${r.workouts.length === 1 ? '' : 's'} · ${count(r)} exercises${r.split ? ' · ' + esc(r.split) : ''}</p>
+        ${flagged ? `<p class="small" style="color:var(--danger);margin:0">⚠ ${flagged} exercise${flagged === 1 ? '' : 's'} on ${esc(c.name.split(' ')[0])}'s avoid list</p>` : ''}
+      </a>`;
+    }).join('')}</div>
+  </div>`));
+  ctx.el.querySelector('[data-cancel-for]')?.addEventListener('click', () => { forClient = null; });
+}
+
+function renderDetail(ctx, r) {
+  ctx.setTitle(r.name);
+  const c = client();
+  const itemRow = (i, sc) => {
+    const e = EX[i.ex];
+    const av = sc?.avoid.get(i.ex), ca = sc?.caution.get(i.ex);
+    return `<li class="${i.optional ? 'r-opt' : ''}"><a href="#/exercises/${i.ex}">
+      <div class="grow"><div class="title">${esc(e?.name || i.ex)}${i.note ? ` <span class="muted">· ${esc(i.note)}</span>` : ''}</div>
+      <div class="sub">${esc([i.sets && i.reps ? `${i.sets} × ${i.reps}` : '', i.rest ? `rest ${i.rest}` : ''].filter(Boolean).join(' · '))}</div></div>
+      ${av ? '<span class="tag danger">Avoid</span>' : ca ? '<span class="tag warn">Caution</span>' : ''}
+      ${i.role === 'strength' ? '<span class="tag role-s">Strength</span>' : i.role === 'volume' ? '<span class="tag role-v">Volume</span>' : ''}
+      ${chevron}</a></li>`;
+  };
+  const sc = c ? screening(c) : null;
+  const hasRoles = r.workouts.some(w => w.groups.some(g => g.items.some(i => i.role)));
+  const hasOpt = r.workouts.some(w => w.groups.some(g => g.items.some(i => i.optional)));
+  const root = h(`<div class="stack">
+    <section class="card stack">
+      <div class="tags">${r.by === 'Piri' ? '<span class="tag ok">Your routine</span>' : r.custom ? '<span class="tag">Saved by you</span>' : ''}<span class="tag">${esc(r.level)}</span>${r.goal ? `<span class="tag">${esc(r.goal)}</span>` : ''}</div>
+      <dl class="kv">${r.frequency ? `<dt>How often</dt><dd>${esc(r.frequency)}</dd>` : ''}${r.split ? `<dt>Split</dt><dd>${esc(r.split)}</dd>` : ''}
+        ${r.warmup?.note ? `<dt>Warm-up</dt><dd>${esc(r.warmup.note)}</dd>` : ''}${r.finish?.note ? `<dt>Finish</dt><dd>${esc(r.finish.note)}</dd>` : ''}</dl>
+      <p style="margin:0">${esc(r.description)}</p>
+      ${hasRoles ? '<p class="small muted" style="margin:0"><span class="tag role-s">Strength</span> work up to a heavy top set and log it · <span class="tag role-v">Volume</span> moderate sets for growth</p>' : ''}
+      ${hasOpt ? '<p class="small muted" style="margin:0">Faded exercises are swap options from a longer menu: they are not added to a planned session, but you can swap them in.</p>' : ''}
+      <div class="btn-row">
+        <button type="button" class="btn primary" data-assign>${c ? `Assign to ${esc(c.name.split(' ')[0])}` : 'Assign to a client'}</button>
+        ${r.custom ? '<button type="button" class="btn danger" data-del>Delete</button>' : ''}
+      </div>
+    </section>
+    ${r.workouts.map((w, wi) => `<details class="card r-workout" ${r.workouts.length <= 3 || wi === 0 ? 'open' : ''}>
+      <summary><span class="step-n">${wi + 1}</span><strong>${esc(w.name)}</strong><span class="muted small">${w.groups.reduce((n, g) => n + g.items.filter(i => !i.optional).length, 0)} exercises</span></summary>
+      ${w.groups.map(g => `<div class="section-title">${esc(g.name)}</div><ul class="list">${g.items.map(i => itemRow(i, sc)).join('')}</ul>`).join('')}
+    </details>`).join('')}
+  </div>`);
+  ctx.el.append(root);
+  root.querySelector('[data-assign]').addEventListener('click', () => assignSheet(r));
+  const del = root.querySelector('[data-del]');
+  if (del) confirmButton(del, 'Tap again to delete', () => { store.deleteCustomRoutine(r.id); toast('Routine deleted'); location.hash = '#/routines'; });
+}
+
+function assignSheet(r) {
+  const clients = store.listClients();
+  if (!clients.length) { toast('Add a client first'); return; }
+  const pre = forClient && clients.some(c => c.id === forClient) ? forClient : '';
+  const back = h(`<div class="sheet-backdrop"><form class="sheet stack" novalidate aria-label="Assign routine">
+    <div class="sheet-head"><h3>Assign ${esc(r.name)}</h3><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <label class="field"><span>Client</span><select name="client"><option value="">Select…</option>${clients.map(c => `<option value="${c.id}" ${c.id === pre ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="field"><span>Start with</span><select name="start">${r.workouts.map((w, i) => `<option value="${i}">${esc(w.name)}</option>`).join('')}</select></label>
+    <div data-info></div>
+    <button class="btn primary" type="submit">Assign</button>
+  </form></div>`);
+  document.body.append(back);
+  const f = back.querySelector('form');
+  const close = () => back.remove();
+  back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) close(); });
+  const info = () => {
+    const c = store.getClient(f.elements.client.value), box = f.querySelector('[data-info]');
+    if (!c) { box.innerHTML = ''; return; }
+    const sc = screening(c);
+    const avoid = routineExerciseIds(r).filter(id => sc.avoid.has(id)), caution = routineExerciseIds(r).filter(id => sc.caution.has(id));
+    box.innerHTML = [
+      c.programme ? `<div class="banner warn small">${esc(c.name)} is on <strong>${esc(c.programme.routine.name)}</strong>. Assigning replaces it (past sessions are kept).</div>` : '',
+      sc.alerts.some(a => a.level === 'refer') ? `<div class="banner danger small">Screening needs attention before training: check ${esc(c.name.split(' ')[0])}'s file.</div>` : '',
+      avoid.length ? `<div class="banner danger small"><strong>On the avoid list:</strong> ${esc(avoid.map(id => EX[id].name).join(', '))}. Swap these out when you plan each session.</div>` : '',
+      caution.length ? `<div class="banner warn small"><strong>Use with caution:</strong> ${esc(caution.map(id => EX[id].name).join(', '))}.</div>` : '',
+      !avoid.length && !caution.length ? '<div class="banner ok small">No exercises in this routine are flagged for this client.</div>' : '',
+    ].join('');
+  };
+  f.elements.client.addEventListener('change', info); info();
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const id = f.elements.client.value; if (!id) { toast('Choose a client'); return; }
+    store.updateClient(id, { programme: { routine: JSON.parse(JSON.stringify(r)), assigned: new Date().toISOString(), startIndex: +f.elements.start.value } });
+    forClient = null; close(); toast(`${r.name} assigned`);
+    location.hash = `#/clients/${id}/sessions`;
+  });
+}

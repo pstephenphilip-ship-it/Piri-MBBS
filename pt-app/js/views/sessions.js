@@ -33,6 +33,44 @@ const blankWorkout = () => ({
   statics: [{ ex: '', hold: '15 s' }, { ex: '', hold: '15 s' }, { ex: '', hold: '15 s' }],
 });
 
+/** Fill empty stretch slots with stretches for the muscles in the main block. */
+export function suggestStretches(w, list, avoid = new Map()) {
+  const muscles = new Set(w.main.flatMap(m => EX[m.ex]?.primary || []));
+  const pattern = list === 'dynamic' ? 'Dynamic stretch' : 'Static stretch';
+  const taken = new Set(w[list].map(x => x.ex).filter(Boolean));
+  const pool = EXERCISES.filter(e => e.pattern === pattern && !taken.has(e.id) && !avoid.has(e.id))
+    .map(e => ({ e, score: e.primary.filter(p => [...muscles].some(m => m.toLowerCase().includes(p.toLowerCase().split(' ')[0]) || p.toLowerCase().includes(m.toLowerCase().split(' ')[0]))).length }))
+    .sort((a, b) => b.score - a.score);
+  for (const slot of w[list]) if (!slot.ex && pool.length) slot.ex = pool.shift().e.id;
+}
+
+/** Build a workout from one day of a routine (optional menu items left out). */
+export function workoutFromRoutine(routine, index, avoid = new Map()) {
+  const day = routine.workouts[index];
+  const w = blankWorkout();
+  const warm = routine.warmup || {}, fin = routine.finish || {};
+  w.warmup.mins = warm.mins ?? 5;
+  w.dynamic = Array.from({ length: warm.dynamic ?? 3 }, () => ({ ex: '', reps: '10 each side' }));
+  w.main = day.groups.flatMap(gr => gr.items.filter(i => !i.optional).map(i => ({
+    type: 'ex', ex: i.ex, sets: i.sets, reps: i.reps, load: '', rest: i.rest || '',
+    notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'volume' ? 'Volume' : '', i.note].filter(Boolean).join(' · '),
+  })));
+  if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, level: 'Steady, RPE 5–6' });
+  w.cooldown.mins = fin.cooldown ?? 5;
+  w.statics = Array.from({ length: fin.statics ?? 3 }, () => ({ ex: '', hold: '15 s' }));
+  suggestStretches(w, 'dynamic', avoid); suggestStretches(w, 'statics', avoid);
+  return w;
+}
+
+/** The client's next workout in their assigned programme. */
+export function nextProgrammeIndex(client) {
+  const p = client.programme; if (!p) return null;
+  const done = (client.sessions || []).filter(x => x.programme?.assigned === p.assigned)
+    .sort((a, b) => (a.date + (a.created || '')).localeCompare(b.date + (b.created || '')));
+  const last = done.at(-1);
+  return last ? (last.programme.index + 1) % p.routine.workouts.length : (p.startIndex || 0);
+}
+
 const sessionsOf = id => store.getClient(id)?.sessions || [];
 const saveSessions = (id, list) => store.updateClient(id, { sessions: list });
 const upsert = (cid, s) => {
@@ -51,11 +89,24 @@ function create(client, kind, extra = {}) {
 
 export function renderSessions(ctx, client, params) {
   const [a, b] = params;
+  if (a === 'new' && b === 'programme' && client.programme) {
+    const p = client.programme, idx = params[2] != null ? +params[2] : nextProgrammeIndex(client);
+    const day = p.routine.workouts[idx];
+    const s = create(client, 'workout', { title: day.name, programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } });
+    s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid); upsert(client.id, s);
+    location.replace(`#/clients/${client.id}/sessions/${s.id}`); return;
+  }
   if (a === 'new' && KIND[b]) { const s = create(client, b); location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
   if (a === 'event' && b) {
     const ev = store.listEvents().find(e => e.id === b);
     let s = sessionsOf(client.id).find(x => x.eventId === b);
-    if (!s && ev) s = create(client, ev.type === 'checkup' ? 'catchup' : 'workout', { eventId: ev.id, date: ev.date, start: ev.start, title: ev.focus || '' });
+    if (!s && ev) {
+      const p = client.programme, prog = ev.type !== 'checkup' && p;
+      const idx = prog ? nextProgrammeIndex(client) : null;
+      s = create(client, ev.type === 'checkup' ? 'catchup' : 'workout', { eventId: ev.id, date: ev.date, start: ev.start, title: ev.focus || (prog ? p.routine.workouts[idx].name : ''),
+        ...(prog ? { programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } } : {}) });
+      if (prog) { s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid); upsert(client.id, s); }
+    }
     if (s) { location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
   }
   if (a) { const s = sessionsOf(client.id).find(x => x.id === a); if (s) return renderEditor(ctx, client, s); }
@@ -86,8 +137,11 @@ function renderList(ctx, client) {
   const today = ymd(new Date());
   const booked = store.listEvents().filter(e => e.clientId === client.id && e.status === 'Booked' && e.date >= today && !linked.has(e.id)).slice(0, 3);
   ctx.el.append(h(`<div class="stack narrow">
+    ${client.programme ? (() => { const i = nextProgrammeIndex(client); const day = client.programme.routine.workouts[i];
+      return `<div class="card prog-next"><div class="grow"><div class="muted small">${esc(client.programme.routine.name)} · next up</div><strong>${esc(day.name)}</strong></div>
+        <a class="btn primary" href="#/clients/${client.id}/sessions/new/programme">Plan ${esc(day.name)}</a></div>`; })() : ''}
     <div class="btn-row">
-      <a class="btn primary" href="#/clients/${client.id}/sessions/new/workout">+ Plan a workout</a>
+      <a class="btn ${client.programme ? '' : 'primary'}" href="#/clients/${client.id}/sessions/new/workout">+ ${client.programme ? 'Blank workout' : 'Plan a workout'}</a>
       <a class="btn" href="#/clients/${client.id}/sessions/new/catchup">+ Catch-up</a>
     </div>
     ${booked.length ? `<section><div class="section-title">Booked, not planned yet</div><ul class="agenda">${booked.map(e => `
@@ -143,7 +197,8 @@ function renderEditor(ctx, client, s) {
       <div class="sess-actions">
         ${done ? '<button type="button" class="btn" data-reopen>Reopen</button>' : '<button type="button" class="btn primary" data-complete>Mark session completed</button>'}
         <button type="button" class="btn danger" data-del>Delete</button>
-      </div>`;
+      </div>
+      ${s.kind === 'workout' && s.workout.main.some(m => m.ex) ? '<button type="button" class="btn block" data-save-routine>Save this workout to the routine library</button>' : ''}`;
     root.querySelectorAll('[data-del]').forEach(btn => confirmButton(btn, 'Tap again to delete', () => {
       saveSessions(client.id, sessionsOf(client.id).filter(x => x.id !== s.id)); toast('Session deleted'); location.hash = `#/clients/${client.id}/sessions`;
     }));
@@ -353,19 +408,19 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.addSlot) { const l = t.dataset.addSlot; w[l].push(l === 'dynamic' ? { ex: '', reps: '10 each side' } : { ex: '', hold: '15 s' }); persist(); return draw(); }
     if (t.dataset.suggest) { suggest(t.dataset.suggest); persist(); draw(); return toast('Suggested from the muscles in the main workout'); }
     if (t.hasAttribute('data-complete')) return complete();
+    if (t.hasAttribute('data-save-routine')) {
+      const name = (s.title || 'Workout') + ' (' + client.name.split(' ')[0] + ')';
+      const id = 'custom-' + Date.now().toString(36);
+      store.saveCustomRoutine({ id, custom: true, name, by: 'You', level: 'Custom', goal: '', frequency: '', split: 'Single workout',
+        description: `Saved from ${client.name}'s session on ${shortDate(s.date)}.`,
+        warmup: { mins: +s.workout.warmup.mins || 5, dynamic: s.workout.dynamic.length }, finish: { cooldown: +s.workout.cooldown.mins || 5, statics: s.workout.statics.length },
+        workouts: [{ name: s.title || 'Workout', groups: [{ name: 'Main', items: s.workout.main.filter(m => m.ex).map(m => ({ ex: m.ex, sets: m.sets, reps: m.reps, rest: m.rest, note: m.notes || '' })) }] }] });
+      return toast('Saved to the routine library');
+    }
     if (t.hasAttribute('data-reopen')) { s.status = 'Planned'; persist(); return draw(); }
   });
 
-  function suggest(list) {
-    const w = s.workout;
-    const muscles = new Set(w.main.flatMap(m => EX[m.ex]?.primary || []));
-    const pattern = list === 'dynamic' ? 'Dynamic stretch' : 'Static stretch';
-    const taken = new Set(w[list].map(x => x.ex).filter(Boolean));
-    const pool = EXERCISES.filter(e => e.pattern === pattern && !taken.has(e.id) && !sc.avoid.has(e.id))
-      .map(e => ({ e, score: e.primary.filter(p => [...muscles].some(m => m.toLowerCase().includes(p.toLowerCase().split(' ')[0]) || p.toLowerCase().includes(m.toLowerCase().split(' ')[0]))).length }))
-      .sort((a, b) => b.score - a.score);
-    for (const slot of w[list]) if (!slot.ex && pool.length) slot.ex = pool.shift().e.id;
-  }
+  const suggest = list => suggestStretches(s.workout, list, sc.avoid);
 
   function complete() {
     if (s.kind === 'workout' && !s.workout.main.length) { toast('Add at least one main exercise'); return; }

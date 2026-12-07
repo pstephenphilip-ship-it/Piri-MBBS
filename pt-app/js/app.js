@@ -4,8 +4,9 @@ import * as exercises from './views/exercises.js';
 import * as knowledge from './views/knowledge.js';
 import * as clients from './views/clients.js';
 import * as calendar from './views/calendar.js';
+import * as routines from './views/routines.js';
 
-const routes = { exercises, knowledge, clients, calendar };
+const routes = { exercises, knowledge, clients, calendar, routines };
 
 const viewEl = document.getElementById('view');
 const titleEl = document.getElementById('page-title');
@@ -24,7 +25,7 @@ function render() {
   const { tab, params } = parse();
 
   document.querySelectorAll('.tabbar a').forEach(a =>
-    a.classList.toggle('active', a.dataset.tab === tab));
+    a.classList.toggle('active', a.dataset.tab === (tab === 'routines' ? 'exercises' : tab)));
 
   actionEl.innerHTML = '';
   viewEl.innerHTML = '';
