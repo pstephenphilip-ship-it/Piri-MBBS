@@ -86,3 +86,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 3.2.3 | Chemical equilibrium: dynamic equilibrium, le Chatelier, catalysts, compromise conditions, Kc expressions, units and calculations |
 | 4.1.1 | Basic concepts of organic chemistry: homologous series, formula types, naming, structural isomers, fission, curly arrows |
 | 4.1.2 | Alkanes: σ-bonds, shape, boiling points, low reactivity, combustion, radical substitution and its limitations |
+| 4.1.3 A | Alkenes: σ and π bonds, shape, E/Z and cis–trans (CIP rules), reactivity, addition reactions, bromine test |
