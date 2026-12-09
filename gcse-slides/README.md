@@ -85,3 +85,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 3.2.2 | Reaction rates: collision theory, tangents, catalysts, Boltzmann distribution, PAG 9 |
 | 3.2.3 | Chemical equilibrium: dynamic equilibrium, le Chatelier, catalysts, compromise conditions, Kc expressions, units and calculations |
 | 4.1.1 | Basic concepts of organic chemistry: homologous series, formula types, naming, structural isomers, fission, curly arrows |
+| 4.1.2 | Alkanes: σ-bonds, shape, boiling points, low reactivity, combustion, radical substitution and its limitations |
