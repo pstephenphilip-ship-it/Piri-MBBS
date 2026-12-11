@@ -1081,3 +1081,11 @@ a { color: var(--link); }
 .mi-tools .ex-pick { flex: none; font-size: 13px; padding: 6px 12px; }
 .ex-card .perf-box .perf-head { margin-top: 6px; display: flex; justify-content: space-between; align-items: center; }
 .mi-tool-l { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Exercise picker on phones: only the list scrolls ---------- */
+.sheet.picker { height: min(85dvh, 760px); max-height: 85dvh; overflow: hidden; display: flex; flex-direction: column; }
+.picker > .sheet-head, .picker > input[type=search], .picker > .chips { flex: none; }
+.picker > .chips { min-height: 44px; align-items: center; padding: 2px 0; }
+.picker > .chips .chip { flex: none; white-space: nowrap; }
+.pick-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+body.sheet-open { overflow: hidden; }

@@ -593,8 +593,9 @@ function openPicker(client, sc, mode, onPick) {
     <ul class="list pick-list"></ul>
   </div></div>`);
   document.body.append(back);
+  document.body.classList.add('sheet-open');
   const ul = back.querySelector('.pick-list');
-  const close = () => back.remove();
+  const close = () => { back.remove(); document.body.classList.remove('sheet-open'); };
   const draw = () => {
     back.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('active', b.dataset.f === filter));
     back.querySelectorAll('[data-a]').forEach(b => b.classList.toggle('active', b.dataset.a === area));
@@ -608,6 +609,7 @@ function openPicker(client, sc, mode, onPick) {
         <div class="sub">${mode === 'main' ? esc(e.categories.join(', ') + ' · ' + kindOf(e) + ' · ') : ''}${esc(e.primary.join(', '))}${av || ca ? ` · <em>${esc((av || ca).join(', '))}</em>` : ''}</div></div>
         ${av ? '<span class="tag danger">Avoid</span>' : ca ? '<span class="tag warn">Caution</span>' : ''}</button></li>`;
     }).join('') || '<li class="empty">No matches.</li>';
+    ul.scrollTop = 0;
   };
   back.addEventListener('click', e => {
     if (e.target === back || e.target.closest('[data-close]')) return close();
