@@ -10,6 +10,7 @@
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment } from '../data/screening.js';
+import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, progressionHint } from '../data/performance.js';
@@ -26,8 +27,8 @@ export const kindOf = e => e.pattern === 'Dynamic stretch' || e.pattern === 'Sta
   : ['Barbell', 'Dumbbell', 'Kettlebell'].includes(e.equipment) ? 'Free weights' : 'Bodyweight';
 
 const blankWorkout = () => ({
-  warmup: { machine: '', mins: 5, level: 'RPE 3–4, easy pace' },
-  dynamic: [{ ex: '', reps: '10 each side' }, { ex: '', reps: '10 each side' }, { ex: '', reps: '10 each side' }],
+  ramp: { type: '', checked: {}, notes: '' }, // type '' = pick automatically from the session
+  dynamic: [],
   main: [],
   cooldown: { machine: '', mins: 5, level: 'Easy, bring HR down' },
   statics: [{ ex: '', hold: '15 s' }, { ex: '', hold: '15 s' }, { ex: '', hold: '15 s' }],
@@ -48,9 +49,7 @@ export function suggestStretches(w, list, avoid = new Map()) {
 export function workoutFromRoutine(routine, index, avoid = new Map()) {
   const day = routine.workouts[index];
   const w = blankWorkout();
-  const warm = routine.warmup || {}, fin = routine.finish || {};
-  w.warmup.mins = warm.mins ?? 5;
-  w.dynamic = Array.from({ length: warm.dynamic ?? 3 }, () => ({ ex: '', reps: '10 each side' }));
+  const fin = routine.finish || {};
   w.main = day.groups.flatMap(gr => gr.items.filter(i => !i.optional).map(i => ({
     type: 'ex', ex: i.ex, sets: i.sets, reps: i.reps, load: '', rest: i.rest || '',
     notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'volume' ? 'Volume' : '', i.note].filter(Boolean).join(' · '),
@@ -58,7 +57,7 @@ export function workoutFromRoutine(routine, index, avoid = new Map()) {
   if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, level: 'Steady, RPE 5–6' });
   w.cooldown.mins = fin.cooldown ?? 5;
   w.statics = Array.from({ length: fin.statics ?? 3 }, () => ({ ex: '', hold: '15 s' }));
-  suggestStretches(w, 'dynamic', avoid); suggestStretches(w, 'statics', avoid);
+  suggestStretches(w, 'statics', avoid);
   return w;
 }
 
@@ -271,29 +270,49 @@ function renderEditor(ctx, client, s) {
     };
     const actual = (i, ph) => `<div class="mi-actual"><label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${w.main[i].done ? 'checked' : ''}><span>Done</span></label>${inp(`workout.main.${i}.actual`, `placeholder="What was actually done: ${ph}"`)}</div>`;
     const moveBtns = i => `<span class="mi-btns"><button type="button" class="icon-btn sm" data-up="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn sm" data-down="${i}" aria-label="Move down" ${i < w.main.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn sm" data-rm="main.${i}" aria-label="Remove">✕</button></span>`;
+    const rampHtml = () => {
+      if (!w.ramp) w.ramp = { type: '', checked: {}, notes: '' };
+      const auto = detectRamp(s.title, w.main.map(m => EX[m.ex]));
+      const type = RAMPS[w.ramp.type] ? w.ramp.type : auto, R = RAMPS[type];
+      const jumpRisk = ['squat-jump', 'burpee', 'jumping-jack'].map(id => sc.avoid.get(id) || sc.caution.get(id)).find(Boolean);
+      const first = w.main.find(m => m.ex && EX[m.ex]);
+      const count = PHASES.reduce((n, [ph]) => n + R[ph].length, 0);
+      const ticked = PHASES.reduce((n, [ph]) => n + R[ph].filter((_, j) => w.ramp.checked[`${type}_${ph}_${j}`]).length, 0);
+      return `<section class="card stack ramp">
+        <h3><span class="step-n">1</span>RAMP warm-up <span class="muted small">${ticked}/${count} done</span></h3>
+        <label class="field"><span>Warm-up for</span><select data-ramp-type>
+          <option value="">Auto: ${esc(RAMPS[auto].label)}</option>
+          ${RAMP_TYPES.map(t => `<option value="${t}" ${w.ramp.type === t ? 'selected' : ''}>${esc(RAMPS[t].label)} (${esc(RAMPS[t].focus)})</option>`).join('')}
+        </select></label>
+        ${PHASES.map(([ph, label, aim]) => `<div class="ramp-phase">
+          <div class="ramp-head"><span class="ramp-letter">${label[0]}</span><div><strong>${label}</strong><div class="muted small">${aim}</div></div></div>
+          <ul class="ramp-items">${R[ph].map((it, j) => {
+            const key = `${type}_${ph}_${j}`;
+            return `<li><label class="check ${w.ramp.checked[key] ? 'is-done' : ''}"><input type="checkbox" data-k="workout.ramp.checked.${key}" ${w.ramp.checked[key] ? 'checked' : ''}><span>${esc(it.text)}${it.rampUp && first ? ` <em class="muted">(today: ${esc(EX[first.ex].name)})</em>` : ''}</span></label>
+              ${it.impact && jumpRisk ? `<span class="tag warn" title="${esc(jumpRisk.join(', '))}">No jumping: use a low-impact option</span>` : ''}
+              ${it.ex && EX[it.ex] ? `<a class="ex-open" href="#/exercises/${it.ex}" aria-label="How to do it">ⓘ</a>` : ''}</li>`;
+          }).join('')}</ul></div>`).join('')}
+        ${inp('workout.ramp.notes', 'placeholder="Changes for today (e.g. bike instead of rower, skip the jumps)…"')}
+      </section>`;
+    };
     const prev = sessionsOf(client.id).filter(x => x.kind === 'workout' && x.id !== s.id && x.workout.main.length).sort((x, y) => y.date.localeCompare(x.date));
-    const empty = !w.main.length && !w.dynamic.some(d => d.ex) && !w.statics.some(d => d.ex);
+    const empty = !w.main.length && !(w.dynamic || []).some(d => d.ex) && !w.statics.some(d => d.ex);
     const mix = mixOf(w);
-    const avoided = [...w.dynamic, ...w.main, ...w.statics].filter(m => m.ex && sc.avoid.has(m.ex)).map(m => EX[m.ex].name);
+    const avoided = [...w.main, ...w.statics].filter(m => m.ex && sc.avoid.has(m.ex)).map(m => EX[m.ex].name);
 
     return `
       ${empty && prev.length ? `<div class="card copy-prev"><label class="field"><span>Start from a previous workout</span><select data-copy><option value="">Choose…</option>${prev.slice(0, 10).map(p => `<option value="${p.id}">${esc(shortDate(p.date))}${p.title ? ' · ' + esc(p.title) : ''} (${p.workout.main.length} items)</option>`).join('')}</select></label></div>` : ''}
       ${avoided.length ? `<div class="banner danger small"><strong>Check:</strong> ${esc(avoided.join(', '))} ${avoided.length === 1 ? 'is' : 'are'} on this client's avoid list.</div>` : ''}
-      ${cardio('warmup', 1, 'Warm-up: cardio machine')}
+      ${rampHtml()}
       <section class="card stack">
-        <h3><span class="step-n">2</span>Dynamic stretches</h3>
-        <ol class="slots">${w.dynamic.map((_, i) => stretchRow('dynamic', i, 'dyn')).join('')}</ol>
-        <div class="btn-row"><button type="button" class="btn sm" data-add-slot="dynamic">+ Add stretch</button><button type="button" class="btn sm" data-suggest="dynamic">Suggest for this workout</button></div>
-      </section>
-      <section class="card stack">
-        <h3><span class="step-n">3</span>Main workout</h3>
+        <h3><span class="step-n">2</span>Main workout</h3>
         <p class="muted small" style="margin:0">Mix machines, free weights and bodyweight exercises, and/or cardio.${mix ? ` <strong>Current mix:</strong> ${esc(mix)}.` : ''}</p>
         <ol class="main-list">${w.main.map(mainItem).join('')}</ol>
         <div class="btn-row"><button type="button" class="btn sm primary" data-add-ex>+ Exercise</button><button type="button" class="btn sm" data-add-cardio>+ Cardio</button></div>
       </section>
-      ${cardio('cooldown', 4, 'Cool-down: cardio machine')}
+      ${cardio('cooldown', 3, 'Cool-down: cardio machine')}
       <section class="card stack">
-        <h3><span class="step-n">5</span>Static stretches</h3>
+        <h3><span class="step-n">4</span>Static stretches</h3>
         <ol class="slots">${w.statics.map((_, i) => stretchRow('statics', i, 'stat')).join('')}</ol>
         <div class="btn-row"><button type="button" class="btn sm" data-add-slot="statics">+ Add stretch</button><button type="button" class="btn sm" data-suggest="statics">Suggest for this workout</button></div>
       </section>
@@ -373,11 +392,13 @@ function renderEditor(ctx, client, s) {
     if (e.target.dataset.k) {
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
       if (e.target.tagName === 'SELECT') persist();
-      if (/^workout\.main\.\d+\.sets$/.test(e.target.dataset.k)) { persist(); draw(); }
+      if (/^workout\.main\.\d+\.sets$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
+    if (e.target.matches('[data-ramp-type]')) { s.workout.ramp.type = e.target.value; persist(); draw(); return; }
+    if (e.target.dataset.k === 'title' && s.kind === 'workout' && !s.workout.ramp?.type) { persist(); draw(); return; }
     if (e.target.matches('[data-copy]') && e.target.value) {
       const p = sessionsOf(client.id).find(x => x.id === e.target.value);
-      const w = structuredClone(p.workout); w.main.forEach(m => { m.actual = ''; m.done = false; if (m.log) m.log = m.log.map(() => ({ kg: '', reps: '' })); });
+      const w = structuredClone(p.workout); if (w.ramp) w.ramp.checked = {}; w.main.forEach(m => { m.actual = ''; m.done = false; if (m.log) m.log = m.log.map(() => ({ kg: '', reps: '' })); });
       s.workout = w; if (!s.title) s.title = p.title; persist(); draw(); toast('Copied: adjust the loads for today');
     }
   });
@@ -413,7 +434,7 @@ function renderEditor(ctx, client, s) {
       const id = 'custom-' + Date.now().toString(36);
       store.saveCustomRoutine({ id, custom: true, name, by: 'You', level: 'Custom', goal: '', frequency: '', split: 'Single workout',
         description: `Saved from ${client.name}'s session on ${shortDate(s.date)}.`,
-        warmup: { mins: +s.workout.warmup.mins || 5, dynamic: s.workout.dynamic.length }, finish: { cooldown: +s.workout.cooldown.mins || 5, statics: s.workout.statics.length },
+        warmup: { ramp: s.workout.ramp?.type || '' }, finish: { cooldown: +s.workout.cooldown.mins || 5, statics: s.workout.statics.length },
         workouts: [{ name: s.title || 'Workout', groups: [{ name: 'Main', items: s.workout.main.filter(m => m.ex).map(m => ({ ex: m.ex, sets: m.sets, reps: m.reps, rest: m.rest, note: m.notes || '' })) }] }] });
       return toast('Saved to the routine library');
     }

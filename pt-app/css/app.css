@@ -738,3 +738,13 @@ fieldset.multi legend:empty { display: none; }
 .assess-card { display: grid; gap: 8px; text-decoration: none; color: inherit; }
 .assess-card:hover { border-color: var(--accent); }
 .setup-card { border-color: var(--accent); }
+
+/* ---------- RAMP warm-up ---------- */
+.ramp-phase { border-top: 1px solid var(--border); padding-top: 12px; }
+.ramp-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.ramp-letter { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; background: var(--accent-soft); color: var(--accent); }
+.ramp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ramp-items li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ramp-items .check { flex: 1 1 240px; padding: 9px 12px; }
+.ramp-items .check.is-done span { color: var(--muted); text-decoration: line-through; }
+.ramp-items .check em { font-style: normal; }

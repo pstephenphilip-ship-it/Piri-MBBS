@@ -24,7 +24,7 @@ const BICEPS = g('Biceps · 2-2-2', [
 const TRICEPS = g('Triceps', [s('overhead-triceps-extension'), v('triceps-pushdown', 'Cable pushdowns')]);
 const CALVES = g('Calves · 2', [v('calf-raise')]);
 const ABS = g('Abs · 3', [v('cable-crunch'), v('cable-woodchop', 'Cable twists'), v('decline-sit-up')]);
-const ROT_WARM = { mins: 5, dynamic: 3, note: '5 min starter cardio, 3 dynamic stretches' };
+const ROT_WARM = { mins: 5, dynamic: 3, note: 'RAMP warm-up for the day (push, pull or legs)' };
 const ROT_FINISH = { cardio: 15, cooldown: 5, statics: 3, note: '15 min cardio, 5 min cool-down, 3 static stretches' };
 
 const SIX_DAY = {
@@ -47,7 +47,7 @@ const SIX_DAY = {
 
 /* ---------------- Starter library ---------------- */
 
-const STD_WARM = { mins: 5, dynamic: 3, note: '5 min cardio machine, 3 dynamic stretches' };
+const STD_WARM = { mins: 5, dynamic: 3, note: 'RAMP warm-up matched to the day' };
 const STD_FINISH = { cooldown: 5, statics: 3, note: '5 min cool-down, 3 static stretches' };
 const b = (ex, sets, reps, rest, note = '') => ({ ex, sets, reps, rest, note });
 
@@ -90,7 +90,7 @@ export const ROUTINES = [
     id: 'home-bodyweight', name: 'Home Bodyweight', by: 'PT Coach', level: 'Beginner', goal: 'General fitness, no equipment',
     frequency: '3 days a week', split: 'Full body, alternate A and B',
     description: 'No kit needed: suits clients training at home between PT sessions. Progress by adding reps, slowing the lowering, or moving to harder variations.',
-    warmup: { mins: 5, dynamic: 3, note: '5 min brisk walk, marching or skipping; 3 dynamic stretches' }, finish: { cooldown: 5, statics: 3, note: '5 min easy walk, 3 static stretches' },
+    warmup: { mins: 5, dynamic: 3, note: 'RAMP warm-up (full body); swap the rower for brisk walking or marching at home' }, finish: { cooldown: 5, statics: 3, note: '5 min easy walk, 3 static stretches' },
     workouts: [
       { name: 'Home A', groups: [g('Legs', [b('bodyweight-squat', '3', '12–15', '60 s'), b('glute-bridge', '3', '15', '45 s')]), g('Upper body', [b('push-up', '3', 'As many as good form allows', '60 s', 'Use the incline version if needed')]), g('Core', [b('plank', '3', '20–40 s', '45 s'), b('bird-dog', '2', '8 each side', '45 s')]), g('Conditioning', [b('mountain-climber', '3', '30 s', '30 s')])] },
       { name: 'Home B', groups: [g('Legs', [b('split-squat', '3', '10 each leg', '60 s'), b('wall-sit', '3', '30–45 s', '45 s')]), g('Upper body', [b('bench-dip', '3', '8–12', '60 s', 'Chair or step')]), g('Core', [b('side-plank', '2', '20–30 s each side', '45 s'), b('dead-bug', '2', '8 each side', '45 s')]), g('Conditioning', [b('jumping-jack', '3', '30 s', '30 s', 'Step-jacks for low impact')])] },
@@ -110,7 +110,7 @@ export const ROUTINES = [
     id: 'active-ageing', name: 'Active Ageing: Strength & Balance', by: 'PT Coach', level: 'Beginner', goal: 'Strength, balance and falls prevention',
     frequency: '2 days a week (plus daily walking)', split: 'Full body',
     description: 'Low impact, upright and seated exercises for older adults. Builds leg strength and balance for everyday tasks. Keep a chair or rail close for support, avoid sudden changes of position and progress slowly.',
-    warmup: { mins: 8, dynamic: 3, note: '8 min gentle cardio (bike or walk), 3 dynamic mobility moves' }, finish: { cooldown: 5, statics: 3, note: '5 min easy cool-down, 3 static stretches (standing or seated)' },
+    warmup: { mins: 8, dynamic: 3, note: 'Full-body RAMP warm-up, gently: longer raise on the bike, no jumping' }, finish: { cooldown: 5, statics: 3, note: '5 min easy cool-down, 3 static stretches (standing or seated)' },
     workouts: [
       { name: 'Strength & Balance A', groups: [g('Legs', [b('bodyweight-squat', '2', '8–12', '90 s', 'Sit-to-stand from a chair'), b('step-up', '2', '8 each leg', '90 s', 'Low step, hand on rail'), b('calf-raise', '2', '10–15', '60 s', 'Hold a chair')]), g('Upper body', [b('chest-press-machine', '2', '10–12', '90 s'), b('seated-cable-row', '2', '10–12', '90 s')]), g('Balance & carry', [b('farmer-carry', '2', '20 m', '90 s', 'Light dumbbells'), b('bird-dog', '2', '6 each side', '60 s', 'Or standing knee lifts holding a chair')])] },
       { name: 'Strength & Balance B', groups: [g('Legs', [b('leg-press', '2', '10–12', '90 s'), b('split-squat', '2', '6–8 each leg', '90 s', 'Hand on a support')]), g('Upper body', [b('lat-pulldown', '2', '10–12', '90 s'), b('db-shoulder-press', '2', '8–10', '90 s', 'Seated, light')]), g('Balance & core', [b('pallof-press', '2', '8 each side', '60 s'), b('calf-raise', '2', '10 each leg', '60 s', 'Single-leg, holding a chair')])] },
