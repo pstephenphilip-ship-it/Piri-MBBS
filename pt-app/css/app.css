@@ -886,46 +886,106 @@ h1, h2, h3 { letter-spacing: -0.018em; }
 .sec-head .actions { align-self: center; }
 
 /* =====================================================================
-   Colour scheme: one clean light palette everywhere (no black dark mode),
-   even when the device or host asks for dark.
+   Theme: navy & amber. Rich blue background, charcoal top and bottom
+   bars, navy tiles, amber pills for the active / primary thing and teal
+   links. Used everywhere, whatever the device's light/dark setting.
    ===================================================================== */
-:root, :root[data-theme="dark"] {
-  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eef0f3; --text: #1a1d23; --muted: #6b7280;
-  --border: #e6e8ec; --accent: #0d9488; --accent-soft: #e3f4f1; --on-accent: #ffffff;
-  --check: #6d28d9; --check-soft: #efe8ff; --chart-1: #0d9488;
-  --danger: #c0362c; --ok: #15803d; --warn: #b45309;
-  --dg-bone: #f3ead8; --dg-bone-2: #e4d6b8; --dg-line: #4a3f2c;
-  --dg-ax: #f2c9a0; --dg-ap: #a8dcd3; --dg-cart: #b9d7f0; --dg-sp: #e9d9b5;
-  --dg-red: #d9796f; --dg-yellow: #efd27a;
-  --dg-h1: #f2c9a0; --dg-h2: #a8dcd3; --dg-h3: #cbbdf0; --dg-h4: #f2b8c6; --dg-h5: #c6e3a4;
-  color-scheme: light;
+:root, :root[data-theme="dark"], :root[data-theme="light"] {
+  --bg: #0b2a6b; --surface: #123a8c; --surface-2: #1b4699; --text: #ffffff; --muted: #b3c3e3;
+  --border: #2b58a6; --accent: #fbb81f; --accent-soft: #3a4c78; --on-accent: #1d2230;
+  --link: #6fd6e6; --chrome: #262a35; --field: #0a2560;
+  --check: #c9b8ff; --check-soft: #2f3a86; --chart-1: #fbb81f;
+  --danger: #ff9389; --ok: #74e8ab; --warn: #fdd36a;
+  --dg-bone: #4a4334; --dg-bone-2: #5d533e; --dg-line: #e9dfc9;
+  --dg-ax: #7a5432; --dg-ap: #1f5f56; --dg-cart: #2f5476; --dg-sp: #5a4f39;
+  --dg-red: #a2463e; --dg-yellow: #8f7525;
+  --dg-h1: #7a5432; --dg-h2: #1f5f56; --dg-h3: #4f4285; --dg-h4: #7d3a4c; --dg-h5: #45622a;
+  color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eef0f3; --text: #1a1d23; --muted: #6b7280;
-    --border: #e6e8ec; --accent: #0d9488; --accent-soft: #e3f4f1; --on-accent: #ffffff;
-    --check: #6d28d9; --check-soft: #efe8ff; --chart-1: #0d9488;
-    --danger: #c0362c; --ok: #15803d; --warn: #b45309;
-    --dg-bone: #f3ead8; --dg-bone-2: #e4d6b8; --dg-line: #4a3f2c;
-    --dg-ax: #f2c9a0; --dg-ap: #a8dcd3; --dg-cart: #b9d7f0; --dg-sp: #e9d9b5;
-    --dg-red: #d9796f; --dg-yellow: #efd27a;
-    --dg-h1: #f2c9a0; --dg-h2: #a8dcd3; --dg-h3: #cbbdf0; --dg-h4: #f2b8c6; --dg-h5: #c6e3a4;
-    color-scheme: light;
-  }
-}
-body { background: var(--bg); }
-.topbar, .tabbar { background: color-mix(in srgb, var(--surface) 90%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b2a6b; --surface: #123a8c; --surface-2: #1b4699; --text: #ffffff; --muted: #b3c3e3;
+  --border: #2b58a6; --accent: #fbb81f; --accent-soft: #3a4c78; --on-accent: #1d2230;
+  --link: #6fd6e6; --chrome: #262a35; --field: #0a2560;
+  --check: #c9b8ff; --check-soft: #2f3a86; --chart-1: #fbb81f;
+  --danger: #ff9389; --ok: #74e8ab; --warn: #fdd36a;
+  --dg-bone: #4a4334; --dg-bone-2: #5d533e; --dg-line: #e9dfc9;
+  --dg-ax: #7a5432; --dg-ap: #1f5f56; --dg-cart: #2f5476; --dg-sp: #5a4f39;
+  --dg-red: #a2463e; --dg-yellow: #8f7525;
+  --dg-h1: #7a5432; --dg-h2: #1f5f56; --dg-h3: #4f4285; --dg-h4: #7d3a4c; --dg-h5: #45622a;
+  color-scheme: dark;
+} }
+html { background: var(--bg); }
+body { background: linear-gradient(180deg, #0a2664 0%, #0f3786 50%, #17489d 100%) fixed var(--bg); min-height: 100vh; }
+
+/* Chrome */
+.topbar { background: var(--chrome); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; color: #fff; }
+.topbar h1 { font-weight: 600; letter-spacing: .01em; }
+.topbar .icon-btn, .topbar a { color: #fff; }
+.tabbar { background: var(--chrome); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; }
+.tabbar a { color: #e6e9f0; font-weight: 600; }
+.tabbar a.active { color: #fff; background: none; box-shadow: none; }
+.tabbar a.active svg { box-sizing: content-box; padding: 4px 18px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
 @media (min-width: 900px) {
-  .tabbar { background: var(--surface); border-right: 1px solid var(--border); }
-  .tabbar a.active { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+  .tabbar { background: var(--chrome); border-right: 0; }
+  .tabbar a { border-radius: 999px; }
+  .tabbar a:hover { background: rgb(255 255 255 / .07); color: #fff; }
+  .tabbar a.active { background: var(--accent); color: var(--on-accent); }
+  .tabbar a.active svg { padding: 0; background: none; color: var(--on-accent); }
+  .brand { color: #fff; }
 }
-.tag { background: var(--surface-2); color: var(--muted); }
-.tag.ok { background: #e7f6ec; color: #15803d; }
-.tag.warn { background: #fdf1e3; color: #b45309; }
-.tag.danger { background: #fdeceb; color: #c0362c; }
-.banner.ok { background: #ecf8f0; color: #166534; }
-.banner.warn { background: #fdf4e7; color: #92400e; }
-.banner.danger { background: #fdeeed; color: #a32a21; }
+.brand-mark { background: var(--accent); color: var(--on-accent); }
+
+/* Tiles: sections sit on the blue as navy panels (no outlines) */
+.card { background: color-mix(in srgb, var(--surface) 88%, transparent); border: 0; border-radius: 18px; padding: 16px; box-shadow: 0 10px 30px -18px rgb(0 0 0 / .55); }
+.card .card, .main-item.card { background: rgb(255 255 255 / .05); box-shadow: none; border-radius: 14px; }
+.card h3, .sec-head h3 { color: var(--muted); }
+.card.goal h3, .goal-editor h3, .routine-card h3, .assess-card h3 { color: var(--text); }
+.routine-card:hover, .assess-card:hover { background: var(--surface-2); box-shadow: 0 10px 30px -14px rgb(0 0 0 / .6); }
+.list a:hover, .list a:active { background: rgb(255 255 255 / .06); }
+.empty { color: var(--muted); }
+
+/* Metrics as small tiles */
+.metrics { background: transparent; box-shadow: none; gap: 8px; border-radius: 0; overflow: visible; }
+.metric { background: rgb(0 0 0 / .16); border-radius: 12px; }
+
+/* Controls */
+.field input:not([type=checkbox]):not([type=radio]), .field select, .field textarea, .search, .sess input, .sess select, .sess textarea, .sheet input[type=search] {
+  background: var(--field); border-color: #2c5bb0; color: var(--text); }
+.set-row input, .slot-dose, .mi-notes { background: var(--field); border-color: #2c5bb0; color: var(--text); }
+::placeholder { color: #8ea4cf; opacity: 1; }
+.search:focus, .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--link); box-shadow: 0 0 0 3px rgb(111 214 230 / .25); }
+.btn { background: rgb(255 255 255 / .1); color: var(--text); border-radius: 999px; }
+.btn:hover { background: rgb(255 255 255 / .16); }
+.btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.btn.primary:hover { background: #ffc845; }
+.btn.danger { color: var(--danger); }
+.link { color: var(--link); }
+.link.quiet { color: var(--muted); }
+a { color: var(--link); }
+.chip { background: rgb(255 255 255 / .08); border-color: transparent; color: var(--text); border-radius: 999px; }
+.chip.active { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.chips-sub .chip { background: transparent; border: 1px solid #2c5bb0; }
+.chips-sub .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.seg a { color: var(--muted); }
+.seg a:hover { color: #fff; }
+.seg a.active { color: #fff; border-bottom-color: var(--accent); }
+.step-n { background: var(--accent); color: var(--on-accent); }
+.slot-n { background: rgb(255 255 255 / .1); color: var(--text); }
+.slot-n.grp, .mi-scheme { color: var(--accent); }
+.slot-n.grp { background: var(--accent-soft); }
+.avatar { background: var(--accent); color: var(--on-accent); }
+.sheet { background: var(--surface); }
+.sheet-backdrop { background: rgb(4 14 40 / .6); }
+
+/* Status */
+.tag { background: rgb(255 255 255 / .12); color: #dce6f8; }
+.tag.ok { background: rgb(116 232 171 / .16); color: #8ef0bd; }
+.tag.warn { background: rgb(253 211 106 / .18); color: #fdd97f; }
+.tag.danger { background: rgb(255 147 137 / .18); color: #ffb3ab; }
+.banner { border: 0; }
+.banner.ok { background: rgb(116 232 171 / .14); color: #b5f5d3; }
+.banner.warn { background: rgb(253 211 106 / .15); color: #fde3a1; }
+.banner.danger { background: rgb(255 147 137 / .16); color: #ffd0cb; }
 
 /* ---------- Training methods ---------- */
 .metrics.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
