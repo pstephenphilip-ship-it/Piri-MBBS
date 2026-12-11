@@ -88,3 +88,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 4.1.2 | Alkanes: σ-bonds, shape, boiling points, low reactivity, combustion, radical substitution and its limitations |
 | 4.1.3 A | Alkenes: σ and π bonds, shape, E/Z and cis–trans (CIP rules), reactivity, addition reactions, bromine test |
 | 4.1.3 B | Alkenes: electrophilic addition mechanism, Markownikoff, addition polymers, waste and degradable polymers |
+| 4.2.1 | Alcohols: hydrogen bonding, classification, combustion, oxidation (distil vs reflux), dehydration, substitution |
