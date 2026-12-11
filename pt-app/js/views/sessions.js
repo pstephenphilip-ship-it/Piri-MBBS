@@ -13,9 +13,10 @@ import { screening, latestAssessment } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, recommendMethods, applyMethod, prescribeGoal, repsForSet } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
+import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
-import { exerciseHistory, progressionHint } from '../data/performance.js';
+import { exerciseHistory, progressionHint, fmtSets } from '../data/performance.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Outdoor walk / jog'];
@@ -83,7 +84,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 function create(client, kind, extra = {}) {
   const s = { id: newId(), kind, date: ymd(new Date()), start: '', title: '', status: 'Planned', created: new Date().toISOString(), report: {}, ...extra };
-  if (kind === 'workout') { s.workout = blankWorkout(); if (!extra.programme) s.workout.method = recommendMethods(client).default; } else s.catchup = { goals: {} };
+  if (kind === 'workout') { s.duration = defaultLength(client, extra.eventId && store.listEvents().find(e => e.id === extra.eventId)); s.workout = blankWorkout(); if (!extra.programme) s.workout.method = recommendMethods(client).default; } else s.catchup = { goals: {} };
   upsert(client.id, s);
   return s;
 }
@@ -181,15 +182,17 @@ function renderEditor(ctx, client, s) {
   };
 
   function draw() {
+    if (s.kind === 'workout' && !s.duration) s.duration = defaultLength(store.getClient(client.id), s.eventId && store.listEvents().find(e => e.id === s.eventId));
     const done = s.status === 'Completed';
     root.innerHTML = `
       ${sc.alerts.filter(a => a.level === 'refer').map(a => `<div class="banner danger small"><strong>Before training:</strong> ${esc(a.text)}</div>`).join('')}
       <section class="card stack">
         <div class="sess-head"><span class="tag ${s.kind === 'workout' ? 'ev-training' : 'ev-checkup'} sess-tag">${KIND[s.kind]}</span>
           <span class="tag ${done ? 'ok' : ''}">${esc(s.status)}</span><span class="saved small" data-saved></span></div>
-        <div class="detail-grid three">
+        <div class="detail-grid ${s.kind === 'workout' ? 'four sess-when' : 'three'}">
           <label class="field"><span>Date</span>${inp('date', 'type="date"')}</label>
           <label class="field"><span>Start</span>${inp('start', 'type="time" step="300"')}</label>
+          ${s.kind === 'workout' ? `<label class="field"><span>Length (min)</span>${inp('duration', 'type="number" min="15" max="180" step="5" inputmode="numeric"')}</label>` : ''}
           <label class="field"><span>${s.kind === 'workout' ? 'Focus' : 'Title'}</span>${inp('title', `placeholder="${s.kind === 'workout' ? 'e.g. Lower body' : 'e.g. 6-week review'}"`)}</label>
         </div>
         ${s.eventId ? '<p class="muted small" style="margin:0">Linked to a calendar booking.</p>' : ''}
@@ -248,24 +251,30 @@ function renderEditor(ctx, client, s) {
           ${REP_STYLES[m.style] ? `<small class="muted">${esc(REP_STYLES[m.style].cue)}</small>` : ''}</label>
         ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
         ${m.ex ? historyBox(m, i) : ''}
-        ${m.ex ? setLog(m, i) : ''}</li>`;
+        ${m.ex ? setLog(m, i, hist(m)[0]) : ''}</li>`;
+    const histCache = new Map();
+    const hist = m => { if (!histCache.has(m.ex)) histCache.set(m.ex, exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date })); return histCache.get(m.ex); };
     const historyBox = (m, i) => {
-      const hist = exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date });
-      if (!hist.length) return `<div class="perf-box muted small">First time logging this exercise for ${esc(client.name.split(' ')[0])}.</div>`;
+      const past = hist(m);
+      if (!past.length) return `<div class="perf-box muted small">First time logging this exercise for ${esc(client.name.split(' ')[0])}.</div>`;
       return `<div class="perf-box">
-        <div class="perf-head"><strong class="small">Last ${Math.min(3, hist.length)} time${hist.length === 1 ? '' : 's'}</strong>
-          <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${hist.length})</a></div>
-        <table class="perf-table"><tbody>${hist.slice(0, 3).map(h => `<tr><td>${esc(shortDate(h.date))}</td><td>${esc(h.summary)}</td></tr>`).join('')}</tbody></table>
-        <div class="perf-hint small">${esc(progressionHint(hist[0], m.ex, m.reps))}</div>
-        ${hist[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : ''}
+        <div class="perf-head"><strong class="small">Last ${Math.min(3, past.length)} time${past.length === 1 ? '' : 's'}</strong>
+          <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${past.length})</a></div>
+        <table class="perf-table"><tbody>${past.slice(0, 3).map(h => `<tr><td>${esc(shortDate(h.date))}</td><td>${esc(h.summary)}</td></tr>`).join('')}</tbody></table>
+        <div class="perf-hint small">${esc(progressionHint(past[0], m.ex, m.reps))}</div>
+        ${past[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : ''}
       </div>`;
     };
-    const setLog = (m, i) => {
+    const setLog = (m, i, last) => {
       const plannedKg = (String(m.load || '').match(/[\d.]+(?=\s*kg)/i) || [''])[0];
-      return `<div class="set-log">
-        <div class="set-log-head small"><span>Set</span><span>kg</span><span>Reps</span><span></span></div>
+      const ls = j => last ? last.sets[j] || last.sets.at(-1) : null;
+      const lastTxt = j => { const x = last?.sets[j]; return x ? `${x.kg == null ? 'BW' : +x.kg.toFixed(2)}×${x.reps}` : '–'; };
+      return `<div class="set-log ${last ? 'has-last' : ''}">
+        ${last ? `<div class="mi-last small"><span class="gp-k">Last time</span> ${esc(shortDate(last.date))}: <strong class="tnum">${esc(last.summary)}</strong></div>` : ''}
+        <div class="set-log-head small"><span>Set</span>${last ? '<span>Last</span>' : ''}<span>kg</span><span>Reps</span><span></span></div>
         ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}</span>
-          <input data-k="workout.main.${i}.log.${j}.kg" value="${esc(r.kg)}" inputmode="decimal" placeholder="${esc(plannedKg || 'BW')}" aria-label="Set ${j + 1} weight in kg">
+          ${last ? `<span class="set-last tnum">${esc(lastTxt(j))}</span>` : ''}
+          <input data-k="workout.main.${i}.log.${j}.kg" value="${esc(r.kg)}" inputmode="decimal" placeholder="${esc(plannedKg || (ls(j)?.kg != null ? String(+ls(j).kg.toFixed(2)) : 'BW'))}" aria-label="Set ${j + 1} weight in kg">
           <input data-k="workout.main.${i}.log.${j}.reps" value="${esc(r.reps)}" inputmode="numeric" placeholder="${esc(repsForSet(m.reps, j))}" aria-label="Set ${j + 1} reps">
           <button type="button" class="icon-btn sm" data-rm-set="${i}.${j}" aria-label="Remove set ${j + 1}">✕</button></div>`).join('')}
         <div class="set-log-foot"><button type="button" class="btn sm" data-add-set="${i}">+ Set</button>
@@ -322,7 +331,20 @@ function renderEditor(ctx, client, s) {
         ${chips.length ? `<div class="gp-methods"><span class="gp-k">Methods for these goals</span><div class="chips">${chips.map(id => `<button type="button" class="chip ${w.method === id ? 'active' : ''}" data-method-chip="${id}">${esc(METHOD_BY_ID[id].name)}</button>`).join('')}</div></div>` : ''}
         ${w.main.some(m => m.ex) ? `<button type="button" class="link" data-apply-goal>Apply goal doses to this workout</button>` : ''}
       </div>`;
-      return `${goalBox}<div class="method-bar">
+      const want = +s.duration || 60, est = estimate(w, want), fit = w.main.some(m => m.ex) ? fitToTime(w, store.getClient(client.id), want) : null;
+      const over = est.total - want;
+      const pct = x => Math.max(0, Math.min(100, x / Math.max(want, est.total) * 100)).toFixed(1);
+      const timeBox = `<div class="time-plan ${over > 2 ? 'over' : over < -10 ? 'under' : 'ok'}">
+        <div class="tp-head"><span class="gp-k">Session time</span><span class="tnum"><strong>~${est.total} min</strong> <span class="muted">of ${want} min</span></span></div>
+        <div class="tp-bar" aria-hidden="true"><span class="w" style="width:${pct(est.warm)}%"></span><span class="m" style="width:${pct(est.main)}%"></span><span class="c" style="width:${pct(est.cool)}%"></span><i style="left:${pct(want)}%"></i></div>
+        <div class="tp-legend small muted"><span><b class="w"></b>Warm-up ${Math.round(est.warm)}</span><span><b class="m"></b>Main ${Math.round(est.main)}</span><span><b class="c"></b>Cool-down ${Math.round(est.cool)}</span></div>
+        ${!w.main.some(m => m.ex) ? `<p class="small muted" style="margin:0">Add exercises and the plan will be checked against ${want} minutes.</p>`
+          : over > 2 ? `<p class="small" style="margin:0">About ${over} min over.${fit && !fit.unchanged ? ` Fit to ${want} min with <strong>${esc(fit.steps.join(', ').toLowerCase() || 'goal doses')}</strong> (~${fit.after} min)${fit.fits ? '' : `; to fit fully, also remove ${fit.drop} exercise${fit.drop === 1 ? '' : 's'} (accessories first)`}.` : ` Remove ${fit?.drop || 1} exercise${(fit?.drop || 1) === 1 ? '' : 's'} (accessories first) or shorten the cool-down.`}</p>
+             ${fit && !fit.unchanged ? `<button type="button" class="btn sm primary" data-fit-time>Fit to ${want} min</button>` : ''}`
+          : over < -10 ? `<p class="small" style="margin:0">About ${-over} min spare: add an exercise${s.programme ? '' : ' or a conditioning finisher'}.</p>`
+          : `<p class="small muted" style="margin:0">Fits the session.</p>`}
+      </div>`;
+      return `${timeBox}${goalBox}<div class="method-bar">
         <label class="field"><span>Training method <a class="link quiet" href="#/clients/${client.id}/training">${esc(LEVEL_LABEL[rec.level])} client</a></span><select data-method>
           <option value="">${s.programme ? 'As planned in the routine' : 'Custom (set your own)'}</option>
           ${LEVELS.map(l => `<optgroup label="${LEVEL_LABEL[l]}">${METHODS.filter(m => m.level === l).map(opt).join('')}</optgroup>`).join('')}
@@ -429,7 +451,7 @@ function renderEditor(ctx, client, s) {
     if (e.target.dataset.k) {
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
       if (e.target.tagName === 'SELECT') persist();
-      if (/^workout\.main\.\d+\.(sets|style)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
+      if (/^workout\.main\.\d+\.(sets|style|reps|rest)$/.test(e.target.dataset.k) || /^(duration|workout\.cooldown\.mins)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
     if (e.target.matches('[data-method]')) {
       s.workout.method = e.target.value;
@@ -458,6 +480,12 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
     if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
     if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); if (METHOD_BY_ID[w.method]) prescribe(); else doseNew(w.main.at(-1)); persist(); draw(); });
+    if (t.hasAttribute('data-fit-time')) {
+      const res = fitToTime(w, store.getClient(client.id), +s.duration || 60);
+      w.main = res.workout.main; w.method = res.method;
+      for (const m of w.main) if (m.log) m.log = m.log.filter((r, j) => j < (parseInt(m.sets) || 1) || r.kg || r.reps);
+      persist(); draw(); return toast(`Fitted to ${s.duration} min: ~${res.after} min`);
+    }
     if (t.dataset.methodChip) { w.method = t.dataset.methodChip; prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
     if (t.hasAttribute('data-apply-goal')) { if (METHOD_BY_ID[w.method]) prescribe(); else { const c = store.getClient(client.id); prescribeGoal(w.main, recommendMethods(c).plan); } persist(); draw(); return toast('Sets, reps, rest and rep style set for the goals'); }
     if (t.hasAttribute('data-apply-method')) { prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
