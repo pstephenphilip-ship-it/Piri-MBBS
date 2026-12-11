@@ -6,6 +6,7 @@ import * as store from '../store.js';
 import { ROUTINES, routineExerciseIds } from '../data/routines.js';
 import { EXERCISES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT } from '../data/methods.js';
 import { esc, h, toast, chevron, confirmButton } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -14,11 +15,13 @@ let forClient = null; // client id when choosing a programme from a client file
 export const allRoutines = () => [...ROUTINES, ...store.listCustomRoutines()];
 export const libraryTabs = active => `<nav class="seg lib-tabs" aria-label="Library">
   <a href="#/exercises" class="${active === 'exercises' ? 'active' : ''}">Exercises</a>
-  <a href="#/routines" class="${active === 'routines' ? 'active' : ''}">Routines</a></nav>`;
+  <a href="#/routines" class="${active === 'routines' ? 'active' : ''}">Routines</a>
+  <a href="#/routines/methods" class="${active === 'methods' ? 'active' : ''}">Methods</a></nav>`;
 
 export function render(ctx) {
   const [a, b] = ctx.params;
   if (a === 'for' && b) { forClient = b; location.replace('#/routines'); return; }
+  if (a === 'methods') return renderMethods(ctx, b);
   const r = a && allRoutines().find(x => x.id === a);
   if (r) return renderDetail(ctx, r);
   renderList(ctx);
@@ -126,4 +129,24 @@ function assignSheet(r) {
     forClient = null; close(); toast(`${r.name} assigned`);
     location.hash = `#/clients/${id}/sessions`;
   });
+}
+
+/* ---------- Training methods reference ---------- */
+function renderMethods(ctx, openId) {
+  ctx.setTitle('Training Methods');
+  ctx.setBack(false);
+  const card = m => `<details class="method-card" id="m-${m.id}" ${m.id === openId ? 'open' : ''}>
+    <summary><div class="grow"><div class="title">${esc(m.name)}</div><div class="sub">${esc(m.what)}</div></div><span class="tag">${esc(m.family || 'Programme')}</span></summary>
+    <div class="method-body"><p><strong>Best for:</strong> ${esc(m.bestFor)}</p>
+    ${m.failure ? '<p class="muted small">Takes sets to failure: not for clients with high blood pressure, heart conditions, pregnancy or under 18s.</p>' : m.fatiguing ? '<p class="muted small">Very fatiguing: experienced clients only, and sparingly.</p>' : ''}
+    ${m.id === 'complex' ? '<p class="muted small">Involves jumping or explosive work: not for pregnancy, osteoporosis, joint replacements or knee problems.</p>' : ''}</div>
+  </details>`;
+  const intro = { beginner: 'Safe starting points for any client.', intermediate: 'For clients with a few months of consistent training.', advanced: 'Very fatiguing: experienced clients only, and sparingly.' };
+  ctx.el.append(h(`<div class="stack">
+    ${libraryTabs('methods')}
+    <p class="muted small">How sets, reps and exercises are arranged. Each client gets a level and recommended methods from their experience, goal, schedule and health screen (Client → Training). Pick a method on a workout to fill in sets, reps, rest and pairings.</p>
+    ${LEVELS.map(l => `<section class="card"><div class="sec-head"><h3>${LEVEL_LABEL[l]}</h3><span class="meta">${intro[l]}</span></div>
+      <div class="method-list">${METHODS.filter(m => m.level === l).map(card).join('')}${l === 'intermediate' ? card({ id: 'split', ...SPLIT, family: 'Programme' }) : ''}</div></section>`).join('')}
+  </div>`));
+  if (openId) ctx.el.querySelector('#m-' + openId)?.scrollIntoView({ block: 'center' });
 }

@@ -19,6 +19,8 @@ import { GOALS, GOAL_BY_ID, TESTS, TEST_BY_ID, recommendTests, testDone, metricO
 import { screening, conditionIds, setupStatus, latestAssessment } from '../data/screening.js';
 import { CONDITION_BY_ID } from '../data/considerations.js';
 import { EXERCISES } from '../data/exercises.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, recommendMethods } from '../data/methods.js';
+import { ROUTINES } from '../data/routines.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
 import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
@@ -50,6 +52,7 @@ export function render(ctx) {
     case 'assess': return renderAssessment(sub, client, rest[0], 'file');
     case 'sessions': return renderSessions(sub, client, rest);
     case 'progress': return renderProgress(sub, client, rest);
+    case 'training': return renderTraining(sub, client);
     case 'profile': return renderProfile(sub, client);
     case 'notes': return renderNotes(sub, client);
     default: body.append(h('<p class="empty">Unknown section.</p>'));
@@ -93,7 +96,7 @@ function renderList(ctx) {
 
 function fileTabs(client, active) {
   const map = { assess: 'assessments' };
-  const tabs = [['overview', 'Overview'], ['sessions', 'Sessions'], ['progress', 'Progress'], ['assessments', 'Assessments'], ['goals', 'Goals'], ['profile', 'Profile'], ['notes', 'Notes']];
+  const tabs = [['overview', 'Overview'], ['sessions', 'Sessions'], ['progress', 'Progress'], ['assessments', 'Assessments'], ['goals', 'Goals'], ['training', 'Training'], ['profile', 'Profile'], ['notes', 'Notes']];
   const el = h(`<nav class="seg" aria-label="Client sections">
     ${tabs.map(([id, label]) => `<a href="#/clients/${client.id}${id === 'overview' ? '' : '/' + id}" class="${id === (map[active] || active) ? 'active' : ''}">${label}</a>`).join('')}
   </nav>`);
@@ -463,6 +466,17 @@ function renderOverview(ctx, c) {
       </section>
     </div>
 
+    ${(() => {
+      const rec = recommendMethods(c), dm = METHOD_BY_ID[rec.default];
+      return `<section class="card compact approach">
+        <div class="sec-head"><h3>Training approach</h3><span class="actions"><a class="link quiet" href="#/clients/${c.id}/training">Adjust</a></span></div>
+        ${line('Level', `<strong>${esc(LEVEL_LABEL[rec.level])}</strong> <span class="muted">· ${esc(rec.levelWhy.at(-1))}</span>`)}
+        ${line('Method', `<strong>${esc(dm.name)}</strong> <span class="muted">· ${esc(rec.chosen ? 'chosen by you' : rec.recommended[0]?.reason || dm.bestFor)}</span>`)}
+        ${line('Dose', `<span class="tnum">${esc(rec.base.sets)} × ${esc(rec.base.reps)}</span> <span class="muted">· rest ${esc(rec.base.rest)}${goal ? ` · for ${esc(goal.label.toLowerCase())}` : ''}</span>`)}
+        ${rec.split ? line('Week', `${esc(rec.split.text)}`) : ''}
+      </section>`;
+    })()}
+
     <section class="card compact">
       ${p ? line('Programme', `<a href="#/routines/${esc(p.routine.id)}">${esc(p.routine.name)}</a> <span class="muted">· next ${esc(p.routine.workouts[nextI].name)}</span>`, `#/routines/for/${c.id}`, 'Change')
         : line('Programme', '<span class="muted">None assigned</span>', `#/routines/for/${c.id}`, 'Choose routine')}
@@ -598,6 +612,61 @@ function renderProfile(ctx, c) {
         ${row('Availability', [L.days && L.days + ' days a week', L.length].filter(Boolean).join(' · '))}${row('Barriers', L.barriers)}</dl>
         ${lifestyleFlags(L).map(f => `<div class="banner warn small">${esc(f)}</div>`).join('')}` : '<p class="muted" style="margin:0">Not done yet.</p>')}
   </div>`));
+}
+
+/* ================= Training approach ================= */
+
+function renderTraining(ctx, c) {
+  const rec = recommendMethods(c);
+  const t = c.training || {};
+  const ROUT = Object.fromEntries(ROUTINES.map(r => [r.id, r]));
+  const recIds = new Set(rec.recommended.map(x => x.method.id));
+  const goal = GOAL_BY_ID[c.goal?.primary];
+  const mRow = (m, side) => `<li><a href="#/routines/methods/${m.id}"><div class="grow"><div class="title">${esc(m.name)}</div><div class="sub">${side}</div></div>
+    <span class="tag">${LEVEL_LABEL[m.level]}</span>${chevron}</a></li>`;
+  const others = METHODS.filter(m => !recIds.has(m.id) && !rec.notAdvised.has(m.id));
+  ctx.el.append(h(`<div class="stack narrow training">
+    <section class="card">
+      <div class="sec-head"><h3>Level</h3></div>
+      <div class="detail-grid">
+        <label class="field"><span>Training level</span><select data-t="level">
+          <option value="">Automatic: ${esc(LEVEL_LABEL[rec.auto])}${rec.auto !== rec.level && !t.level ? ` → ${esc(LEVEL_LABEL[rec.level])}` : ''}</option>
+          ${LEVELS.map(l => `<option value="${l}" ${t.level === l ? 'selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('')}</select></label>
+        <label class="field"><span>Default method for new workouts</span><select data-t="method">
+          <option value="">Automatic: ${esc(rec.recommended[0]?.method.name || 'Multiple (straight) sets')}</option>
+          ${METHODS.map(m => `<option value="${m.id}" ${t.method === m.id ? 'selected' : ''} ${rec.notAdvised.has(m.id) ? 'disabled' : ''}>${esc(m.name)}${rec.notAdvised.has(m.id) ? ' · not advised' : ''}</option>`).join('')}</select></label>
+      </div>
+      <ul class="ex-list small">${rec.levelWhy.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+    </section>
+
+    <section class="card">
+      <div class="sec-head"><h3>Starting dose</h3><span class="meta">${goal ? esc(goal.label) : 'No goal set'}</span></div>
+      <dl class="metrics three">${[['Sets', rec.base.sets], ['Reps', rec.base.reps], ['Rest', rec.base.rest]].map(([k, v]) => `<div class="metric"><dt>${k}</dt><dd><span class="v">${esc(v)}</span></dd></div>`).join('')}</dl>
+      <p class="muted small" style="margin:8px 0 0">Used when a method is applied in a session. ${goal ? '' : `<a class="link" href="#/clients/${c.id}/goals">Set a goal</a> to tailor it.`}</p>
+    </section>
+
+    <section class="card">
+      <div class="sec-head"><h3>Recommended methods</h3><span class="meta">best first</span></div>
+      <ul class="list">${rec.recommended.map(({ method: m, reason }) => mRow(m, `${m.id === rec.default ? '<span class="tag ok">Default</span> ' : ''}${esc(reason)}`)).join('')}</ul>
+    </section>
+
+    ${rec.split ? `<section class="card">
+      <div class="sec-head"><h3>Weekly structure</h3><span class="meta">${esc(rec.split.text)}</span></div>
+      ${rec.split.routines.length ? `<p class="muted small" style="margin:0 0 8px">${esc(rec.split.routines.length && rec.split.text.includes('split') ? SPLIT.bestFor : 'Suggested routine:')}</p>
+        <ul class="rows">${rec.split.routines.filter(id => ROUT[id]).map(id => `<li><a class="r-main" href="#/routines/${id}">${esc(ROUT[id].name)}</a><span class="r-side">${esc(ROUT[id].frequency || '')}</span></li>`).join('')}</ul>
+        <p class="small" style="margin:8px 0 0"><a class="link" href="#/routines/for/${c.id}">Assign a routine</a></p>` : ''}
+    </section>` : ''}
+
+    ${rec.notAdvised.size ? `<section class="card"><details class="ex-more"><summary class="sec-head"><h3>Not advised</h3><span class="meta">${rec.notAdvised.size} methods</span></summary>
+      <ul class="list">${[...rec.notAdvised].map(([id, why]) => mRow(METHOD_BY_ID[id], esc(why))).join('')}</ul></details></section>` : ''}
+    ${others.length ? `<section class="card"><details class="ex-more"><summary class="sec-head"><h3>Also possible</h3><span class="meta">${others.length} methods</span></summary>
+      <ul class="list">${others.map(m => mRow(m, esc(m.what))).join('')}</ul></details></section>` : ''}
+  </div>`));
+  ctx.el.querySelectorAll('[data-t]').forEach(sel => sel.addEventListener('change', () => {
+    const cur = store.getClient(c.id).training || {};
+    store.updateClient(c.id, { training: { ...cur, [sel.dataset.t]: sel.value } });
+    toast('Saved'); ctx.rerender();
+  }));
 }
 
 /* ================= Notes ================= */

@@ -1,0 +1,411 @@
+// Training systems (how sets, reps and exercises are arranged) and the logic
+// that picks the right ones for a client from their experience, goal,
+// schedule and health screen.
+import { EXERCISES } from './exercises.js';
+import { conditionIds, screening } from './screening.js';
+import { ageFrom } from '../ui.js';
+
+const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
+
+export const LEVELS = ['beginner', 'intermediate', 'advanced'];
+export const LEVEL_LABEL = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+const rank = l => LEVELS.indexOf(l);
+
+/** Base dose for each goal, used by straight sets and as the starting point for other methods. */
+export const BASE = {
+  strength: { sets: '4', reps: '4–6', rest: '2–3 min' },
+  muscle: { sets: '3', reps: '8–12', rest: '60–90 s' },
+  fatloss: { sets: '3', reps: '12–15', rest: '30–60 s' },
+  fitness: { sets: '3', reps: '10–12', rest: '60 s' },
+  health: { sets: '3', reps: '10–12', rest: '60 s' },
+  mobility: { sets: '2', reps: '10–12', rest: '60–90 s' },
+  ageing: { sets: '2', reps: '10–12', rest: '60–90 s' },
+  sport: { sets: '4', reps: '3–6', rest: '2–3 min' },
+};
+export const baseFor = goal => BASE[goal] || BASE.health;
+
+/* ---------- exercise helpers ---------- */
+const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
+const isLift = m => m.type !== 'cardio' && EX[m.ex];
+const isCompound = m => isLift(m) && COMPOUND.has(EX[m.ex].pattern);
+const isIsolation = m => isLift(m) && EX[m.ex].pattern === 'Isolation';
+const area = m => EX[m.ex]?.categories[0] || '';
+const sameMuscle = (a, x) => area(a) && area(a) === area(x) && role(a) === role(x);
+const UPPER = ['Chest', 'Back', 'Shoulders', 'Arms'], LOWER = ['Quads', 'Hamstrings', 'Calves'];
+const half = m => UPPER.includes(area(m)) ? 'upper' : LOWER.includes(area(m)) ? 'lower' : 'other';
+
+/** Movement role used to find opposing (antagonist) pairs. */
+function role(m) {
+  const e = EX[m.ex]; if (!e) return '';
+  if (e.categories.includes('Quads')) return 'quad';
+  if (e.categories.includes('Hamstrings')) return 'ham';
+  if (e.pattern === 'Push') return 'push';
+  if (e.pattern === 'Pull') return 'pull';
+  if (/curl|row|pulldown|reverse-fly|face-pull|shrug|pullover/.test(e.id)) return 'pull';
+  if (/triceps|dip|fly|raise|press/.test(e.id)) return 'push';
+  return '';
+}
+const OPP = { push: 'pull', pull: 'push', quad: 'ham', ham: 'quad' };
+
+/* ---------- applying a method to a workout ---------- */
+// Each apply() rewrites sets/reps/rest and sets `group` (A1, A2…) and `scheme`
+// (a one-line instruction). Loads, notes and logged sets are left alone.
+
+const letters = 'ABCDEFGHIJKLMNOP';
+function dose(m, d) { Object.assign(m, d); }
+function clearPlan(list) { for (const m of list) { delete m.group; delete m.scheme; } }
+
+/** Put pairs/groups next to each other and label them A1, A2, B1… */
+function label(list, groups) {
+  const out = [];
+  let n = 0;
+  groups.forEach(g => { const L = letters[n]; if (g.some(isLift)) n++; g.forEach((m, j) => { if (isLift(m)) m.group = g.length > 1 ? `${L}${j + 1}` : L; out.push(m); }); });
+  list.splice(0, list.length, ...out);
+}
+
+/** Greedy pairing: each item looks ahead for the first partner `match` accepts. */
+function pairUp(list, match, { order } = {}) {
+  const lifts = list.filter(isLift), rest = list.filter(m => !isLift(m));
+  const used = new Set(), groups = [];
+  for (const a of lifts) {
+    if (used.has(a)) continue;
+    used.add(a);
+    const b = lifts.find(x => !used.has(x) && match(a, x));
+    if (b) { used.add(b); groups.push(order ? order(a, b) : [a, b]); } else groups.push([a]);
+  }
+  rest.forEach(m => groups.push([m]));
+  label(list, groups);
+  return groups;
+}
+
+function chunk(list, n) {
+  const lifts = list.filter(isLift).sort((a, b) => area(a).localeCompare(area(b))), rest = list.filter(m => !isLift(m));
+  const groups = [];
+  for (let i = 0; i < lifts.length; i += n) groups.push(lifts.slice(i, i + n));
+  if (groups.length > 1 && groups.at(-1).length === 1) groups.at(-2).push(groups.pop()[0]);
+  rest.forEach(m => groups.push([m]));
+  label(list, groups);
+  return groups;
+}
+
+/** Rest only after the last exercise of each group. */
+function groupRest(groups, between, after) {
+  for (const g of groups) if (g.length > 1) g.forEach((m, j) => { if (isLift(m)) m.rest = j < g.length - 1 ? between : after; });
+}
+
+const straight = (list, b) => list.filter(isLift).forEach(m => dose(m, { sets: b.sets, reps: b.reps, rest: b.rest }));
+
+export const METHODS = [
+  /* ----- Beginner-friendly ----- */
+  {
+    id: 'single', name: 'Single set', level: 'beginner', family: 'Sets',
+    what: 'One set of each exercise, usually 12–15 reps.',
+    bestFor: 'Beginners, deconditioned or older clients, and anyone short on time. Builds the habit and technique without much soreness.',
+    apply(list) { list.filter(isLift).forEach(m => dose(m, { sets: '1', reps: '12–15', rest: '60–90 s' })); },
+  },
+  {
+    id: 'straight', name: 'Multiple (straight) sets', level: 'beginner', family: 'Sets',
+    what: '2–5 sets of the same load and reps, e.g. 3 × 10.',
+    bestFor: 'The default for almost any goal. Reps and rest follow the client\'s goal.',
+    apply(list, b) { straight(list, b); },
+  },
+  {
+    id: 'circuit', name: 'Circuit', level: 'beginner', family: 'Grouping',
+    what: 'Several exercises back to back with little rest, rotating body parts. Rest after each round.',
+    bestFor: 'General fitness, fat loss, short sessions and groups. Alternating upper and lower body keeps it beginner-friendly.',
+    apply(list, b) {
+      const lifts = list.filter(isLift), up = lifts.filter(m => half(m) === 'upper'), lo = lifts.filter(m => half(m) !== 'upper');
+      const order = []; while (up.length || lo.length) { if (lo.length) order.push(lo.shift()); if (up.length) order.push(up.shift()); }
+      const rest = list.filter(m => !isLift(m));
+      list.splice(0, list.length, ...order, ...rest);
+      order.forEach((m, j) => dose(m, { sets: b.sets === '4' ? '3' : b.sets, reps: '12–15 or 40 s', rest: j < order.length - 1 ? '0–15 s' : '60–90 s', group: `C${j + 1}` }));
+      if (order.length) order[0].scheme = `Circuit: go straight to the next exercise; rest 60–90 s after each round. ${order[0].sets} rounds.`;
+    },
+  },
+  /* ----- Intermediate ----- */
+  {
+    id: 'pyramid-up', name: 'Ascending pyramid', level: 'intermediate', family: 'Load',
+    what: 'Add weight each set while reps come down: 12 → 10 → 8 → 6.',
+    bestFor: 'Strength and muscle gain. The lighter early sets act as a built-in warm-up.',
+    apply(list, b) {
+      straight(list, b);
+      list.filter(isCompound).forEach(m => dose(m, { sets: '4', reps: '12-10-8-6', rest: '90 s', scheme: 'Pyramid up: add load each set as reps drop.' }));
+    },
+  },
+  {
+    id: 'pyramid-down', name: 'Descending pyramid', level: 'intermediate', family: 'Load',
+    what: 'After warm-up sets, start with the heaviest set and take weight off each set: 6 → 8 → 10 → 12.',
+    bestFor: 'Strength: the heaviest work is done while the client is fresh.',
+    apply(list, b) {
+      straight(list, b);
+      list.filter(isCompound).forEach(m => dose(m, { sets: '4', reps: '6-8-10-12', rest: '2 min', scheme: 'Pyramid down: warm up, heaviest set first, then reduce load each set.' }));
+    },
+  },
+  {
+    id: 'triangle', name: 'Triangle pyramid', level: 'advanced', family: 'Load',
+    what: 'Up the pyramid and back down: 12 → 10 → 8 → 10 → 12.',
+    bestFor: 'Advanced muscle gain. High volume, so use it on one or two main lifts.',
+    apply(list, b) {
+      straight(list, b);
+      list.filter(isCompound).slice(0, 2).forEach(m => dose(m, { sets: '5', reps: '12-10-8-10-12', rest: '90 s', scheme: 'Triangle: add load to the top set of 8, then take it off again.' }));
+    },
+  },
+  {
+    id: 'superset-ant', name: 'Superset: opposing muscles', level: 'intermediate', family: 'Grouping',
+    what: 'Two exercises for opposing muscles back to back, e.g. chest press then seated row.',
+    bestFor: 'Busy clients: one muscle rests while the other works, so sessions are shorter without losing quality.',
+    apply(list, b) {
+      straight(list, b);
+      const groups = pairUp(list, (a, x) => OPP[role(a)] === role(x));
+      groupRest(groups, '0–15 s', b.rest);
+      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Superset ${g[0].group.slice(0, 1)}: ${g.length === 2 ? 'do both' : 'do each'} back to back, then rest.`; });
+    },
+  },
+  {
+    id: 'superset-same', name: 'Compound set (same muscle)', level: 'intermediate', family: 'Grouping',
+    what: 'Two exercises for the same muscle back to back, e.g. dumbbell press then flyes.',
+    bestFor: 'Muscle gain: more time under tension for one muscle group.',
+    apply(list, b) {
+      straight(list, b);
+      const groups = pairUp(list, sameMuscle, { order: (a, x) => isCompound(x) && !isCompound(a) ? [x, a] : [a, x] });
+      groupRest(groups, '0 s', '90 s');
+      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Compound set ${g[0].group.slice(0, 1)}: no rest between the two, then 90 s.`; });
+    },
+  },
+  {
+    id: 'pre-exhaust', name: 'Pre-exhaust', level: 'intermediate', family: 'Grouping',
+    what: 'An isolation exercise straight before a compound for the same muscle, e.g. leg extension then squat.',
+    bestFor: 'When the target muscle is under-working in the big lift, or to use a lighter load on the compound for sore joints (knees, hips).',
+    apply(list, b) {
+      straight(list, b);
+      const groups = pairUp(list, (a, x) => sameMuscle(a, x) && (isIsolation(a) !== isIsolation(x)) && (isCompound(a) || isCompound(x)),
+        { order: (a, x) => isIsolation(a) ? [a, x] : [x, a] });
+      groupRest(groups, '0 s', b.rest);
+      groups.filter(g => g.length > 1).forEach(g => { dose(g[0], { reps: '12–15' }); g[0].scheme = `Pre-exhaust: isolation first, straight into ${EX[g[1].ex].name}. Use a lighter load on the compound.`; });
+    },
+  },
+  {
+    id: 'post-exhaust', name: 'Post-exhaust', level: 'intermediate', family: 'Grouping',
+    what: 'A compound exercise followed straight away by an isolation for the same muscle, e.g. bench press then flyes.',
+    bestFor: 'Muscle gain: finishes off the target muscle after the big lift.',
+    apply(list, b) {
+      straight(list, b);
+      const groups = pairUp(list, (a, x) => sameMuscle(a, x) && (isIsolation(a) !== isIsolation(x)) && (isCompound(a) || isCompound(x)),
+        { order: (a, x) => isCompound(a) ? [a, x] : [x, a] });
+      groupRest(groups, '0 s', b.rest);
+      groups.filter(g => g.length > 1).forEach(g => { dose(g[1], { reps: '12–15' }); g[0].scheme = `Post-exhaust: compound first, straight into ${EX[g[1].ex].name}.`; });
+    },
+  },
+  /* ----- Advanced ----- */
+  {
+    id: 'trisets', name: 'Tri-sets', level: 'advanced', family: 'Grouping', fatiguing: true,
+    what: 'Three exercises back to back, usually for the same body area, then rest.',
+    bestFor: 'Experienced clients after muscle gain or muscular endurance. Very fatiguing.',
+    apply(list, b) {
+      straight(list, b);
+      const groups = chunk(list, 3); groupRest(groups, '0 s', '2 min');
+      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Tri-set ${g[0].group.slice(0, 1)}: all ${g.length} back to back, then rest 2 min.`; });
+    },
+  },
+  {
+    id: 'giant', name: 'Giant sets', level: 'advanced', family: 'Grouping', fatiguing: true,
+    what: 'Four or more exercises back to back, then rest.',
+    bestFor: 'Experienced clients: lots of work in little time. Very fatiguing; use sparingly.',
+    apply(list, b) {
+      straight(list, b);
+      const groups = chunk(list, 4); groupRest(groups, '0 s', '2–3 min');
+      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Giant set ${g[0].group.slice(0, 1)}: all ${g.length} back to back, then rest 2–3 min.`; });
+    },
+  },
+  {
+    id: 'drop', name: 'Drop sets', level: 'advanced', family: 'Intensity', fatiguing: true, failure: true,
+    what: 'Go to failure, cut the weight by 20–30% and keep going; repeat 2–3 times.',
+    bestFor: 'Muscle gain. Best on machines or dumbbells, where the weight can be changed quickly and safely.',
+    apply(list, b) {
+      straight(list, b);
+      const pick = list.filter(m => isLift(m) && ['Machine', 'Cable', 'Dumbbells', 'Dumbbell'].some(q => (EX[m.ex].equipment || '').includes(q)));
+      (pick.length ? pick : list.filter(isLift)).slice(-2).forEach(m => { m.scheme = 'Last set: drop set. To failure, cut load 20–30%, repeat 2–3 times.'; });
+    },
+  },
+  {
+    id: 'rest-pause', name: 'Rest-pause', level: 'advanced', family: 'Intensity', fatiguing: true, failure: true,
+    what: 'Go to failure, rest 10–20 seconds, then squeeze out a few more reps; repeat once or twice.',
+    bestFor: 'Muscle gain and strength: more quality reps with the same weight.',
+    apply(list, b) {
+      straight(list, b);
+      list.filter(isLift).slice(-2).forEach(m => { m.scheme = 'Last set: rest-pause. To failure, rest 10–20 s, a few more reps; repeat 1–2 times.'; });
+    },
+  },
+  {
+    id: 'forced', name: 'Forced reps', level: 'advanced', family: 'Intensity', fatiguing: true, failure: true,
+    what: 'At failure, a trained spotter helps just enough for 2–3 more reps.',
+    bestFor: 'Experienced lifters after muscle gain. Needs a trained spotter.',
+    apply(list, b) {
+      straight(list, b);
+      const m = list.find(isCompound) || list.find(isLift);
+      if (m) m.scheme = 'Last set: forced reps. Spotter assists 2–3 reps past failure.';
+    },
+  },
+  {
+    id: 'negatives', name: 'Negatives (eccentrics)', level: 'advanced', family: 'Intensity', fatiguing: true,
+    what: 'Lower the weight slowly over 3–5 seconds; a spotter helps lift it back up.',
+    bestFor: 'Strength and getting past sticking points. Causes a lot of muscle soreness (DOMS), so plan recovery.',
+    apply(list, b) {
+      straight(list, b);
+      list.filter(isCompound).slice(0, 2).forEach(m => dose(m, { sets: '3', reps: '4–6', rest: '2–3 min', scheme: 'Negatives: 3–5 s lowering, spotter helps on the way up. Expect DOMS.' }));
+    },
+  },
+  {
+    id: 'complex', name: 'Complex / contrast training', level: 'advanced', family: 'Power',
+    what: 'A heavy lift followed by an explosive move for the same pattern, e.g. squat then box jump.',
+    bestFor: 'Athletes and sport goals: the heavy set primes the muscles for more power (post-activation potentiation).',
+    apply(list, b, ctx = {}) {
+      straight(list, b);
+      for (const m of list.filter(m => m.auto)) list.splice(list.indexOf(m), 1);
+      const avoid = ctx.avoid || new Map();
+      const partner = m => { const p = EX[m.ex].pattern; const id = ['Squat', 'Lunge', 'Hinge'].includes(p) ? 'squat-jump' : p === 'Push' ? 'push-up' : null; return id && !avoid.has(id) && EX[id] ? id : null; };
+      const groups = [], used = new Set();
+      for (const m of list) {
+        if (used.has(m)) continue; used.add(m);
+        const p = isCompound(m) && partner(m);
+        if (p && groups.filter(g => g.length > 1).length < 3) {
+          dose(m, { sets: '3', reps: '3–5', rest: '0–30 s' });
+          const x = { type: 'ex', ex: p, sets: '3', reps: p === 'push-up' ? '5 explosive' : '5 jumps', load: '', rest: '2–3 min', auto: true };
+          groups.push([m, x]);
+        } else groups.push([m]);
+      }
+      label(list, groups);
+      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Contrast: heavy set, rest up to 30 s, then ${EX[g[1].ex].name.toLowerCase()} as fast as possible.`; });
+    },
+  },
+];
+export const METHOD_BY_ID = Object.fromEntries(METHODS.map(m => [m.id, m]));
+
+/** Programme-level method (not applied to a single session). */
+export const SPLIT = {
+  name: 'Split routine', level: 'intermediate',
+  what: 'Train different body parts on different days, e.g. Push / Pull / Legs or Upper / Lower.',
+  bestFor: 'Clients training 4 or more days a week: each muscle gets more work and more recovery.',
+};
+
+/** Apply a method to a workout's main list in place. */
+export function applyMethod(workout, methodId, goal, ctx = {}) {
+  const meth = METHOD_BY_ID[methodId]; if (!meth) return;
+  const list = workout.main;
+  for (const m of list.filter(m => m.auto)) if (methodId !== 'complex') list.splice(list.indexOf(m), 1);
+  clearPlan(list);
+  meth.apply(list, baseFor(goal), ctx);
+}
+
+/** "12-10-8-6" → planned reps for set j. */
+export function repsForSet(reps, j) {
+  const s = String(reps || '');
+  if (/^\d+(-\d+){2,}$/.test(s)) { const seq = s.split('-'); return seq[j] ?? seq.at(-1); }
+  return (s.match(/\d+/g) || ['']).pop();
+}
+
+/* ---------- client level + recommendation ---------- */
+
+const EXPERIENCE = { 'New to exercise': 'beginner', 'Some experience': 'intermediate', 'Experienced (training 6+ months)': 'advanced' };
+const CAP_BEGINNER = { pregnant: 'pregnant', postnatal: 'postnatal' };
+const CAP_INTER = { older: 'aged 65+', young: 'under 18', hypertension: 'high blood pressure', heart: 'heart condition', stroke: 'stroke history', ms: 'MS', recentinjury: 'recent injury' };
+const STRAIN = ['hypertension', 'heart', 'betablockers', 'stroke', 'pregnant', 'postnatal', 'young', 'eating'];
+const NO_IMPACT = ['pregnant', 'postnatal', 'osteoporosis', 'hipreplacement', 'kneereplacement', 'recentinjury', 'knee', 'osteoarthritis'];
+
+/** Client training level with the reasons behind it. */
+export function clientLevel(client) {
+  const ids = conditionIds(client);
+  const exp = client.lifestyle?.values?.experience;
+  const why = [];
+  let level = EXPERIENCE[exp];
+  if (level) why.push(`${exp.replace(/ \(.*\)/, '')} (lifestyle)`); else { level = 'beginner'; why.push('Training experience not recorded yet'); }
+  const auto = level;
+  for (const id of ids) {
+    if (CAP_BEGINNER[id] && rank(level) > 0) { level = 'beginner'; why.push(`Kept at beginner: ${CAP_BEGINNER[id]}`); }
+  }
+  for (const id of ids) {
+    if (CAP_INTER[id] && rank(level) > 1) { level = 'intermediate'; why.push(`Capped at intermediate: ${CAP_INTER[id]}`); }
+  }
+  const o = client.training?.level;
+  if (o && LEVELS.includes(o) && o !== level) { level = o; why.push('Set by you'); }
+  return { level, auto, why, conditions: ids };
+}
+
+/** Reason a method isn't advised for this client, or ''. */
+export function notAdvisedReason(meth, level, ids, avoid = new Map()) {
+  if (rank(meth.level) > rank(level)) return `Needs ${meth.level} experience`;
+  const has = list => list.find(id => ids.includes(id));
+  if ((meth.failure || meth.fatiguing) && has(STRAIN)) {
+    const id = has(STRAIN);
+    return { hypertension: 'High blood pressure: avoid straining to failure', heart: 'Heart condition: keep effort moderate', betablockers: 'Heart-rate medication: keep effort moderate',
+      stroke: 'Stroke history: keep effort moderate', pregnant: 'Pregnancy: avoid training to exhaustion', postnatal: 'Postnatal: avoid training to exhaustion',
+      young: 'Under 18: technique first, no training to failure', eating: 'Eating disorder: avoid very fatiguing work' }[id];
+  }
+  if (meth.id === 'complex' && (has(NO_IMPACT) || avoid.has('squat-jump'))) return 'Jumping and explosive work not advised';
+  if (meth.id === 'negatives' && has(['osteoporosis', 'recentinjury'])) return 'Heavy lowering not advised';
+  if (meth.id === 'pyramid-down' && has(['heart', 'hypertension'])) return 'Heavy first sets: build up gradually instead';
+  return '';
+}
+
+/** Which methods suit this client, best first, with reasons. */
+export function recommendMethods(client) {
+  const { level, auto, why, conditions: ids } = clientLevel(client);
+  const goal = client.goal?.primary || '';
+  const lv = client.lifestyle?.values || {};
+  const days = +lv.days || 0, short = lv.length === '30 minutes';
+  const age = ageFrom(client.dob);
+  const { avoid } = screening(client);
+  const recs = new Map(); // id → reason
+  const add = (id, reason) => { if (!recs.has(id)) recs.set(id, reason); };
+
+  if (short) {
+    add(level === 'beginner' ? 'circuit' : 'superset-ant', '30-minute sessions: pairing exercises saves time');
+  }
+  if (level === 'beginner') {
+    if (ids.includes('older') || ids.includes('pregnant') || ids.includes('postnatal') || (age != null && age >= 65) || (days && days <= 1)) add('single', 'One set per exercise to start: low soreness, builds the habit');
+    if (['fatloss', 'fitness'].includes(goal)) add('circuit', 'Keeps the heart rate up for ' + (goal === 'fatloss' ? 'fat loss' : 'fitness'));
+    add('straight', 'Steady sets and reps to learn technique');
+    if (goal === 'health') add('circuit', 'Keeps sessions moving and varied');
+    add('single', 'Useful on busy or low-energy days');
+  } else {
+    const byGoal = {
+      strength: [['pyramid-down', 'Heaviest sets while fresh'], ['pyramid-up', 'Builds up to heavy sets'], ['superset-ant', 'Saves time between heavy sets']],
+      muscle: [['pyramid-up', 'Range of reps and loads for growth'], ['superset-same', 'More time under tension'], ['post-exhaust', 'Finishes the target muscle'], ['superset-ant', 'More work in less time']],
+      fatloss: [['circuit', 'Little rest keeps the work rate high'], ['superset-ant', 'More work in less time']],
+      fitness: [['circuit', 'Builds muscular and aerobic endurance'], ['superset-ant', 'More work in less time']],
+      sport: [['pyramid-down', 'Heavy work while fresh'], ['superset-ant', 'Saves time']],
+      health: [['straight', 'Simple and effective'], ['superset-ant', 'More work in less time']],
+      mobility: [['straight', 'Controlled, simple sets'], ['superset-ant', 'Pairs a stretch-friendly push and pull']],
+      ageing: [['straight', 'Controlled, simple sets'], ['circuit', 'Light circuits keep sessions moving']],
+    }[goal] || [['straight', 'Simple and effective'], ['superset-ant', 'More work in less time']];
+    if (level === 'advanced') {
+      const adv = {
+        muscle: [['drop', 'Extra volume past failure'], ['rest-pause', 'More quality reps with the same weight'], ['trisets', 'High volume per body part'], ['triangle', 'High-volume pyramid']],
+        strength: [['negatives', 'Overloads the lowering phase'], ['rest-pause', 'More heavy reps per set']],
+        sport: [['complex', 'Heavy lift then explosive move for power']],
+        fatloss: [['giant', 'Lots of work in little time']],
+        fitness: [['giant', 'Muscular endurance']],
+      }[goal] || [];
+      if (goal === 'sport') add('complex', 'Heavy lift then explosive move for power');
+      byGoal.forEach(([id, r]) => add(id, r));
+      adv.forEach(([id, r]) => add(id, r));
+    } else byGoal.forEach(([id, r]) => add(id, r));
+    add('straight', 'Always a safe default');
+  }
+  if (rank(level) >= 1 && ids.some(id => ['knee', 'osteoarthritis', 'hipreplacement', 'kneereplacement'].includes(id))) {
+    const r = 'Lighter load on the big lift for sore joints';
+    const list = [...recs]; recs.clear(); list.splice(1, 0, ['pre-exhaust', r]); list.forEach(([k, v]) => add(k, v));
+  }
+
+  const notAdvised = new Map();
+  for (const m of METHODS) { const r = notAdvisedReason(m, level, ids, avoid); if (r) notAdvised.set(m.id, r); }
+  const recommended = [...recs].filter(([id]) => !notAdvised.has(id)).map(([id, reason]) => ({ method: METHOD_BY_ID[id], reason }));
+  const chosen = client.training?.method;
+  const def = chosen && METHOD_BY_ID[chosen] && !notAdvised.has(chosen) ? chosen : recommended[0]?.method.id || 'straight';
+
+  let split = null;
+  if (days >= 4 && rank(level) >= 1) split = { text: `${days} days a week: use a split routine`, routines: days >= 6 && level === 'advanced' ? ['six-day-rotation', 'ppl-3'] : days >= 5 ? ['ppl-3', 'upper-lower'] : ['upper-lower'] };
+  else if (days) split = { text: `${days} day${days === 1 ? '' : 's'} a week: full-body sessions`, routines: level === 'beginner' ? ['beginner-full-body'] : [] };
+
+  return { level, auto, levelWhy: why, goal, base: baseFor(goal), recommended, notAdvised, default: def, chosen: !!(chosen && def === chosen), split, conditions: ids };
+}

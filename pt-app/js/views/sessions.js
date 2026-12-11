@@ -11,6 +11,7 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, recommendMethods, applyMethod, repsForSet } from '../data/methods.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, progressionHint } from '../data/performance.js';
@@ -81,7 +82,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 function create(client, kind, extra = {}) {
   const s = { id: newId(), kind, date: ymd(new Date()), start: '', title: '', status: 'Planned', created: new Date().toISOString(), report: {}, ...extra };
-  if (kind === 'workout') s.workout = blankWorkout(); else s.catchup = { goals: {} };
+  if (kind === 'workout') { s.workout = blankWorkout(); if (!extra.programme) s.workout.method = recommendMethods(client).default; } else s.catchup = { goals: {} };
   upsert(client.id, s);
   return s;
 }
@@ -233,7 +234,8 @@ function renderEditor(ctx, client, s) {
           <label class="field"><span>Intensity / intervals</span>${inp(`workout.main.${i}.level`, 'placeholder="e.g. 30 s hard / 60 s easy × 6"')}</label>
         </div>${actual(i, 'e.g. 12 min, 2.1 km, avg HR 142')}</li>`
       : `<li class="main-item card">
-        <div class="mi-head"><span class="slot-n">${i + 1}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>
+        <div class="mi-head"><span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || i + 1)}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}${m.auto ? '<span class="tag">Added by method</span>' : ''}</div>${moveBtns(i)}</div>
+        ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
         ${EX[m.ex] ? `<div class="muted small">${esc([...new Set([kindOf(EX[m.ex]), EX[m.ex].equipment])].join(' · '))} · ${esc(EX[m.ex].primary.join(', '))}</div>` : ''}
         <div class="detail-grid four">
           <label class="field"><span>Sets</span>${inp(`workout.main.${i}.sets`, 'inputmode="numeric" placeholder="3"')}</label>
@@ -261,7 +263,7 @@ function renderEditor(ctx, client, s) {
         <div class="set-log-head small"><span>Set</span><span>kg</span><span>Reps</span><span></span></div>
         ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}</span>
           <input data-k="workout.main.${i}.log.${j}.kg" value="${esc(r.kg)}" inputmode="decimal" placeholder="${esc(plannedKg || 'BW')}" aria-label="Set ${j + 1} weight in kg">
-          <input data-k="workout.main.${i}.log.${j}.reps" value="${esc(r.reps)}" inputmode="numeric" placeholder="${esc((String(m.reps || '').match(/\d+/g) || ['']).pop())}" aria-label="Set ${j + 1} reps">
+          <input data-k="workout.main.${i}.log.${j}.reps" value="${esc(r.reps)}" inputmode="numeric" placeholder="${esc(repsForSet(m.reps, j))}" aria-label="Set ${j + 1} reps">
           <button type="button" class="icon-btn sm" data-rm-set="${i}.${j}" aria-label="Remove set ${j + 1}">✕</button></div>`).join('')}
         <div class="set-log-foot"><button type="button" class="btn sm" data-add-set="${i}">+ Set</button>
           <label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${m.done ? 'checked' : ''}><span>Done</span></label></div>
@@ -295,6 +297,20 @@ function renderEditor(ctx, client, s) {
         ${inp('workout.ramp.notes', 'placeholder="Changes for today (e.g. bike instead of rower, skip the jumps)…"')}
       </section>`;
     };
+    const methodHtml = () => {
+      const rec = recommendMethods(store.getClient(client.id));
+      const recIds = new Set(rec.recommended.map(x => x.method.id));
+      const cur = METHOD_BY_ID[w.method];
+      const opt = m => { const no = rec.notAdvised.get(m.id); return `<option value="${m.id}" ${w.method === m.id ? 'selected' : ''} ${no && w.method !== m.id ? 'disabled' : ''}>${esc(m.name)}${m.id === rec.default ? ' (recommended)' : recIds.has(m.id) ? ' (suits)' : ''}${no ? ` · not advised: ${esc(no)}` : ''}</option>`; };
+      return `<div class="method-bar">
+        <label class="field"><span>Training method <a class="link quiet" href="#/clients/${client.id}/training">${esc(LEVEL_LABEL[rec.level])} client</a></span><select data-method>
+          <option value="">${s.programme ? 'As planned in the routine' : 'Custom (set your own)'}</option>
+          ${LEVELS.map(l => `<optgroup label="${LEVEL_LABEL[l]}">${METHODS.filter(m => m.level === l).map(opt).join('')}</optgroup>`).join('')}
+        </select></label>
+        ${cur ? `<p class="muted small method-what">${esc(cur.what)}${w.main.some(m => m.ex) ? ` <button type="button" class="link" data-apply-method>Re-apply</button>` : ''}</p>` : ''}
+        ${cur && rec.notAdvised.has(cur.id) ? `<div class="banner warn small"><strong>Not advised:</strong> ${esc(rec.notAdvised.get(cur.id))}.</div>` : ''}
+      </div>`;
+    };
     const prev = sessionsOf(client.id).filter(x => x.kind === 'workout' && x.id !== s.id && x.workout.main.length).sort((x, y) => y.date.localeCompare(x.date));
     const empty = !w.main.length && !(w.dynamic || []).some(d => d.ex) && !w.statics.some(d => d.ex);
     const mix = mixOf(w);
@@ -306,6 +322,7 @@ function renderEditor(ctx, client, s) {
       ${rampHtml()}
       <section class="card stack">
         <h3><span class="step-n">2</span>Main workout</h3>
+        ${methodHtml()}
         <p class="muted small" style="margin:0">Mix machines, free weights and bodyweight exercises, and/or cardio.${mix ? ` <strong>Current mix:</strong> ${esc(mix)}.` : ''}</p>
         <ol class="main-list">${w.main.map(mainItem).join('')}</ol>
         <div class="btn-row"><button type="button" class="btn sm primary" data-add-ex>+ Exercise</button><button type="button" class="btn sm" data-add-cardio>+ Cardio</button></div>
@@ -394,6 +411,12 @@ function renderEditor(ctx, client, s) {
       if (e.target.tagName === 'SELECT') persist();
       if (/^workout\.main\.\d+\.sets$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
+    if (e.target.matches('[data-method]')) {
+      s.workout.method = e.target.value;
+      if (!e.target.value) { s.workout.main.forEach(m => { delete m.group; delete m.scheme; }); s.workout.main = s.workout.main.filter(m => !m.auto); }
+      else prescribe();
+      persist(); draw(); if (e.target.value) toast(`Applied: ${METHOD_BY_ID[e.target.value].name}`); return;
+    }
     if (e.target.matches('[data-ramp-type]')) { s.workout.ramp.type = e.target.value; persist(); draw(); return; }
     if (e.target.dataset.k === 'title' && s.kind === 'workout' && !s.workout.ramp?.type) { persist(); draw(); return; }
     if (e.target.matches('[data-copy]') && e.target.value) {
@@ -414,7 +437,8 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.rm) { const [list, i] = t.dataset.rm.split('.'); w[list].splice(+i, 1); persist(); return draw(); }
     if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
     if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
-    if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); persist(); draw(); });
+    if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); prescribe(); persist(); draw(); });
+    if (t.hasAttribute('data-apply-method')) { prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
     if (t.dataset.addSet) { const m = w.main[+t.dataset.addSet]; const last = m.log.at(-1) || {}; m.log.push({ kg: last.kg || '', reps: '' }); m.sets = String(m.log.length); persist(); return draw(); }
     if (t.dataset.rmSet) { const [i, j] = t.dataset.rmSet.split('.').map(Number); const m = w.main[i]; m.log.splice(j, 1); m.sets = String(Math.max(m.log.length, 1)); persist(); return draw(); }
     if (t.dataset.useLast) {
@@ -442,6 +466,13 @@ function renderEditor(ctx, client, s) {
   });
 
   const suggest = list => suggestStretches(s.workout, list, sc.avoid);
+  // Re-prescribe sets/reps/rest and groupings for the chosen method and the client's goal.
+  function prescribe() {
+    const w = s.workout; if (!METHOD_BY_ID[w.method]) return;
+    const c = store.getClient(client.id);
+    applyMethod(w, w.method, c.goal?.primary, { avoid: sc.avoid });
+    for (const m of w.main) if (m.log) m.log = m.log.filter((r, j) => j < (parseInt(m.sets) || 1) || r.kg || r.reps);
+  }
 
   function complete() {
     if (s.kind === 'workout' && !s.workout.main.length) { toast('Add at least one main exercise'); return; }
