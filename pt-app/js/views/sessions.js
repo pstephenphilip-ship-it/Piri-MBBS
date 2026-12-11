@@ -9,7 +9,7 @@
 //   #/clients/:id/sessions/:sid            open a session
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
-import { screening } from '../data/screening.js';
+import { screening, latestAssessment } from '../data/screening.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, progressionHint } from '../data/performance.js';
@@ -316,7 +316,7 @@ function renderEditor(ctx, client, s) {
     const since = last?.date || '0000';
     const evs = store.listEvents().filter(e => e.clientId === client.id && e.type === 'training' && e.date > since && e.date <= s.date);
     const att = evs.filter(e => e.status === 'Done').length, missed = evs.filter(e => ['No-show', 'Cancelled'].includes(e.status)).length;
-    const a = client.forms?.assessment?.values || {};
+    const a = latestAssessment(client)?.values || {};
     return `
       <section class="card stack">
         <h3>Attendance ${last ? `since ${esc(shortDate(last.date))}` : 'so far'}</h3>

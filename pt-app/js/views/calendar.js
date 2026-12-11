@@ -3,7 +3,7 @@
 //   #/calendar                    month view (+ selected day)
 //   #/calendar/book/:clientId     open the booking sheet for a client
 import * as store from '../store.js';
-import { screening } from '../data/screening.js';
+import { screening, latestAssessment } from '../data/screening.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 
 export const TYPES = {
@@ -35,7 +35,7 @@ function dueItems(clients, events) {
   const out = [];
   const hasCheck = (cid, date) => events.some(e => e.clientId === cid && e.type === 'checkup' && e.status !== 'Cancelled' && e.date >= addDays(date, -7) && e.date <= addDays(date, 3));
   for (const c of clients) {
-    const a = c.forms?.assessment?.values;
+    const a = latestAssessment(c);
     if (a?.date) {
       const date = addDays(a.date, 42);
       if (!hasCheck(c.id, date)) out.push({ date, clientId: c.id, name: c.name, text: 'Re-test due', checkType: 'Re-assessment (fitness tests)' });

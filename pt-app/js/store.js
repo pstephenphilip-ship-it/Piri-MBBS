@@ -10,8 +10,30 @@
 const KEY = 'ptcoach.v1';
 
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || { clients: [] }; }
-  catch { return { clients: [] }; }
+  let db;
+  try { db = JSON.parse(localStorage.getItem(KEY)) || { clients: [] }; }
+  catch { db = { clients: [] }; }
+  db.clients = db.clients.map(migrate);
+  return db;
+}
+
+// Clients saved by the first version of the app kept everything under `forms`.
+// Bring what still applies across to the current shape.
+const OLD_GOALS = { 'Fat loss': 'fatloss', 'Muscle gain': 'muscle', Strength: 'strength', 'General fitness and health': 'health', 'Sport performance': 'sport', 'Rehab / pain-free movement': 'mobility', 'Manage a health condition': 'health', 'Event (e.g. 10 km, wedding)': 'fitness' };
+function migrate(c) {
+  if (!c.forms) return c;
+  const { forms, ...rest } = c, at = x => x?.savedAt;
+  const out = { ...rest };
+  if (forms.consent) out.consent = { values: { ...forms.consent.values, signedName: forms.consent.values.name }, savedAt: at(forms.consent) };
+  if (forms.lifestyle) out.lifestyle = forms.lifestyle;
+  if (forms.parq || forms.considerations) {
+    const p = forms.parq?.values || {}, k = forms.considerations?.values || {};
+    const conditions = Object.entries(k).filter(([key]) => key.startsWith('cond_')).flatMap(([, v]) => v || []);
+    out.health = { values: { ...k, ...p, parqDetails: p.details, parqClearance: p.clearance, clearance: k.clearance, condDetails: k.details, conditions }, savedAt: at(forms.parq) || at(forms.considerations) };
+  }
+  if (forms.goals?.values?.primary) out.goal = { primary: OLD_GOALS[forms.goals.values.primary] || 'health', secondary: [], why: forms.goals.values.why || '', success: forms.goals.values.success || '' };
+  if (forms.assessment) out.assessments = [{ id: uid(), date: forms.assessment.values.date || (forms.assessment.savedAt || '').slice(0, 10), values: forms.assessment.values }];
+  return out;
 }
 function save(db) {
   try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
@@ -30,7 +52,7 @@ export function getClient(id) {
 
 export function createClient(data) {
   const db = load();
-  const client = { id: uid(), createdAt: new Date().toISOString(), forms: {}, notes: [], ...data };
+  const client = { id: uid(), createdAt: new Date().toISOString(), notes: [], sessions: [], smartGoals: [], assessments: [], ...data };
   db.clients.push(client);
   save(db);
   return client;
@@ -52,13 +74,26 @@ export function deleteClient(id) {
   save(db);
 }
 
-/** Save a completed form (parq, consent, goals, assessment…) on a client. */
-export function saveForm(clientId, formId, values) {
-  const c = getClient(clientId);
-  if (!c) return null;
-  const forms = { ...c.forms, [formId]: { values, savedAt: new Date().toISOString() } };
-  return updateClient(clientId, { forms });
+/** Save an intake section (consent, lifestyle, health) on a client. */
+export function saveSection(clientId, key, values) {
+  return updateClient(clientId, { [key]: { values, savedAt: new Date().toISOString() } });
 }
+
+/** Insert or update an assessment record { id?, date, values }. Returns it. */
+export function saveAssessment(clientId, rec) {
+  const c = getClient(clientId); if (!c) return null;
+  const list = c.assessments || [];
+  const now = new Date().toISOString();
+  const r = { created: now, ...rec, id: rec.id || uid(), savedAt: now };
+  const i = list.findIndex(x => x.id === r.id);
+  updateClient(clientId, { assessments: i >= 0 ? list.map(x => x.id === r.id ? { ...x, ...r, created: x.created || r.created } : x) : [...list, r] });
+  return r;
+}
+export function deleteAssessment(clientId, id) {
+  const c = getClient(clientId); if (!c) return;
+  updateClient(clientId, { assessments: (c.assessments || []).filter(x => x.id !== id) });
+}
+export const newId = uid;
 
 export function addNote(clientId, text) {
   const c = getClient(clientId);
