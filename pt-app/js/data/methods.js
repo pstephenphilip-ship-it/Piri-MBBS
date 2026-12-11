@@ -24,6 +24,111 @@ export const BASE = {
 };
 export const baseFor = goal => BASE[goal] || BASE.health;
 
+/* ---------- Rep styles (how each rep is performed) ---------- */
+export const REP_STYLES = {
+  standard: { name: 'Controlled', cue: 'About 1–2 s up, 2 s down, full range' },
+  eccentric: { name: 'Eccentric focus', cue: 'Lower over 3–4 s, lift normally: more tension for muscle growth' },
+  pause: { name: 'Pause reps', cue: '1–2 s pause at the hardest point (e.g. bottom of the squat), then drive up' },
+  explosive: { name: 'Explosive', cue: 'Lift as fast as possible with good form, lower in 2 s' },
+  steady: { name: 'Steady rhythm', cue: 'Smooth, continuous reps without stopping; breathe out on the effort' },
+  slow: { name: 'Slow tempo 3-1-3', cue: '3 s down, 1 s hold at end range, 3 s up: control and range' },
+  rise: { name: 'Up quick, down slow', cue: 'Stand or push up briskly, lower slowly over 3 s: everyday power' },
+  isometric: { name: 'Isometric hold', cue: 'Hold the hardest position for 20–40 s, breathing throughout' },
+};
+
+/* ---------- Goal prescriptions ----------
+   main: compound lifts (squat, hinge, lunge, push, pull)
+   acc:  accessories (isolation, core, carries, conditioning) */
+export const GOAL_RX = {
+  strength: { main: { sets: '4', reps: '4–6', rest: '2–3 min' }, acc: { sets: '3', reps: '6–10', rest: '90 s' }, style: 'pause', accStyle: 'standard',
+    why: 'Heavy, low-rep sets with long rest so each set is high quality.', methods: ['pyramid-down', 'pyramid-up', 'superset-ant', 'rest-pause', 'negatives'] },
+  muscle: { main: { sets: '3–4', reps: '8–12', rest: '90 s' }, acc: { sets: '3', reps: '10–15', rest: '60 s' }, style: 'eccentric', accStyle: 'eccentric',
+    why: 'Moderate loads, more reps and shorter rest; slow lowering adds time under tension.', methods: ['pyramid-up', 'superset-same', 'post-exhaust', 'drop', 'rest-pause', 'trisets'] },
+  fatloss: { main: { sets: '3', reps: '10–15', rest: '45–60 s' }, acc: { sets: '2–3', reps: '12–15', rest: '30–45 s' }, style: 'steady', accStyle: 'steady',
+    why: 'Keep the heart rate up: lighter loads, more reps, short rest.', methods: ['circuit', 'superset-ant', 'giant'] },
+  fitness: { main: { sets: '2–3', reps: '15–20', rest: '30–45 s' }, acc: { sets: '2–3', reps: '15–20', rest: '30 s' }, style: 'steady', accStyle: 'steady',
+    why: 'Muscular endurance: high reps, little rest, exercises paired back to back.', methods: ['circuit', 'superset-ant', 'giant'] },
+  health: { main: { sets: '2–3', reps: '10–12', rest: '60 s' }, acc: { sets: '2', reps: '12–15', rest: '60 s' }, style: 'standard', accStyle: 'standard',
+    why: 'Moderate, sustainable work that leaves them feeling good.', methods: ['straight', 'circuit', 'superset-ant'] },
+  mobility: { main: { sets: '2', reps: '10–12', rest: '60 s' }, acc: { sets: '2', reps: '12–15', rest: '45 s' }, style: 'slow', accStyle: 'slow',
+    why: 'Light loads through a full, controlled range of motion.', methods: ['straight', 'superset-ant'] },
+  ageing: { main: { sets: '2–3', reps: '8–12', rest: '90 s' }, acc: { sets: '2', reps: '10–12', rest: '60 s' }, style: 'rise', accStyle: 'standard',
+    why: 'Leg strength and power for everyday life: get up quickly, lower slowly.', methods: ['straight', 'circuit'] },
+  sport: { main: { sets: '4', reps: '3–5', rest: '2–3 min' }, acc: { sets: '3', reps: '6–8', rest: '90 s' }, style: 'explosive', accStyle: 'standard',
+    why: 'Heavy and fast: low reps, full recovery, every rep moved with intent.', methods: ['complex', 'pyramid-down', 'superset-ant'] },
+};
+const TIMED = { Core: '20–40 s or 10–12', Carry: '20–30 m', Conditioning: '30–40 s' };
+const GOAL_NAME = { strength: 'strength', muscle: 'muscle gain', fatloss: 'fat loss', fitness: 'fitness and stamina', health: 'health', mobility: 'mobility', ageing: 'healthy ageing', sport: 'sport performance' };
+
+/**
+ * How this client's exercises should be dosed, from the main goal, side
+ * goals, training level and health. `forItem(m, i)` gives one exercise's
+ * {sets, reps, rest, style, role}; i = its index among the compound lifts.
+ */
+export function goalPlan(client, level) {
+  const ids = conditionIds(client);
+  const primary = GOAL_RX[client?.goal?.primary] ? client.goal.primary : 'health';
+  const side = (client?.goal?.secondary || []).filter(g => GOAL_RX[g] && g !== primary);
+  const P = GOAL_RX[primary];
+  const notes = [];
+  let main = { ...P.main }, acc = { ...P.acc }, style = P.style, accStyle = P.accStyle, top = null, finisher = null;
+
+  // A strength / power side goal: first main lift is a heavy one.
+  const heavy = side.find(g => g === 'strength' || g === 'sport');
+  if (heavy && !['strength', 'sport'].includes(primary)) { top = { goal: heavy, ...GOAL_RX[heavy].main, style: GOAL_RX[heavy].style }; notes.push(`Side goal ${GOAL_NAME[heavy]}: first main lift is heavy (${top.sets} × ${top.reps}, rest ${top.rest}).`); }
+  // Another side goal shapes the accessories.
+  const accGoal = side.find(g => g !== heavy && !['fatloss', 'fitness'].includes(g)) || (['strength', 'sport'].includes(primary) && side.includes('muscle') ? 'muscle' : null);
+  if (accGoal) { acc = { ...GOAL_RX[accGoal].acc }; accStyle = GOAL_RX[accGoal].accStyle; notes.push(`Side goal ${GOAL_NAME[accGoal]}: accessories ${acc.sets} × ${acc.reps}, ${REP_STYLES[accStyle].name.toLowerCase()}.`); }
+  // Conditioning side goals: shorter accessory rest, pair them, add a finisher.
+  const cond = side.find(g => g === 'fatloss' || g === 'fitness');
+  if (cond) { acc.rest = '30–45 s'; finisher = `Finish with 6–10 min of intervals or a short circuit for ${GOAL_NAME[cond]}.`; notes.push(`Side goal ${GOAL_NAME[cond]}: shorter rest on accessories and a conditioning finisher; pair accessories as supersets.`); }
+
+  // Level and health limits.
+  if (level === 'beginner' && /^[1-7]–/.test(main.reps)) { main = { sets: '3', reps: '8–10', rest: '90 s–2 min' }; notes.push('Beginner: 8–10 reps on main lifts while technique is learned.'); if (top) top = { ...top, sets: '3', reps: '6–8' }; }
+  const has = list => list.some(id => ids.includes(id));
+  if (has(['hypertension', 'heart', 'betablockers', 'stroke'])) {
+    for (const d of [main, top].filter(Boolean)) if (/^[1-5]–/.test(d.reps)) { d.reps = '6–10'; }
+    if (style === 'pause') style = 'standard';
+    if (top?.style === 'pause' || top?.style === 'isometric') top.style = 'standard';
+    notes.push('Blood pressure / heart: no very heavy sets, keep 2–3 reps in reserve and keep breathing (no breath-holding).');
+  }
+  if (has(['pregnant', 'postnatal'])) {
+    for (const d of [main, acc, top].filter(Boolean)) if (/^[1-7]–/.test(d.reps)) d.reps = '10–12';
+    notes.push('Pregnancy / postnatal: moderate loads, nothing to failure.');
+  }
+  const noJump = has(['osteoporosis', 'pregnant', 'postnatal', 'kneereplacement', 'hipreplacement', 'recentinjury', 'older']);
+  if (noJump) {
+    if (style === 'explosive') style = 'rise';
+    if (accStyle === 'explosive') accStyle = 'rise';
+    if (top?.style === 'explosive') top.style = 'rise';
+  }
+  if (has(['knee', 'osteoarthritis', 'backpain'])) notes.push('Sore joints: use a controlled tempo and a pain-free range; isometric holds are a good option on bad days.');
+  if (has(['young'])) { for (const d of [main, top].filter(Boolean)) if (/^[1-7]–/.test(d.reps)) d.reps = '8–12'; notes.push('Under 18: technique first, 8–12 reps, no maximal lifts.'); }
+
+  const sideMethods = side.flatMap(g => GOAL_RX[g].methods.slice(0, 2));
+  const methods = [...new Set([...P.methods, ...sideMethods])];
+
+  const forItem = (m, i) => {
+    const e = EX[m.ex]; if (!e) return null;
+    const compound = COMPOUND.has(e.pattern);
+    if (compound && i === 0 && top) return { role: 'main', sets: top.sets, reps: top.reps, rest: top.rest, style: top.style, note: `Heavy lift for ${GOAL_NAME[top.goal]}` };
+    if (compound) return { role: 'main', ...main, style };
+    const d = { role: 'acc', ...acc, style: accStyle };
+    if (TIMED[e.pattern]) { d.reps = TIMED[e.pattern]; if (e.pattern !== 'Core') d.style = 'steady'; else if (d.style === 'explosive' || d.style === 'eccentric') d.style = 'standard'; }
+    return d;
+  };
+  return { primary, side, main, acc, style, accStyle, top, finisher, notes, methods, why: P.why, sets: main.sets, reps: main.reps, rest: main.rest, forItem };
+}
+
+/** Dose every exercise in a list for the client's goals (sets, reps, rest, rep style). */
+export function prescribeGoal(list, plan) {
+  let ci = 0;
+  for (const m of list) {
+    const d = isLift(m) ? plan.forItem(m, COMPOUND.has(EX[m.ex].pattern) ? ci++ : -1) : null;
+    if (d) Object.assign(m, { sets: d.sets, reps: d.reps, rest: d.rest, style: d.style });
+  }
+}
+
 /* ---------- exercise helpers ---------- */
 const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
 const isLift = m => m.type !== 'cardio' && EX[m.ex];
@@ -59,6 +164,8 @@ function clearPlan(list) { for (const m of list) { delete m.group; delete m.sche
 function label(list, groups) {
   const out = [];
   let n = 0;
+  const any = groups.some(g => g.filter(isLift).length > 1);
+  if (!any) { groups.forEach(g => out.push(...g)); list.splice(0, list.length, ...out); return; }
   groups.forEach(g => { const L = letters[n]; if (g.some(isLift)) n++; g.forEach((m, j) => { if (isLift(m)) m.group = g.length > 1 ? `${L}${j + 1}` : L; out.push(m); }); });
   list.splice(0, list.length, ...out);
 }
@@ -93,7 +200,7 @@ function groupRest(groups, between, after) {
   for (const g of groups) if (g.length > 1) g.forEach((m, j) => { if (isLift(m)) m.rest = j < g.length - 1 ? between : after; });
 }
 
-const straight = (list, b) => list.filter(isLift).forEach(m => dose(m, { sets: b.sets, reps: b.reps, rest: b.rest }));
+const straight = (list, b) => b.forItem ? prescribeGoal(list, b) : list.filter(isLift).forEach(m => dose(m, { sets: b.sets, reps: b.reps, rest: b.rest }));
 
 export const METHODS = [
   /* ----- Beginner-friendly ----- */
@@ -101,7 +208,7 @@ export const METHODS = [
     id: 'single', name: 'Single set', level: 'beginner', family: 'Sets',
     what: 'One set of each exercise, usually 12–15 reps.',
     bestFor: 'Beginners, deconditioned or older clients, and anyone short on time. Builds the habit and technique without much soreness.',
-    apply(list) { list.filter(isLift).forEach(m => dose(m, { sets: '1', reps: '12–15', rest: '60–90 s' })); },
+    apply(list) { list.filter(isLift).forEach(m => dose(m, { sets: '1', reps: '12–15', rest: '60–90 s', style: 'standard' })); },
   },
   {
     id: 'straight', name: 'Multiple (straight) sets', level: 'beginner', family: 'Sets',
@@ -118,7 +225,7 @@ export const METHODS = [
       const order = []; while (up.length || lo.length) { if (lo.length) order.push(lo.shift()); if (up.length) order.push(up.shift()); }
       const rest = list.filter(m => !isLift(m));
       list.splice(0, list.length, ...order, ...rest);
-      order.forEach((m, j) => dose(m, { sets: b.sets === '4' ? '3' : b.sets, reps: '12–15 or 40 s', rest: j < order.length - 1 ? '0–15 s' : '60–90 s', group: `C${j + 1}` }));
+      order.forEach((m, j) => dose(m, { style: 'steady', sets: /^4/.test(b.sets) ? '3' : b.sets, reps: '12–15 or 40 s', rest: j < order.length - 1 ? '0–15 s' : '60–90 s', group: `C${j + 1}` }));
       if (order.length) order[0].scheme = `Circuit: go straight to the next exercise; rest 60–90 s after each round. ${order[0].sets} rounds.`;
     },
   },
@@ -252,7 +359,7 @@ export const METHODS = [
     bestFor: 'Strength and getting past sticking points. Causes a lot of muscle soreness (DOMS), so plan recovery.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).slice(0, 2).forEach(m => dose(m, { sets: '3', reps: '4–6', rest: '2–3 min', scheme: 'Negatives: 3–5 s lowering, spotter helps on the way up. Expect DOMS.' }));
+      list.filter(isCompound).slice(0, 2).forEach(m => dose(m, { sets: '3', reps: '4–6', rest: '2–3 min', style: 'eccentric', scheme: 'Negatives: 3–5 s lowering, spotter helps on the way up. Expect DOMS.' }));
     },
   },
   {
@@ -269,8 +376,8 @@ export const METHODS = [
         if (used.has(m)) continue; used.add(m);
         const p = isCompound(m) && partner(m);
         if (p && groups.filter(g => g.length > 1).length < 3) {
-          dose(m, { sets: '3', reps: '3–5', rest: '0–30 s' });
-          const x = { type: 'ex', ex: p, sets: '3', reps: p === 'push-up' ? '5 explosive' : '5 jumps', load: '', rest: '2–3 min', auto: true };
+          dose(m, { sets: '3', reps: '3–5', rest: '0–30 s', style: 'standard' });
+          const x = { type: 'ex', ex: p, sets: '3', reps: p === 'push-up' ? '5 explosive' : '5 jumps', load: '', rest: '2–3 min', style: 'explosive', auto: true };
           groups.push([m, x]);
         } else groups.push([m]);
       }
@@ -289,12 +396,13 @@ export const SPLIT = {
 };
 
 /** Apply a method to a workout's main list in place. */
-export function applyMethod(workout, methodId, goal, ctx = {}) {
+export function applyMethod(workout, methodId, client, ctx = {}) {
   const meth = METHOD_BY_ID[methodId]; if (!meth) return;
   const list = workout.main;
   for (const m of list.filter(m => m.auto)) if (methodId !== 'complex') list.splice(list.indexOf(m), 1);
   clearPlan(list);
-  meth.apply(list, baseFor(goal), ctx);
+  const plan = ctx.plan || goalPlan(client, clientLevel(client).level);
+  meth.apply(list, plan, ctx);
 }
 
 /** "12-10-8-6" → planned reps for set j. */
@@ -397,6 +505,9 @@ export function recommendMethods(client) {
     const list = [...recs]; recs.clear(); list.splice(1, 0, ['pre-exhaust', r]); list.forEach(([k, v]) => add(k, v));
   }
 
+  for (const g of client.goal?.secondary || []) if (GOAL_RX[g] && g !== goal) {
+    for (const id of GOAL_RX[g].methods.slice(0, 2)) if (!recs.has(id) && rank(METHOD_BY_ID[id].level) <= rank(level)) recs.set(id, `Side goal: ${GOAL_NAME[g]}`);
+  }
   const notAdvised = new Map();
   for (const m of METHODS) { const r = notAdvisedReason(m, level, ids, avoid); if (r) notAdvised.set(m.id, r); }
   const recommended = [...recs].filter(([id]) => !notAdvised.has(id)).map(([id, reason]) => ({ method: METHOD_BY_ID[id], reason }));
@@ -407,5 +518,5 @@ export function recommendMethods(client) {
   if (days >= 4 && rank(level) >= 1) split = { text: `${days} days a week: use a split routine`, routines: days >= 6 && level === 'advanced' ? ['six-day-rotation', 'ppl-3'] : days >= 5 ? ['ppl-3', 'upper-lower'] : ['upper-lower'] };
   else if (days) split = { text: `${days} day${days === 1 ? '' : 's'} a week: full-body sessions`, routines: level === 'beginner' ? ['beginner-full-body'] : [] };
 
-  return { level, auto, levelWhy: why, goal, base: baseFor(goal), recommended, notAdvised, default: def, chosen: !!(chosen && def === chosen), split, conditions: ids };
+  return { level, auto, levelWhy: why, goal, base: baseFor(goal), plan: goalPlan(client, level), recommended, notAdvised, default: def, chosen: !!(chosen && def === chosen), split, conditions: ids };
 }

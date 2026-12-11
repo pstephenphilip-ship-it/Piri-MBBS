@@ -19,7 +19,7 @@ import { GOALS, GOAL_BY_ID, TESTS, TEST_BY_ID, recommendTests, testDone, metricO
 import { screening, conditionIds, setupStatus, latestAssessment } from '../data/screening.js';
 import { CONDITION_BY_ID } from '../data/considerations.js';
 import { EXERCISES } from '../data/exercises.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, recommendMethods } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, REP_STYLES, recommendMethods } from '../data/methods.js';
 import { ROUTINES } from '../data/routines.js';
 import { syncStatus, onStatus } from '../sync.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
@@ -483,7 +483,9 @@ function renderOverview(ctx, c) {
         <div class="sec-head"><h3>Training approach</h3><span class="actions"><a class="link quiet" href="#/clients/${c.id}/training">Adjust</a></span></div>
         ${line('Level', `<strong>${esc(LEVEL_LABEL[rec.level])}</strong> <span class="muted">· ${esc(rec.levelWhy.at(-1))}</span>`)}
         ${line('Method', `<strong>${esc(dm.name)}</strong> <span class="muted">· ${esc(rec.chosen ? 'chosen by you' : rec.recommended[0]?.reason || dm.bestFor)}</span>`)}
-        ${line('Dose', `<span class="tnum">${esc(rec.base.sets)} × ${esc(rec.base.reps)}</span> <span class="muted">· rest ${esc(rec.base.rest)}${goal ? ` · for ${esc(goal.label.toLowerCase())}` : ''}</span>`)}
+        ${rec.plan.top ? line('Heavy lift', `<span class="tnum">${esc(rec.plan.top.sets)} × ${esc(rec.plan.top.reps)}</span> <span class="muted">· rest ${esc(rec.plan.top.rest)} · ${esc(REP_STYLES[rec.plan.top.style].name.toLowerCase())}</span>`) : ''}
+        ${line('Main lifts', `<span class="tnum">${esc(rec.plan.main.sets)} × ${esc(rec.plan.main.reps)}</span> <span class="muted">· rest ${esc(rec.plan.main.rest)} · ${esc(REP_STYLES[rec.plan.style].name.toLowerCase())}</span>`)}
+        ${line('Accessories', `<span class="tnum">${esc(rec.plan.acc.sets)} × ${esc(rec.plan.acc.reps)}</span> <span class="muted">· rest ${esc(rec.plan.acc.rest)} · ${esc(REP_STYLES[rec.plan.accStyle].name.toLowerCase())}</span>`)}
         ${rec.split ? line('Week', `${esc(rec.split.text)}`) : ''}
       </section>`;
     })()}
@@ -651,9 +653,12 @@ function renderTraining(ctx, c) {
     </section>
 
     <section class="card">
-      <div class="sec-head"><h3>Starting dose</h3><span class="meta">${goal ? esc(goal.label) : 'No goal set'}</span></div>
-      <dl class="metrics three">${[['Sets', rec.base.sets], ['Reps', rec.base.reps], ['Rest', rec.base.rest]].map(([k, v]) => `<div class="metric"><dt>${k}</dt><dd><span class="v">${esc(v)}</span></dd></div>`).join('')}</dl>
-      <p class="muted small" style="margin:8px 0 0">Used when a method is applied in a session. ${goal ? '' : `<a class="link" href="#/clients/${c.id}/goals">Set a goal</a> to tailor it.`}</p>
+      <div class="sec-head"><h3>Goal plan</h3><span class="meta">${goal ? esc(goal.label) : 'No goal set'}${rec.plan.side.length ? ' + ' + esc(rec.plan.side.map(x => GOAL_BY_ID[x]?.label.toLowerCase()).join(', ')) : ''}</span></div>
+      <div class="gp-rows">${[rec.plan.top && ['First main lift', rec.plan.top, rec.plan.top.style], ['Main lifts', rec.plan.main, rec.plan.style], ['Accessories', rec.plan.acc, rec.plan.accStyle]].filter(Boolean).map(([k, d, st]) =>
+        `<div class="gp-row"><span class="gp-k">${k}</span><span><span class="tnum">${esc(d.sets)} × ${esc(d.reps)}</span> <span class="muted">· rest ${esc(d.rest)}</span></span><span class="tag" title="${esc(REP_STYLES[st].cue)}">${esc(REP_STYLES[st].name)}</span></div>`).join('')}</div>
+      <p class="muted small" style="margin:8px 0 0">${esc(rec.plan.why)} ${goal ? '' : `<a class="link" href="#/clients/${c.id}/goals">Set a goal</a> to tailor it.`}</p>
+      ${rec.plan.notes.length || rec.plan.finisher ? `<ul class="gp-notes small">${[...rec.plan.notes, rec.plan.finisher].filter(Boolean).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <details class="ex-more" style="margin-top:8px"><summary class="small link">Rep styles explained</summary><ul class="rows">${Object.values(REP_STYLES).map(x => `<li><span class="r-main">${esc(x.name)}</span><span class="r-side muted">${esc(x.cue)}</span></li>`).join('')}</ul></details>
     </section>
 
     <section class="card">

@@ -11,7 +11,8 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, recommendMethods, applyMethod, repsForSet } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, recommendMethods, applyMethod, prescribeGoal, repsForSet } from '../data/methods.js';
+import { GOAL_BY_ID } from '../data/assessments.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, progressionHint } from '../data/performance.js';
@@ -243,7 +244,9 @@ function renderEditor(ctx, client, s) {
           <label class="field"><span>Load</span>${inp(`workout.main.${i}.load`, 'placeholder="e.g. 20 kg, RPE 7"')}</label>
           <label class="field"><span>Rest</span>${inp(`workout.main.${i}.rest`, 'placeholder="60 s"')}</label>
         </div>
-        ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (tempo, cues, regression)…"')}
+        <label class="field mi-style"><span>Rep style</span><select data-k="workout.main.${i}.style"><option value="">Not set</option>${Object.entries(REP_STYLES).map(([k, v]) => `<option value="${k}" ${m.style === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+          ${REP_STYLES[m.style] ? `<small class="muted">${esc(REP_STYLES[m.style].cue)}</small>` : ''}</label>
+        ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
         ${m.ex ? historyBox(m, i) : ''}
         ${m.ex ? setLog(m, i) : ''}</li>`;
     const historyBox = (m, i) => {
@@ -302,7 +305,24 @@ function renderEditor(ctx, client, s) {
       const recIds = new Set(rec.recommended.map(x => x.method.id));
       const cur = METHOD_BY_ID[w.method];
       const opt = m => { const no = rec.notAdvised.get(m.id); return `<option value="${m.id}" ${w.method === m.id ? 'selected' : ''} ${no && w.method !== m.id ? 'disabled' : ''}>${esc(m.name)}${m.id === rec.default ? ' (recommended)' : recIds.has(m.id) ? ' (suits)' : ''}${no ? ` · not advised: ${esc(no)}` : ''}</option>`; };
-      return `<div class="method-bar">
+      const plan = rec.plan, g = GOAL_BY_ID[plan.primary];
+      const dose = d => `<span class="tnum">${esc(d.sets)} × ${esc(d.reps)}</span> <span class="muted">· rest ${esc(d.rest)}</span>`;
+      const styleTag = id => REP_STYLES[id] ? `<span class="tag" title="${esc(REP_STYLES[id].cue)}">${esc(REP_STYLES[id].name)}</span>` : '';
+      const chips = plan.methods.filter(id => METHOD_BY_ID[id] && !rec.notAdvised.has(id));
+      const goalBox = `<div class="goal-plan">
+        <div class="gp-head"><div><span class="gp-k">Built for</span> <strong>${esc(g?.label || 'General health')}</strong>${plan.side.length ? ` <span class="muted">+ ${esc(plan.side.map(x => GOAL_BY_ID[x]?.label.toLowerCase()).join(', '))}</span>` : ''}</div>
+          <a class="link quiet" href="#/clients/${client.id}/goals">Goals</a></div>
+        <div class="gp-rows">
+          ${plan.top ? `<div class="gp-row"><span class="gp-k">First main lift</span><span>${dose(plan.top)}</span>${styleTag(plan.top.style)}</div>` : ''}
+          <div class="gp-row"><span class="gp-k">Main lifts</span><span>${dose(plan.main)}</span>${styleTag(plan.style)}</div>
+          <div class="gp-row"><span class="gp-k">Accessories</span><span>${dose(plan.acc)}</span>${styleTag(plan.accStyle)}</div>
+        </div>
+        <p class="small muted gp-why">${esc(plan.why)}</p>
+        ${plan.notes.length || plan.finisher ? `<ul class="gp-notes small">${[...plan.notes, plan.finisher].filter(Boolean).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+        ${chips.length ? `<div class="gp-methods"><span class="gp-k">Methods for these goals</span><div class="chips">${chips.map(id => `<button type="button" class="chip ${w.method === id ? 'active' : ''}" data-method-chip="${id}">${esc(METHOD_BY_ID[id].name)}</button>`).join('')}</div></div>` : ''}
+        ${w.main.some(m => m.ex) ? `<button type="button" class="link" data-apply-goal>Apply goal doses to this workout</button>` : ''}
+      </div>`;
+      return `${goalBox}<div class="method-bar">
         <label class="field"><span>Training method <a class="link quiet" href="#/clients/${client.id}/training">${esc(LEVEL_LABEL[rec.level])} client</a></span><select data-method>
           <option value="">${s.programme ? 'As planned in the routine' : 'Custom (set your own)'}</option>
           ${LEVELS.map(l => `<optgroup label="${LEVEL_LABEL[l]}">${METHODS.filter(m => m.level === l).map(opt).join('')}</optgroup>`).join('')}
@@ -409,7 +429,7 @@ function renderEditor(ctx, client, s) {
     if (e.target.dataset.k) {
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
       if (e.target.tagName === 'SELECT') persist();
-      if (/^workout\.main\.\d+\.sets$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
+      if (/^workout\.main\.\d+\.(sets|style)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
     if (e.target.matches('[data-method]')) {
       s.workout.method = e.target.value;
@@ -437,7 +457,9 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.rm) { const [list, i] = t.dataset.rm.split('.'); w[list].splice(+i, 1); persist(); return draw(); }
     if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
     if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
-    if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); prescribe(); persist(); draw(); });
+    if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); if (METHOD_BY_ID[w.method]) prescribe(); else doseNew(w.main.at(-1)); persist(); draw(); });
+    if (t.dataset.methodChip) { w.method = t.dataset.methodChip; prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
+    if (t.hasAttribute('data-apply-goal')) { if (METHOD_BY_ID[w.method]) prescribe(); else { const c = store.getClient(client.id); prescribeGoal(w.main, recommendMethods(c).plan); } persist(); draw(); return toast('Sets, reps, rest and rep style set for the goals'); }
     if (t.hasAttribute('data-apply-method')) { prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
     if (t.dataset.addSet) { const m = w.main[+t.dataset.addSet]; const last = m.log.at(-1) || {}; m.log.push({ kg: last.kg || '', reps: '' }); m.sets = String(m.log.length); persist(); return draw(); }
     if (t.dataset.rmSet) { const [i, j] = t.dataset.rmSet.split('.').map(Number); const m = w.main[i]; m.log.splice(j, 1); m.sets = String(Math.max(m.log.length, 1)); persist(); return draw(); }
@@ -466,11 +488,18 @@ function renderEditor(ctx, client, s) {
   });
 
   const suggest = list => suggestStretches(s.workout, list, sc.avoid);
+  // Dose one newly added exercise from the client's goal plan (no method chosen).
+  function doseNew(m) {
+    const plan = recommendMethods(store.getClient(client.id)).plan;
+    const compounds = s.workout.main.filter(x => x !== m && x.ex && ['Squat', 'Lunge', 'Hinge', 'Push', 'Pull'].includes(EX[x.ex]?.pattern)).length;
+    const d = plan.forItem(m, compounds);
+    if (d) Object.assign(m, { sets: d.sets, reps: d.reps, rest: d.rest, style: d.style });
+  }
   // Re-prescribe sets/reps/rest and groupings for the chosen method and the client's goal.
   function prescribe() {
     const w = s.workout; if (!METHOD_BY_ID[w.method]) return;
     const c = store.getClient(client.id);
-    applyMethod(w, w.method, c.goal?.primary, { avoid: sc.avoid });
+    applyMethod(w, w.method, c, { avoid: sc.avoid, plan: recommendMethods(c).plan });
     for (const m of w.main) if (m.log) m.log = m.log.filter((r, j) => j < (parseInt(m.sets) || 1) || r.kg || r.reps);
   }
 
