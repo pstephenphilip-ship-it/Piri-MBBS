@@ -21,6 +21,7 @@ import { CONDITION_BY_ID } from '../data/considerations.js';
 import { EXERCISES } from '../data/exercises.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, recommendMethods } from '../data/methods.js';
 import { ROUTINES } from '../data/routines.js';
+import { syncStatus, onStatus } from '../sync.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
 import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
@@ -66,7 +67,7 @@ function renderList(ctx) {
   ctx.setAction(h(`<a class="btn primary sm" href="#/clients/new">+ New client</a>`));
   const clients = store.listClients();
   if (!clients.length) {
-    ctx.el.append(h(`<div class="empty stack"><p>No clients yet.</p><a class="btn primary" href="#/clients/new">Add your first client</a></div>`));
+    ctx.el.append(h(`<div class="empty stack"><p>No clients yet.</p><a class="btn primary" href="#/clients/new">Add your first client</a></div>`), syncNote());
     return;
   }
   const root = h(`<div class="stack"><input class="search" type="search" placeholder="Search clients…" aria-label="Search clients"><ul class="list cols"></ul></div>`);
@@ -90,6 +91,16 @@ function renderList(ctx) {
   };
   root.querySelector('.search').addEventListener('input', e => draw(e.target.value.trim().toLowerCase()));
   draw('');
+  ctx.el.append(syncNote());
+}
+
+/** "Saved to your Claude account" / "on this device only", kept live. */
+function syncNote() {
+  const el = h('<p class="sync-note small" role="status"><span class="dot"></span><span class="txt"></span></p>');
+  const paint = st => { el.dataset.mode = st.mode; el.querySelector('.txt').textContent = st.message; };
+  paint(syncStatus());
+  const off = onStatus(st => { if (!el.isConnected) return off(); paint(st); });
+  return el;
 }
 
 /* ================= Client file tabs ================= */

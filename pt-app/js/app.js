@@ -5,6 +5,7 @@ import * as knowledge from './views/knowledge.js';
 import * as clients from './views/clients.js';
 import * as calendar from './views/calendar.js';
 import * as routines from './views/routines.js';
+import { startSync } from './sync.js';
 
 const routes = { exercises, knowledge, clients, calendar, routines };
 
@@ -46,3 +47,13 @@ function render() {
 window.addEventListener('hashchange', render);
 if (!location.hash) location.replace('#/clients');
 render();
+// When the account's data arrives (or another device changes it), redraw,
+// unless the trainer is in the middle of typing.
+let redrawLater = false;
+const safeRedraw = () => {
+  const a = document.activeElement;
+  if (a && a !== document.body && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && viewEl.contains(a)) { redrawLater = true; return; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+};
+document.addEventListener('focusout', () => { if (redrawLater) { redrawLater = false; setTimeout(safeRedraw, 0); } });
+startSync({ onRemoteChange: safeRedraw });

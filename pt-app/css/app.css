@@ -1008,3 +1008,11 @@ a { color: var(--link); }
 .method-card .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .method-body { padding: 0 0 12px; }
 .method-body p { margin: 0 0 6px; }
+
+/* ---------- Sync status ---------- */
+.sync-note { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; color: var(--muted); }
+.sync-note .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #9aa9a0; }
+.sync-note[data-mode="synced"] .dot { background: #16a05a; }
+.sync-note[data-mode="saving"] .dot, .sync-note[data-mode="connecting"] .dot { background: var(--accent); }
+.sync-note[data-mode="error"] .dot { background: var(--danger); }
+.sync-note[data-mode="local"] .dot { background: #c98a00; }

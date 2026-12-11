@@ -1,20 +1,40 @@
-// Local persistence layer. Everything lives in localStorage for now so the
-// skeleton works offline with zero backend. Swap these functions for API
-// calls (Supabase, Firebase, your own server…) when you add accounts/sync —
-// the views only talk to this module.
+// Persistence layer. The views only talk to this module.
 //
-// NOTE: client records include health data (PAR-Q etc.). Before real use,
-// move to an encrypted, access-controlled backend and check your local
+// The working copy lives in memory (and in localStorage as a fast cache).
+// When the app runs as a published Claude artifact, js/sync.js also keeps it
+// in the signed-in trainer's private store, so clients survive on every
+// device even where the browser forgets localStorage (e.g. the phone app).
+//
+// NOTE: client records include health data (PAR-Q etc.). Check your local
 // data-protection rules (e.g. UK GDPR for special-category health data).
 
 const KEY = 'ptcoach.v1';
+let raw = null;            // JSON of the current data, the source of truth in this tab
+const listeners = new Set();
+
+/** Called with the whole data object after every local save. */
+export function onSave(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+function readRaw() {
+  if (raw == null) { try { raw = localStorage.getItem(KEY); } catch { raw = null; } }
+  return raw;
+}
 
 function load() {
   let db;
-  try { db = JSON.parse(localStorage.getItem(KEY)) || { clients: [] }; }
+  try { db = JSON.parse(readRaw()) || { clients: [] }; }
   catch { db = { clients: [] }; }
-  db.clients = db.clients.map(migrate);
+  db.clients = (db.clients || []).map(migrate);
   return db;
+}
+
+/** Whole data object (a fresh copy). */
+export const loadAll = load;
+
+/** Replace everything with data from the synced store (no save echo). */
+export function replaceAll(db) {
+  raw = JSON.stringify(db);
+  try { localStorage.setItem(KEY, raw); } catch { /* memory only */ }
 }
 
 // Clients saved by the first version of the app kept everything under `forms`.
@@ -36,8 +56,11 @@ function migrate(c) {
   return out;
 }
 function save(db) {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
-  catch { return false; }
+  raw = JSON.stringify(db);
+  let ok = true;
+  try { localStorage.setItem(KEY, raw); } catch { ok = false; }
+  for (const fn of listeners) { try { fn(db); } catch (e) { console.warn(e); } }
+  return ok;
 }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

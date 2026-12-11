@@ -39,6 +39,7 @@ pt-app/
   js/data/knowledge.js  knowledge bank content
   js/data/intake.js     client intake steps (details, consent, lifestyle, health incl. PAR-Q)
   js/data/assessments.js goals, assessment tests and goal → test recommendations
+  js/sync.js            saves data to the trainer's private Claude account store (published artifact)
   js/data/methods.js     training methods, client level and method recommendations
   js/views/*.js         one module per tab
 ```
@@ -68,3 +69,7 @@ pt-app/
 - Exercise videos/images
 - Service worker for offline use, app icons
 - PDF export of signed PAR-Q / consent
+
+## Saving
+
+Data is kept in memory and in the browser's localStorage. When the app is opened as the published Claude artifact by a signed-in user, `js/sync.js` also saves every client, session, booking and saved routine as a separate document in that user's private store (`data/users/<id>/`, readable by nobody else on the artifact), so it survives on phones whose browser clears localStorage and is the same on every device. The Clients page shows whether data is saved to the account or on this device only.
