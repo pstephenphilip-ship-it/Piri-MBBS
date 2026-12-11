@@ -41,7 +41,7 @@ export const REP_STYLES = {
    acc:  accessories (isolation, core, carries, conditioning) */
 export const GOAL_RX = {
   strength: { main: { sets: '4', reps: '4–6', rest: '2–3 min' }, acc: { sets: '3', reps: '6–10', rest: '90 s' }, style: 'pause', accStyle: 'standard',
-    why: 'Heavy, low-rep sets with long rest so each set is high quality.', methods: ['pyramid-down', 'pyramid-up', 'superset-ant', 'rest-pause', 'negatives'] },
+    why: 'Heavy, low-rep sets with long rest so each set is high quality.', methods: ['pyramid-down', 'pyramid-up', 'superset-ant', 'cluster', 'negatives'] },
   muscle: { main: { sets: '3–4', reps: '8–12', rest: '90 s' }, acc: { sets: '3', reps: '10–15', rest: '60 s' }, style: 'eccentric', accStyle: 'eccentric',
     why: 'Moderate loads, more reps and shorter rest; slow lowering adds time under tension.', methods: ['pyramid-up', 'superset-same', 'post-exhaust', 'drop', 'rest-pause', 'trisets'] },
   fatloss: { main: { sets: '3', reps: '10–15', rest: '45–60 s' }, acc: { sets: '2–3', reps: '12–15', rest: '30–45 s' }, style: 'steady', accStyle: 'steady',
@@ -151,6 +151,25 @@ function role(m) {
   return '';
 }
 const OPP = { push: 'pull', pull: 'push', quad: 'ham', ham: 'quad' };
+const LOWER_PATTERNS = new Set(['Squat', 'Hinge', 'Lunge']);
+const isBigLower = m => isLift(m) && LOWER_PATTERNS.has(EX[m.ex].pattern);
+const isUpperOrCore = m => isLift(m) && !LOWER_PATTERNS.has(EX[m.ex].pattern) && (UPPER.includes(area(m)) || EX[m.ex].pattern === 'Core' || EX[m.ex].categories.includes('Core') || EX[m.ex].categories.includes('Abs'));
+/**
+ * Superset partner rule. Upper-body and isolation moves pair with their
+ * opposing muscle (press + row, leg extension + leg curl). A squat, hinge or
+ * lunge works the quads, glutes and hamstrings together, so it pairs with an
+ * upper-body or core move instead (a non-competing superset).
+ */
+function supersetMatch(a, x) {
+  if (isBigLower(a)) return isUpperOrCore(x);
+  if (isBigLower(x)) return isUpperOrCore(a);
+  return !!role(a) && OPP[role(a)] === role(x);
+}
+/** Best partner first: core, then upper isolation or a pull, before another heavy press. */
+function supersetScore(a, x) {
+  if (isBigLower(a)) { const e = EX[x.ex]; return e.pattern === 'Core' ? 3 : isIsolation(x) ? 2 : e.pattern === 'Pull' ? 1 : 0; }
+  return isBigLower(x) ? 0 : 1;   // upper-body moves prefer their true opposite
+}
 
 /* ---------- applying a method to a workout ---------- */
 // Each apply() rewrites sets/reps/rest and sets `group` (A1, A2…) and `scheme`
@@ -166,6 +185,7 @@ function clearPlan(list) { for (const m of list) { delete m.group; delete m.sche
 export const TECHNIQUES = {
   drop: { name: 'Drop set', method: 'drop', mark: 'Drop', extra: 45, cue: 'Last set: to failure, cut the load 20–30% and keep going; repeat 2–3 times.' },
   'rest-pause': { name: 'Rest-pause', method: 'rest-pause', mark: 'R-P', extra: 40, cue: 'Last set: to failure, rest 10–20 s, then a few more reps; repeat 1–2 times.' },
+  cluster: { name: 'Cluster sets', method: 'cluster', mark: 'Cluster', extra: 30, cue: 'Split each set into mini-sets of 2–3 reps with 15–20 s between; stop 1–2 reps short of failure.' },
   forced: { name: 'Forced reps', method: 'forced', mark: 'Forced', extra: 20, cue: 'Last set: a spotter helps just enough for 2–3 reps past failure.' },
   negatives: { name: 'Negatives', method: 'negatives', extra: 0, cue: 'Lower over 3–5 s each rep; the spotter helps on the way up. Expect DOMS.', dose: { sets: '3', reps: '4–6', rest: '2–3 min', style: 'eccentric' } },
   'pyramid-up': { name: 'Pyramid up', method: 'pyramid-up', extra: 0, cue: 'Add load each set as the reps drop.', dose: { sets: '4', reps: '12-10-8-6', rest: '90 s' } },
@@ -197,12 +217,20 @@ export function techAdvice(client, avoid = new Map()) {
 
 const QUICK_LOAD = ['Machine', 'Cable', 'Dumbbell'];
 const quickLoad = m => QUICK_LOAD.some(q => (EX[m.ex].equipment || '').includes(q));
+/** Safe to take to failure without a spotter: machines, cables, dumbbells, and isolation or bodyweight moves. */
+const failureSafe = m => quickLoad(m) || !isCompound(m) || /Bodyweight/.test(EX[m.ex].equipment || '');
+/** A spotter or safety-bar warning for failure techniques on barbell compound lifts. */
+export function spotterNote(m) {
+  const t = m.tech, e = EX[m.ex];
+  if (!e || !['drop', 'rest-pause', 'forced', 'negatives'].includes(t)) return '';
+  return failureSafe(m) && t !== 'forced' && t !== 'negatives' ? '' : 'Use a spotter or safety bars: this set goes to failure on a free-weight lift.';
+}
 // Structures that are already as hard (or as fast-paced) as they should be.
-const NO_AUTO_TECH = new Set(['single', 'circuit', 'giant', 'trisets', 'drop', 'rest-pause', 'forced', 'negatives', 'complex']);
+const NO_AUTO_TECH = new Set(['single', 'circuit', 'giant', 'trisets', 'drop', 'rest-pause', 'cluster', 'forced', 'negatives', 'complex']);
 
 /**
  * Add intensity techniques that suit the client's goals: a drop set to finish
- * the last isolation move for muscle gain, rest-pause for strength, a drop-set
+ * the last isolation move for muscle gain, cluster sets for strength, a drop-set
  * finisher for fat loss. Techniques you chose yourself are kept.
  */
 export function autoTechniques(list, client, plan, ctx = {}) {
@@ -220,8 +248,9 @@ export function autoTechniques(list, client, plan, ctx = {}) {
   // Finish the target muscle: the last isolation (else quick-to-change) lift.
   const finisher = () => { const f = free().slice(1); return f.filter(isIsolation).at(-1) || f.filter(quickLoad).at(-1) || f.at(-1); };
   if (muscle) put(finisher(), 'drop');
-  if (plan.primary === 'muscle' && adv && lifts.length >= 4) put(free().slice(1).filter(m => !isCompound(m) || quickLoad(m)).at(-1), 'rest-pause');
-  if (plan.primary === 'strength' && adv) put(free().slice(1).filter(isCompound)[0], 'rest-pause');
+  if (plan.primary === 'muscle' && adv && lifts.length >= 4) put(free().slice(1).filter(failureSafe).at(-1), 'rest-pause');
+  // Strength: more heavy reps without going to failure, on the first big lift.
+  if (plan.primary === 'strength' && adv) put(free().filter(isCompound)[0], 'cluster');
   if (['fatloss', 'fitness'].includes(plan.primary) && adv && !muscle) put(finisher(), 'drop');
   return added;
 }
@@ -243,13 +272,14 @@ function label(list, groups) {
 }
 
 /** Greedy pairing: each item looks ahead for the first partner `match` accepts. */
-function pairUp(list, match, { order } = {}) {
+function pairUp(list, match, { order, score } = {}) {
   const lifts = list.filter(isLift), rest = list.filter(m => !isLift(m));
   const used = new Set(), groups = [];
   for (const a of lifts) {
     if (used.has(a)) continue;
     used.add(a);
-    const b = lifts.find(x => !used.has(x) && match(a, x));
+    const cands = lifts.filter(x => !used.has(x) && match(a, x));
+    const b = score ? cands.reduce((best, x) => (best == null || score(a, x) > score(a, best) ? x : best), null) : cands[0];
     if (b) { used.add(b); groups.push(order ? order(a, b) : [a, b]); } else groups.push([a]);
   }
   rest.forEach(m => groups.push([m]));
@@ -331,11 +361,11 @@ export const METHODS = [
   },
   {
     id: 'superset-ant', name: 'Superset: opposing muscles', level: 'intermediate', family: 'Grouping',
-    what: 'Two exercises for opposing muscles back to back, e.g. chest press then seated row.',
+    what: 'Two exercises for opposing muscles back to back, e.g. chest press then seated row. Squats, deadlifts and lunges pair with an upper-body or core move instead (e.g. squat then plank), because they already work the front and back of the legs.',
     bestFor: 'Busy clients: one muscle rests while the other works, so sessions are shorter without losing quality.',
     apply(list, b) {
       straight(list, b);
-      const groups = pairUp(list, (a, x) => OPP[role(a)] === role(x));
+      const groups = pairUp(list, supersetMatch, { score: supersetScore });
       groupRest(groups, '0–15 s', b.rest);
       groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Superset ${g[0].group.slice(0, 1)}: ${g.length === 2 ? 'do both' : 'do each'} back to back, then rest.`; });
     },
@@ -354,7 +384,7 @@ export const METHODS = [
   {
     id: 'pre-exhaust', name: 'Pre-exhaust', level: 'intermediate', family: 'Grouping',
     what: 'An isolation exercise straight before a compound for the same muscle, e.g. leg extension then squat.',
-    bestFor: 'When the target muscle is under-working in the big lift, or to use a lighter load on the compound for sore joints (knees, hips).',
+    bestFor: 'When the target muscle is under-working in the big lift (e.g. chest giving out after the arms in a bench press). Not a fix for sore knees: a leg extension first adds load to the knee.',
     apply(list, b) {
       straight(list, b);
       const groups = pairUp(list, (a, x) => sameMuscle(a, x) && (isIsolation(a) !== isIsolation(x)) && (isCompound(a) || isCompound(x)),
@@ -412,7 +442,17 @@ export const METHODS = [
     bestFor: 'Muscle gain and strength: more quality reps with the same weight.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isLift).slice(-2).forEach(m => setTech(m, 'rest-pause'));
+      const safe = list.filter(m => isLift(m) && failureSafe(m));
+      (safe.length ? safe : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'rest-pause'));
+    },
+  },
+  {
+    id: 'cluster', name: 'Cluster sets', level: 'advanced', family: 'Intensity', fatiguing: true,
+    what: 'Each heavy set is split into mini-sets of 2–3 reps with 15–20 s between, e.g. 5 reps as 2 + 2 + 1. Stop 1–2 reps short of failure.',
+    bestFor: 'Strength and power: more heavy, fast reps per session without grinding to failure, so it is safer on barbell lifts.',
+    apply(list, b) {
+      straight(list, b);
+      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'cluster'));
     },
   },
   {
@@ -525,6 +565,7 @@ export function notAdvisedReason(meth, level, ids, avoid = new Map()) {
   if (meth.id === 'complex' && (has(NO_IMPACT) || avoid.has('squat-jump'))) return 'Jumping and explosive work not advised';
   if (meth.id === 'negatives' && has(['osteoporosis', 'recentinjury'])) return 'Heavy lowering not advised';
   if (meth.id === 'pyramid-down' && has(['heart', 'hypertension'])) return 'Heavy first sets: build up gradually instead';
+  if (meth.id === 'cluster' && has(['heart', 'hypertension', 'stroke', 'betablockers'])) return 'Repeated heavy efforts: keep loads moderate';
   return '';
 }
 
@@ -562,7 +603,7 @@ export function recommendMethods(client) {
     if (level === 'advanced') {
       const adv = {
         muscle: [['drop', 'Extra volume past failure'], ['rest-pause', 'More quality reps with the same weight'], ['trisets', 'High volume per body part'], ['triangle', 'High-volume pyramid']],
-        strength: [['negatives', 'Overloads the lowering phase'], ['rest-pause', 'More heavy reps per set']],
+        strength: [['cluster', 'More heavy reps without going to failure'], ['negatives', 'Overloads the lowering phase']],
         sport: [['complex', 'Heavy lift then explosive move for power']],
         fatloss: [['giant', 'Lots of work in little time']],
         fitness: [['giant', 'Muscular endurance']],
@@ -573,9 +614,10 @@ export function recommendMethods(client) {
     } else byGoal.forEach(([id, r]) => add(id, r));
     add('straight', 'Always a safe default');
   }
-  if (rank(level) >= 1 && ids.some(id => ['knee', 'osteoarthritis', 'hipreplacement', 'kneereplacement'].includes(id))) {
-    const r = 'Lighter load on the big lift for sore joints';
-    const list = [...recs]; recs.clear(); list.splice(1, 0, ['pre-exhaust', r]); list.forEach(([k, v]) => add(k, v));
+  if (ids.some(id => ['knee', 'osteoarthritis', 'hipreplacement', 'kneereplacement'].includes(id))) {
+    // Sore joints: controlled straight sets in a pain-free range, not pre-exhaust.
+    const r = 'Sore joints: controlled tempo, moderate loads and a pain-free range';
+    const list = [...recs].filter(([k]) => k !== 'straight'); recs.clear(); list.splice(rank(level) >= 1 ? 0 : 1, 0, ['straight', r]); list.forEach(([k, v]) => add(k, v));
   }
 
   for (const g of client.goal?.secondary || []) if (GOAL_RX[g] && g !== goal) {

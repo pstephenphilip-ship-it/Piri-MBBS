@@ -85,7 +85,7 @@ export function fitToTime(w, client, minutes) {
   // Candidate structures that keep the goal's dose, in order of preference.
   const PREF = {
     muscle: ['superset-ant', 'superset-same', 'drop', 'trisets', 'giant'],
-    strength: ['superset-ant', 'rest-pause'],
+    strength: ['superset-ant', 'cluster'],
     sport: ['superset-ant'],
     fatloss: ['circuit', 'superset-ant', 'giant'],
     fitness: ['circuit', 'superset-ant', 'giant'],
@@ -98,7 +98,7 @@ export function fitToTime(w, client, minutes) {
   const trimmed = (c, steps) => {
     const t = () => estimate(c, minutes).total;
     // A drop set or rest-pause on the last set does the work of an extra set.
-    const swap = c.main.filter(m => isLift(m) && TECHNIQUES[m.tech]?.extra && setsOf(m) > 2);
+    const swap = c.main.filter(m => isLift(m) && ['drop', 'rest-pause'].includes(m.tech) && setsOf(m) > 2);
     if (t() > minutes && swap.length) { swap.forEach(m => { m.sets = String(setsOf(m) - 1); }); steps.push(`one set fewer where the last set is a ${[...new Set(swap.map(m => TECHNIQUES[m.tech].name.toLowerCase()))].join(' or ')}`); }
     const trim = (fn, label) => { if (t() <= minutes) return; let changed = false; for (const m of c.main.filter(isLift)) changed = fn(m) || changed; if (changed) steps.push(label); };
     trim(m => { const r = lower(m.rest); if (r !== m.rest) { m.rest = r; return true; } }, 'rests at the short end of the range');

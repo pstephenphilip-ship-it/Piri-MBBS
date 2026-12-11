@@ -11,7 +11,7 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, repsForSet } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
@@ -259,7 +259,7 @@ function renderEditor(ctx, client, s) {
         ${open && m.ex ? `<div class="mi-body">
           <div class="mi-tools"><span class="mi-tool-l"><button type="button" class="ex-pick set" data-pick="workout.main.${i}.ex">Swap exercise</button><a class="ex-open" href="#/exercises/${m.ex}" aria-label="How to do ${esc(e.name)}">ⓘ</a></span>${moveBtns(i)}</div>
           ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
-          ${tech ? `<div class="mi-tech small"><strong>${esc(tech.name)}</strong> ${esc(tech.cue)}</div>` : ''}
+          ${tech ? `<div class="mi-tech small"><strong>${esc(tech.name)}</strong> ${esc(tech.cue)}${spotterNote(m) ? `<span class="mi-spot">⚠ ${esc(spotterNote(m))}</span>` : ''}</div>` : ''}
           ${setLog(m, i, last)}
           <details class="mi-plan" data-plan-i="${i}" ${planItems.has(m) ? 'open' : ''}><summary class="small">Edit plan: sets, reps, load, rest, rep style, technique</summary>
             <div class="detail-grid four">
@@ -271,7 +271,7 @@ function renderEditor(ctx, client, s) {
             <label class="field mi-style"><span>Rep style</span><select data-k="workout.main.${i}.style"><option value="">Not set</option>${Object.entries(REP_STYLES).map(([k, v]) => `<option value="${k}" ${m.style === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
               ${st ? `<small class="muted">${esc(st.cue)}</small>` : ''}</label>
             <label class="field mi-style"><span>Technique</span><select data-tech="${i}"><option value="">None (straight sets)</option>${Object.entries(TECHNIQUES).map(([k, v]) => { const no = techOk().get(k); return `<option value="${k}" ${m.tech === k ? 'selected' : ''} ${no && m.tech !== k ? 'disabled' : ''}>${esc(v.name)}${no ? ` · not advised: ${esc(no)}` : ''}</option>`; }).join('')}</select>
-              <small class="muted">${tech ? (m.techBy === 'you' ? 'Chosen by you.' : 'Suggested for the goals.') : 'Drop sets, rest-pause, forced reps, negatives or pyramids on this exercise.'}</small></label>
+              <small class="muted">${tech ? (m.techBy === 'you' ? 'Chosen by you.' : 'Suggested for the goals.') : 'Drop sets, rest-pause, cluster sets, forced reps, negatives or pyramids on this exercise.'}</small></label>
             ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
           </details>
           ${hist(m).length ? historyBox(m, i) : ''}
