@@ -181,7 +181,7 @@ export function setTech(m, id, byYou = false) {
   if (!t) { delete m.tech; delete m.techBy; return; }
   if (!byYou && m.techBy === 'you') return;   // your own choice wins
   m.tech = id; if (byYou) m.techBy = 'you'; else delete m.techBy;
-  if (t.dose) Object.assign(m, t.dose);
+  if (t.dose) { const { rest, ...d } = t.dose; Object.assign(m, d); if (!m.group) m.rest = rest; }   // keep superset/circuit rests
 }
 
 /** Map technique id → reason it isn't advised for this client ('' when fine). */
