@@ -169,6 +169,9 @@ function renderEditor(ctx, client, s) {
   const root = h('<div class="sess stack narrow"></div>');
   ctx.el.append(root);
   let timer = null;
+  const openItems = new WeakSet();   // exercises expanded in this view
+  const planItems = new WeakSet();   // … and their "Edit plan" section
+  let planOpen = false;
   const persist = () => { s.updated = new Date().toISOString(); upsert(client.id, s); const st = root.querySelector('[data-saved]'); if (st) { st.textContent = 'Saved'; st.classList.add('on'); setTimeout(() => st.classList.remove('on'), 900); } };
   const later = () => { clearTimeout(timer); timer = setTimeout(persist, 350); };
 
@@ -237,32 +240,49 @@ function renderEditor(ctx, client, s) {
           <label class="field"><span>Minutes</span>${inp(`workout.main.${i}.mins`, 'type="number" min="1" inputmode="numeric"')}</label>
           <label class="field"><span>Intensity / intervals</span>${inp(`workout.main.${i}.level`, 'placeholder="e.g. 30 s hard / 60 s easy × 6"')}</label>
         </div>${actual(i, 'e.g. 12 min, 2.1 km, avg HR 142')}</li>`
-      : `<li class="main-item card">
-        <div class="mi-head"><span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || i + 1)}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}${m.auto ? '<span class="tag">Added by method</span>' : ''}</div>${moveBtns(i)}</div>
-        ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
-        ${EX[m.ex] ? `<div class="muted small">${esc([...new Set([kindOf(EX[m.ex]), EX[m.ex].equipment])].join(' · '))} · ${esc(EX[m.ex].primary.join(', '))}</div>` : ''}
-        <div class="detail-grid four">
-          <label class="field"><span>Sets</span>${inp(`workout.main.${i}.sets`, 'inputmode="numeric" placeholder="3"')}</label>
-          <label class="field"><span>Reps / time</span>${inp(`workout.main.${i}.reps`, 'placeholder="10"')}</label>
-          <label class="field"><span>Load</span>${inp(`workout.main.${i}.load`, 'placeholder="e.g. 20 kg, RPE 7"')}</label>
-          <label class="field"><span>Rest</span>${inp(`workout.main.${i}.rest`, 'placeholder="60 s"')}</label>
-        </div>
-        <label class="field mi-style"><span>Rep style</span><select data-k="workout.main.${i}.style"><option value="">Not set</option>${Object.entries(REP_STYLES).map(([k, v]) => `<option value="${k}" ${m.style === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
-          ${REP_STYLES[m.style] ? `<small class="muted">${esc(REP_STYLES[m.style].cue)}</small>` : ''}</label>
-        ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
-        ${m.ex ? historyBox(m, i) : ''}
-        ${m.ex ? setLog(m, i, hist(m)[0]) : ''}</li>`;
+      : exCard(m, i);
+    const exCard = (m, i) => {
+      const open = openItems.has(m) || !m.ex;
+      const last = m.ex ? hist(m)[0] : null;
+      const logged = (m.log || []).filter(r => r.reps).length;
+      const st = REP_STYLES[m.style];
+      const e = EX[m.ex];
+      return `<li class="main-item card ex-card ${open ? 'is-open' : ''} ${m.done ? 'is-done' : ''}">
+        ${e ? `<button type="button" class="mi-summary" data-toggle-item="${i}" aria-expanded="${open}">
+          <span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || i + 1)}</span>
+          <span class="ms-text"><span class="ms-name">${esc(e.name)}${m.auto ? ' <span class="tag">Added</span>' : ''} ${flag(m.ex)}</span>
+            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}</span>
+            ${m.done ? '<span class="ms-last"><span class="tag ok">Done</span></span>' : logged ? `<span class="ms-last">${logged} of ${m.log.length} sets logged</span>` : last ? `<span class="ms-last">Last: <span class="tnum">${esc(last.summary)}</span></span>` : ''}</span>
+          <svg class="ms-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>` : `<div class="mi-head"><span class="slot-n">${i + 1}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>`}
+        ${open && m.ex ? `<div class="mi-body">
+          <div class="mi-tools"><span class="mi-tool-l"><button type="button" class="ex-pick set" data-pick="workout.main.${i}.ex">Swap exercise</button><a class="ex-open" href="#/exercises/${m.ex}" aria-label="How to do ${esc(e.name)}">ⓘ</a></span>${moveBtns(i)}</div>
+          ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
+          ${setLog(m, i, last)}
+          <details class="mi-plan" data-plan-i="${i}" ${planItems.has(m) ? 'open' : ''}><summary class="small">Edit plan: sets, reps, load, rest, rep style, notes</summary>
+            <div class="detail-grid four">
+              <label class="field"><span>Sets</span>${inp(`workout.main.${i}.sets`, 'inputmode="numeric" placeholder="3"')}</label>
+              <label class="field"><span>Reps / time</span>${inp(`workout.main.${i}.reps`, 'placeholder="10"')}</label>
+              <label class="field"><span>Load</span>${inp(`workout.main.${i}.load`, 'placeholder="e.g. 20 kg, RPE 7"')}</label>
+              <label class="field"><span>Rest</span>${inp(`workout.main.${i}.rest`, 'placeholder="60 s"')}</label>
+            </div>
+            <label class="field mi-style"><span>Rep style</span><select data-k="workout.main.${i}.style"><option value="">Not set</option>${Object.entries(REP_STYLES).map(([k, v]) => `<option value="${k}" ${m.style === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+              ${st ? `<small class="muted">${esc(st.cue)}</small>` : ''}</label>
+            ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
+          </details>
+          ${hist(m).length ? historyBox(m, i) : ''}
+        </div>` : m.notes ? `<p class="muted small mi-note-line">${esc(m.notes)}</p>` : ''}
+      </li>`;
+    };
     const histCache = new Map();
     const hist = m => { if (!histCache.has(m.ex)) histCache.set(m.ex, exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date })); return histCache.get(m.ex); };
     const historyBox = (m, i) => {
       const past = hist(m);
-      if (!past.length) return `<div class="perf-box muted small">First time logging this exercise for ${esc(client.name.split(' ')[0])}.</div>`;
+      if (!past.length) return '';
       return `<div class="perf-box">
-        <div class="perf-head"><strong class="small">Last ${Math.min(3, past.length)} time${past.length === 1 ? '' : 's'}</strong>
-          <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${past.length})</a></div>
-        <table class="perf-table"><tbody>${past.slice(0, 3).map(h => `<tr><td>${esc(shortDate(h.date))}</td><td>${esc(h.summary)}</td></tr>`).join('')}</tbody></table>
         <div class="perf-hint small">${esc(progressionHint(past[0], m.ex, m.reps))}</div>
-        ${past[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : ''}
+        <div class="perf-head">${past[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : '<span></span>'}
+          <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${past.length})</a></div>
       </div>`;
     };
     const setLog = (m, i, last) => {
@@ -318,9 +338,13 @@ function renderEditor(ctx, client, s) {
       const dose = d => `<span class="tnum">${esc(d.sets)} × ${esc(d.reps)}</span> <span class="muted">· rest ${esc(d.rest)}</span>`;
       const styleTag = id => REP_STYLES[id] ? `<span class="tag" title="${esc(REP_STYLES[id].cue)}">${esc(REP_STYLES[id].name)}</span>` : '';
       const chips = plan.methods.filter(id => METHOD_BY_ID[id] && !rec.notAdvised.has(id));
-      const goalBox = `<div class="goal-plan">
+      const goalBox = !planOpen ? `<button type="button" class="goal-plan gp-closed" data-toggle-plan aria-expanded="false">
+          <span><span class="gp-k">Goal plan</span> <strong>${esc(g?.label || 'General health')}</strong>${plan.side.length ? ` <span class="muted">+ ${plan.side.length} side goal${plan.side.length === 1 ? '' : 's'}</span>` : ''}</span>
+          <span class="muted tnum small">${esc(plan.main.sets)} × ${esc(plan.main.reps)} · ${esc(plan.main.rest)}</span>
+          <svg class="ms-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+      : `<div class="goal-plan">
         <div class="gp-head"><div><span class="gp-k">Built for</span> <strong>${esc(g?.label || 'General health')}</strong>${plan.side.length ? ` <span class="muted">+ ${esc(plan.side.map(x => GOAL_BY_ID[x]?.label.toLowerCase()).join(', '))}</span>` : ''}</div>
-          <a class="link quiet" href="#/clients/${client.id}/goals">Goals</a></div>
+          <button type="button" class="link quiet" data-toggle-plan>Hide</button></div>
         <div class="gp-rows">
           ${plan.top ? `<div class="gp-row"><span class="gp-k">First main lift</span><span>${dose(plan.top)}</span>${styleTag(plan.top.style)}</div>` : ''}
           <div class="gp-row"><span class="gp-k">Main lifts</span><span>${dose(plan.main)}</span>${styleTag(plan.style)}</div>
@@ -468,6 +492,11 @@ function renderEditor(ctx, client, s) {
     }
   });
 
+  root.addEventListener('toggle', e => {
+    const d = e.target; if (!d.matches?.('.mi-plan')) return;
+    const m = s.workout.main[+d.dataset.planI]; if (!m) return;
+    if (d.open) planItems.add(m); else planItems.delete(m);
+  }, true);
   root.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     const w = s.workout;
@@ -479,7 +508,9 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.rm) { const [list, i] = t.dataset.rm.split('.'); w[list].splice(+i, 1); persist(); return draw(); }
     if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
     if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
-    if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); if (METHOD_BY_ID[w.method]) prescribe(); else doseNew(w.main.at(-1)); persist(); draw(); });
+    if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); openItems.add(w.main.at(-1)); if (METHOD_BY_ID[w.method]) prescribe(); else doseNew(w.main.at(-1)); persist(); draw(); });
+    if (t.dataset.toggleItem) { const m = w.main[+t.dataset.toggleItem]; if (openItems.has(m)) openItems.delete(m); else openItems.add(m); return draw(); }
+    if (t.hasAttribute('data-toggle-plan')) { planOpen = !planOpen; return draw(); }
     if (t.hasAttribute('data-fit-time')) {
       const res = fitToTime(w, store.getClient(client.id), +s.duration || 60);
       w.main = res.workout.main; w.method = res.method;

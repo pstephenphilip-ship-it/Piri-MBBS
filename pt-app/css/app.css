@@ -1053,3 +1053,31 @@ a { color: var(--link); }
 .set-log.has-last .set-log-head, .set-log.has-last .set-row { grid-template-columns: 30px minmax(52px, .8fr) minmax(0, 1fr) minmax(0, 1fr) 30px; }
 .set-last { text-align: center; font-size: 13px; color: var(--muted); }
 .time-plan.over .tp-legend .m { background: #e0892b; }
+
+/* ---------- Collapsible exercise cards ---------- */
+.ex-card { display: grid; gap: 8px; }
+.mi-summary { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--field); color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.mi-summary .ms-main { font-weight: 600; flex: none; }
+.mi-summary .ms-side { flex: 1; min-width: 0; text-align: right; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-chev { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
+.is-open .mi-summary .ms-chev, .goal-plan:not(.gp-closed) .ms-chev { transform: rotate(180deg); }
+.ex-card.is-done .mi-summary { background: #d9f2e1; }
+.mi-body { display: grid; gap: 10px; }
+.mi-plan > summary { cursor: pointer; color: var(--link); font-weight: 600; padding: 4px 0; }
+.mi-plan[open] > summary { margin-bottom: 8px; }
+.mi-plan { display: block; }
+.mi-plan .field { margin-top: 8px; }
+.mi-note-line { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-closed { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; text-align: left; font: inherit; color: var(--text); cursor: pointer; padding: 12px 14px; }
+.gp-closed > span:first-child { flex: 1; min-width: 0; }
+@media (max-width: 420px) { .mi-summary .ms-side .muted { font-size: 12px; } }
+.ex-card .mi-summary { align-items: flex-start; padding: 12px; }
+.ex-card .mi-summary .slot-n { margin-top: 1px; }
+.ms-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ms-name { font-weight: 650; font-size: 15.5px; line-height: 1.3; }
+.ms-dose { font-size: 14px; color: var(--text); }
+.ms-last { font-size: 13px; color: var(--muted); }
+.mi-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mi-tools .ex-pick { flex: none; font-size: 13px; padding: 6px 12px; }
+.ex-card .perf-box .perf-head { margin-top: 6px; display: flex; justify-content: space-between; align-items: center; }
+.mi-tool-l { display: flex; align-items: center; gap: 8px; }
