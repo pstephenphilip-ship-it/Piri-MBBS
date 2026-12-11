@@ -58,7 +58,7 @@ export const TESTS = [
     how: 'Seated, after 5 minutes of rest, arm supported at heart level. Take two readings a minute apart and record the lower.',
     fields: [{ id: 'bpSys', label: 'Systolic', unit: 'mmHg' }, { id: 'bpDia', label: 'Diastolic', unit: 'mmHg' }],
     result: v => { const c = bpCategory(v.bpSys, v.bpDia); return c && r(c.label, c.tone); } },
-  { id: 'rhr', name: 'Resting heart rate', group: 'Health',
+  { id: 'rhr', short: 'Resting HR', name: 'Resting heart rate', group: 'Health',
     why: 'Drops as aerobic fitness improves.',
     how: 'Seated after 5 minutes of rest (ideally first thing in the morning). Count the pulse for 30 seconds and double it.',
     fields: [{ id: 'rhr', label: 'Resting HR', unit: 'bpm' }],
@@ -66,7 +66,7 @@ export const TESTS = [
     result: v => { const x = num(v.rhr); if (!x) return null; return x < 60 ? r('Low (fit, or medication)', 'ok') : x <= 80 ? r('Normal', 'ok') : x <= 100 ? r('Upper normal', 'warn') : r('High: refer if it stays over 100', 'danger'); } },
 
   /* ----- Body composition ----- */
-  { id: 'bmi', name: 'Height, weight & BMI', group: 'Body composition', done: ['weight'],
+  { id: 'bmi', short: 'Weight', name: 'Height, weight & BMI', group: 'Body composition', done: ['weight'],
     why: 'Quick weight-for-height check. It can\'t tell muscle from fat.',
     how: 'Height without shoes; weight in light clothing, same time of day each re-test.',
     fields: [{ id: 'height', label: 'Height', unit: 'cm' }, { id: 'weight', label: 'Weight', unit: 'kg', step: 0.1 }],
@@ -86,7 +86,7 @@ export const TESTS = [
       const tone = lim ? (w >= lim[1] ? 'danger' : w >= lim[0] ? 'warn' : 'ok') : (num(v.height) && w / v.height >= 0.5 ? 'warn' : '');
       return r(parts.join(' · ') || 'Add sex or height to interpret', tone);
     } },
-  { id: 'whr', name: 'Waist-to-hip ratio', group: 'Body composition', done: ['hip'],
+  { id: 'whr', short: 'Waist-to-hip', name: 'Waist-to-hip ratio', group: 'Body composition', done: ['hip'],
     why: 'Shows where fat is stored: apple (more risk) or pear shape.',
     how: 'Hips at the widest part of the buttocks, feet together. Uses the waist measurement too.',
     fields: [{ id: 'waist', label: 'Waist', unit: 'cm', step: 0.5 }, { id: 'hip', label: 'Hips', unit: 'cm', step: 0.5 }],
@@ -111,7 +111,7 @@ export const TESTS = [
     result: () => null },
 
   /* ----- Fitness ----- */
-  { id: 'aerobic', name: 'Aerobic fitness', group: 'Fitness', done: ['rockTime', 'rockHR', 'cooperM'],
+  { id: 'aerobic', short: 'Aerobic (VO₂ max)', name: 'Aerobic fitness', group: 'Fitness', done: ['rockTime', 'rockHR', 'cooperM'],
     why: 'Estimates VO₂ max, the best single measure of cardio fitness.',
     how: 'Rockport walk: walk 1 mile (1.6 km) as fast as possible; record time and heart rate at the finish. Suits beginners. Cooper run: run as far as possible in 12 minutes. Experienced runners only.',
     fields: [{ id: 'aeroTest', label: 'Test', options: ['Rockport 1-mile walk', 'Cooper 12-minute run'] },
@@ -127,7 +127,7 @@ export const TESTS = [
       if (!lb || age == null || !['Male', 'Female'].includes(c?.sex)) return r('Needs weight (BMI test), date of birth and sex');
       return r(`VO₂ max ≈ ${round(132.853 - 0.0769 * lb - 0.3877 * age + 6.315 * (c.sex === 'Male' ? 1 : 0) - 3.2649 * t - 0.1565 * hr)} ml/kg/min`, 'ok');
     } },
-  { id: 'sixmin', name: '6-minute walk', group: 'Fitness',
+  { id: 'sixmin', short: '6-min walk', name: '6-minute walk', group: 'Fitness',
     why: 'Everyday walking capacity, for older or deconditioned clients.',
     how: 'Walk back and forth along a measured 20–30 m course for 6 minutes. Rests allowed; the clock keeps running.',
     fields: [{ id: 'sixmin', label: 'Distance', unit: 'm' }],
@@ -148,7 +148,7 @@ export const TESTS = [
     not: { pregnant: 'Abdominal doming risk.', postnatal: 'Check for tummy separation first.' },
     careful: { hypertension: 'Long holds raise blood pressure: cap at 60 s and keep breathing.', backpain: 'Stop at any back pain.' },
     result: v => { const s = num(v.plank); return s ? (s < 30 ? r('Below 30 s', 'warn') : s < 60 ? r('Fair', 'ok') : r('Good (60 s+)', 'ok')) : null; } },
-  { id: 'rm', name: 'Strength (rep test)', group: 'Strength',
+  { id: 'rm', short: 'Strength', name: 'Strength (rep test)', group: 'Strength',
     why: 'Estimates their 1-rep max without lifting a max: the starting point for loading.',
     how: 'After a warm-up, pick a weight they can lift 5–10 times with good form. Record weight and reps; the 1RM is estimated.',
     fields: [{ id: 'sqKg', label: 'Squat / leg press', unit: 'kg' }, { id: 'sqReps', label: 'reps', unit: 'reps' },
@@ -162,7 +162,7 @@ export const TESTS = [
       const bw = num(v.weight);
       return r('Est. 1RM: ' + out.map(([n, x]) => `${n} ${Math.round(x)} kg${bw ? ` (${round(x / bw, 2)}× bw)` : ''}`).join(' · '), 'ok');
     } },
-  { id: 'chair', name: '30-second chair stand', group: 'Strength',
+  { id: 'chair', short: 'Chair stand', name: '30-second chair stand', group: 'Strength',
     why: 'Leg strength for everyday life: getting up, stairs, walking.',
     how: 'Arms crossed, stand fully and sit fully from a 43 cm chair as many times as possible in 30 seconds.',
     fields: [{ id: 'chair', label: 'Stands', unit: 'reps' }],
@@ -201,19 +201,19 @@ export const TESTS = [
     fields: [{ id: 'sitreach', label: 'Reach', unit: 'cm' }],
     not: { backpain: 'Loaded spinal flexion can aggravate back pain.', osteoporosis: 'Avoid forward flexion of the spine.', hipreplacement: 'Deep hip flexion.', pregnant: 'Joint laxity; not useful.' },
     result: v => { const x = num(v.sitreach); return x == null ? null : x < 0 ? r('Short of the toes', 'warn') : r('Reaches past the toes', 'ok'); } },
-  { id: 'shoulder', name: 'Shoulder reach (back scratch)', group: 'Mobility & balance',
+  { id: 'shoulder', short: 'Shoulder reach', name: 'Shoulder reach (back scratch)', group: 'Mobility & balance',
     why: 'Shoulder mobility for overhead work.',
     how: 'One hand over the shoulder, the other up the back; measure the gap between the middle fingers (− gap, + overlap). Test both sides.',
     fields: [{ id: 'shL', label: 'Left on top', unit: 'cm' }, { id: 'shR', label: 'Right on top', unit: 'cm' }],
     careful: { shoulder: 'Shoulder pain: stop at the onset of pain.' },
     result: v => { const a = num(v.shL), b = num(v.shR); if (a == null && b == null) return null; const worst = Math.min(a ?? 99, b ?? 99); return worst < -10 ? r('Limited: more than 10 cm gap', 'warn') : r('OK', 'ok'); } },
-  { id: 'balance', name: 'Single-leg balance', group: 'Mobility & balance',
+  { id: 'balance', short: 'Balance', name: 'Single-leg balance', group: 'Mobility & balance',
     why: 'Balance and falls risk.',
     how: 'Hands on hips, lift one foot. Time until the foot touches down or the hands leave the hips (max 60 s). Eyes open.',
     fields: [{ id: 'balL', label: 'Left leg', unit: 's' }, { id: 'balR', label: 'Right leg', unit: 's' }],
     careful: { older: 'Stand next to a wall or rail.', visual: 'Stand next to a wall or rail.', ms: 'Stand next to a wall or rail.', stroke: 'Stand next to a wall or rail.' },
     result: v => { const a = num(v.balL), b = num(v.balR); if (a == null && b == null) return null; const m = Math.min(a ?? 99, b ?? 99); return m < 10 ? r('Under 10 s: higher falls risk', 'warn') : m < 30 ? r('Fair', 'ok') : r('Good', 'ok'); } },
-  { id: 'tug', name: 'Timed up and go', group: 'Mobility & balance',
+  { id: 'tug', short: 'Timed up & go', name: 'Timed up and go', group: 'Mobility & balance',
     why: 'Mobility and falls risk in older clients.',
     how: 'From seated: stand, walk 3 m at normal pace, turn, walk back and sit. Time it.',
     fields: [{ id: 'tug', label: 'Time', unit: 's', step: 0.1 }],
@@ -223,7 +223,7 @@ export const TEST_BY_ID = Object.fromEntries(TESTS.map(t => [t.id, t]));
 
 /** Has this test been recorded? Uses the test's own key fields (not shared or carried-over ones). */
 export const testDone = (t, v) => {
-  const keys = t.done || t.fields.filter(f => f.type !== 'textarea' && !(f.options && t.fields.some(g => !g.options))).map(f => f.id);
+  const keys = t.done || t.fields.filter(f => f.type !== 'textarea' && !(f.options && t.fields.some(g => !g.options && g.type !== 'textarea'))).map(f => f.id);
   return keys.some(k => v?.[k] !== undefined && v[k] !== '');
 };
 
@@ -256,4 +256,33 @@ export function recommendTests(client, conditionIds = []) {
   const used = new Set([...priority, ...extra]);
   const others = TESTS.filter(t => !used.has(t.id) && keep(t.id)).map(t => wrap(t.id));
   return { goal, priority: p, extra: x, others, setAside };
+}
+
+/**
+ * A test as a metric for compact display: { label, value, unit, badge: { text, tone } | null }.
+ * value is the headline number; badge is the short interpretation.
+ */
+export function metricOf(t, v, client) {
+  if (!testDone(t, v)) return null;
+  const res = t.result(v, client);
+  const num = f => v[f] !== undefined && v[f] !== '' ? v[f] : null;
+  let value = null, unit = '';
+  switch (t.id) {
+    case 'bp': value = `${v.bpSys ?? '–'}/${v.bpDia ?? '–'}`; unit = 'mmHg'; break;
+    case 'bmi': { const b = bmi(v.height, v.weight); value = v.weight; unit = b ? `kg · BMI ${round(b)}` : 'kg'; break; }
+    case 'whr': value = num('waist') && num('hip') ? round(v.waist / v.hip, 2) : v.hip; unit = num('waist') ? 'ratio' : 'cm hips'; break;
+    case 'aerobic': { const m = res?.text.match(/≈ ([\d.]+)/); value = m ? m[1] : (v.cooperM || v.rockTime); unit = m ? 'VO₂ max' : ''; break; }
+    case 'rm': { const m = res?.text.match(/(\w+) (\d+) kg/); value = m ? m[2] : null; unit = m ? `kg est. 1RM ${m[1].toLowerCase()}` : ''; break; }
+    case 'movement': { const ks = t.fields.filter(f => f.options).map(f => v[f.id]).filter(Boolean); value = `${ks.filter(x => x === 'Good').length}/${ks.length}`; unit = 'good'; break; }
+    default: {
+      const fs = t.fields.filter(f => !f.options && f.type !== 'textarea' && num(f.id) != null);
+      value = fs.map(f => v[f.id]).join(' / '); unit = fs[0]?.unit || '';
+    }
+  }
+  let badge = null;
+  if (res?.tone && !['rm', 'aerobic', 'pushups', 'vjump', 'sprint'].includes(t.id)) {
+    const text = ['bmi', 'whr'].includes(t.id) ? res.text.split(' · ').pop() : res.text.split(/ · |:|\(/)[0].trim();
+    badge = { text, tone: res.tone };
+  }
+  return { label: t.short || t.name, value: value ?? '—', unit, badge };
 }
