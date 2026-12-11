@@ -158,7 +158,79 @@ const OPP = { push: 'pull', pull: 'push', quad: 'ham', ham: 'quad' };
 
 const letters = 'ABCDEFGHIJKLMNOP';
 function dose(m, d) { Object.assign(m, d); }
-function clearPlan(list) { for (const m of list) { delete m.group; delete m.scheme; } }
+function clearPlan(list) { for (const m of list) { delete m.group; delete m.scheme; if (m.tech && m.techBy !== 'you') { delete m.tech; delete m.techBy; } } }
+
+/* ---------- per-exercise intensity techniques ---------- */
+// Layered on top of the workout's structure, so a superset workout can still
+// finish an exercise with a drop set or rest-pause.
+export const TECHNIQUES = {
+  drop: { name: 'Drop set', method: 'drop', mark: 'Drop', extra: 45, cue: 'Last set: to failure, cut the load 20–30% and keep going; repeat 2–3 times.' },
+  'rest-pause': { name: 'Rest-pause', method: 'rest-pause', mark: 'R-P', extra: 40, cue: 'Last set: to failure, rest 10–20 s, then a few more reps; repeat 1–2 times.' },
+  forced: { name: 'Forced reps', method: 'forced', mark: 'Forced', extra: 20, cue: 'Last set: a spotter helps just enough for 2–3 reps past failure.' },
+  negatives: { name: 'Negatives', method: 'negatives', extra: 0, cue: 'Lower over 3–5 s each rep; the spotter helps on the way up. Expect DOMS.', dose: { sets: '3', reps: '4–6', rest: '2–3 min', style: 'eccentric' } },
+  'pyramid-up': { name: 'Pyramid up', method: 'pyramid-up', extra: 0, cue: 'Add load each set as the reps drop.', dose: { sets: '4', reps: '12-10-8-6', rest: '90 s' } },
+  'pyramid-down': { name: 'Pyramid down', method: 'pyramid-down', extra: 0, cue: 'Warm up, heaviest set first, then take load off each set.', dose: { sets: '4', reps: '6-8-10-12', rest: '2 min' } },
+  triangle: { name: 'Triangle pyramid', method: 'triangle', extra: 0, cue: 'Build up to the top set of 8, then take load off again.', dose: { sets: '5', reps: '12-10-8-10-12', rest: '90 s' } },
+};
+// Techniques an intermediate client may use (the rest need advanced experience).
+const INTER_TECH = new Set(['drop', 'pyramid-up', 'pyramid-down']);
+
+/** Put a technique on one exercise (and its sets/reps where the technique needs them). */
+export function setTech(m, id, byYou = false) {
+  const t = TECHNIQUES[id];
+  if (!t) { delete m.tech; delete m.techBy; return; }
+  if (!byYou && m.techBy === 'you') return;   // your own choice wins
+  m.tech = id; if (byYou) m.techBy = 'you'; else delete m.techBy;
+  if (t.dose) Object.assign(m, t.dose);
+}
+
+/** Map technique id → reason it isn't advised for this client ('' when fine). */
+export function techAdvice(client, avoid = new Map()) {
+  const { level, conditions: ids } = clientLevel(client);
+  const out = new Map();
+  for (const [id, t] of Object.entries(TECHNIQUES)) {
+    const lv = level === 'intermediate' && INTER_TECH.has(id) ? 'advanced' : level;
+    out.set(id, notAdvisedReason(METHOD_BY_ID[t.method], lv, ids, avoid));
+  }
+  return out;
+}
+
+const QUICK_LOAD = ['Machine', 'Cable', 'Dumbbell'];
+const quickLoad = m => QUICK_LOAD.some(q => (EX[m.ex].equipment || '').includes(q));
+// Structures that are already as hard (or as fast-paced) as they should be.
+const NO_AUTO_TECH = new Set(['single', 'circuit', 'giant', 'trisets', 'drop', 'rest-pause', 'forced', 'negatives', 'complex']);
+
+/**
+ * Add intensity techniques that suit the client's goals: a drop set to finish
+ * the last isolation move for muscle gain, rest-pause for strength, a drop-set
+ * finisher for fat loss. Techniques you chose yourself are kept.
+ */
+export function autoTechniques(list, client, plan, ctx = {}) {
+  if (NO_AUTO_TECH.has(ctx.method || '')) return [];
+  const { level } = clientLevel(client);
+  if (level === 'beginner') return [];
+  const ok = techAdvice(client, ctx.avoid);
+  const added = [];
+  const lifts = list.filter(isLift);
+  const free = () => lifts.filter(m => !m.tech && m.techBy !== 'you');
+  const put = (m, id) => { if (m && !m.tech && m.techBy !== 'you' && !ok.get(id)) { setTech(m, id); added.push(m); } };
+  const goals = [plan.primary, ...(plan.side || [])];
+  const muscle = goals.includes('muscle'), adv = level === 'advanced';
+  if (lifts.length < 3) return added;
+  // Finish the target muscle: the last isolation (else quick-to-change) lift.
+  const finisher = () => { const f = free().slice(1); return f.filter(isIsolation).at(-1) || f.filter(quickLoad).at(-1) || f.at(-1); };
+  if (muscle) put(finisher(), 'drop');
+  if (plan.primary === 'muscle' && adv && lifts.length >= 4) put(free().slice(1).filter(m => !isCompound(m) || quickLoad(m)).at(-1), 'rest-pause');
+  if (plan.primary === 'strength' && adv) put(free().slice(1).filter(isCompound)[0], 'rest-pause');
+  if (['fatloss', 'fitness'].includes(plan.primary) && adv && !muscle) put(finisher(), 'drop');
+  return added;
+}
+
+/** Re-apply techniques you chose yourself (their doses), then add the automatic ones. */
+export function addTechniques(list, client, plan, ctx = {}) {
+  for (const m of list) if (m.tech && m.techBy === 'you') setTech(m, m.tech, true);
+  return autoTechniques(list, client, plan, ctx);
+}
 
 /** Put pairs/groups next to each other and label them A1, A2, B1… */
 function label(list, groups) {
@@ -236,7 +308,7 @@ export const METHODS = [
     bestFor: 'Strength and muscle gain. The lighter early sets act as a built-in warm-up.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).forEach(m => dose(m, { sets: '4', reps: '12-10-8-6', rest: '90 s', scheme: 'Pyramid up: add load each set as reps drop.' }));
+      list.filter(isCompound).forEach(m => setTech(m, 'pyramid-up'));
     },
   },
   {
@@ -245,7 +317,7 @@ export const METHODS = [
     bestFor: 'Strength: the heaviest work is done while the client is fresh.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).forEach(m => dose(m, { sets: '4', reps: '6-8-10-12', rest: '2 min', scheme: 'Pyramid down: warm up, heaviest set first, then reduce load each set.' }));
+      list.filter(isCompound).forEach(m => setTech(m, 'pyramid-down'));
     },
   },
   {
@@ -254,7 +326,7 @@ export const METHODS = [
     bestFor: 'Advanced muscle gain. High volume, so use it on one or two main lifts.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).slice(0, 2).forEach(m => dose(m, { sets: '5', reps: '12-10-8-10-12', rest: '90 s', scheme: 'Triangle: add load to the top set of 8, then take it off again.' }));
+      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'triangle'));
     },
   },
   {
@@ -331,7 +403,7 @@ export const METHODS = [
     apply(list, b) {
       straight(list, b);
       const pick = list.filter(m => isLift(m) && ['Machine', 'Cable', 'Dumbbells', 'Dumbbell'].some(q => (EX[m.ex].equipment || '').includes(q)));
-      (pick.length ? pick : list.filter(isLift)).slice(-2).forEach(m => { m.scheme = 'Last set: drop set. To failure, cut load 20–30%, repeat 2–3 times.'; });
+      (pick.length ? pick : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'drop'));
     },
   },
   {
@@ -340,7 +412,7 @@ export const METHODS = [
     bestFor: 'Muscle gain and strength: more quality reps with the same weight.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isLift).slice(-2).forEach(m => { m.scheme = 'Last set: rest-pause. To failure, rest 10–20 s, a few more reps; repeat 1–2 times.'; });
+      list.filter(isLift).slice(-2).forEach(m => setTech(m, 'rest-pause'));
     },
   },
   {
@@ -350,7 +422,7 @@ export const METHODS = [
     apply(list, b) {
       straight(list, b);
       const m = list.find(isCompound) || list.find(isLift);
-      if (m) m.scheme = 'Last set: forced reps. Spotter assists 2–3 reps past failure.';
+      if (m) setTech(m, 'forced');
     },
   },
   {
@@ -359,7 +431,7 @@ export const METHODS = [
     bestFor: 'Strength and getting past sticking points. Causes a lot of muscle soreness (DOMS), so plan recovery.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).slice(0, 2).forEach(m => dose(m, { sets: '3', reps: '4–6', rest: '2–3 min', style: 'eccentric', scheme: 'Negatives: 3–5 s lowering, spotter helps on the way up. Expect DOMS.' }));
+      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'negatives'));
     },
   },
   {
@@ -403,6 +475,7 @@ export function applyMethod(workout, methodId, client, ctx = {}) {
   clearPlan(list);
   const plan = ctx.plan || goalPlan(client, clientLevel(client).level);
   meth.apply(list, plan, ctx);
+  addTechniques(list, client, plan, { ...ctx, method: methodId });
 }
 
 /** "12-10-8-6" → planned reps for set j. */

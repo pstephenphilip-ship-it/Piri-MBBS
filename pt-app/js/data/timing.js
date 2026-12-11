@@ -1,7 +1,7 @@
 // How long a planned workout takes, and how to restructure it to fit the
 // session length (supersets, circuits, drop sets… as the client allows).
 import { EXERCISES } from './exercises.js';
-import { METHOD_BY_ID, applyMethod, recommendMethods, prescribeGoal } from './methods.js';
+import { METHOD_BY_ID, TECHNIQUES, applyMethod, recommendMethods, prescribeGoal, addTechniques } from './methods.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
@@ -40,7 +40,8 @@ export function itemMinutes(m) {
   const n = setsOf(m), rest = secs(m.rest, 60);
   let t = 0;
   for (let j = 0; j < n; j++) t += workSecs(m, j) + (j < n - 1 ? rest : 0);
-  if (/drop set|rest-pause|forced reps/i.test(m.scheme || '')) t += 45;   // the extra mini-sets
+  if (TECHNIQUES[m.tech]) t += TECHNIQUES[m.tech].extra;                 // the extra mini-sets
+  else if (/drop set|rest-pause|forced reps/i.test(m.scheme || '')) t += 45;   // older plans
   return (t + 45) / 60;
 }
 
@@ -58,6 +59,12 @@ export function defaultLength(client, event) {
   const l = parseInt(client?.lifestyle?.values?.length);
   return Number.isFinite(l) ? l : 60;
 }
+
+const techNames = list => {
+  const by = new Map();
+  for (const m of list) { const n = TECHNIQUES[m.tech].name.toLowerCase(); by.set(n, [...(by.get(n) || []), EX[m.ex].name]); }
+  return [...by].map(([n, xs]) => `${n} on ${xs.join(' and ')}`).join(', ');
+};
 
 /* ---------- fitting a workout to the time available ---------- */
 
@@ -90,6 +97,9 @@ export function fitToTime(w, client, minutes) {
 
   const trimmed = (c, steps) => {
     const t = () => estimate(c, minutes).total;
+    // A drop set or rest-pause on the last set does the work of an extra set.
+    const swap = c.main.filter(m => isLift(m) && TECHNIQUES[m.tech]?.extra && setsOf(m) > 2);
+    if (t() > minutes && swap.length) { swap.forEach(m => { m.sets = String(setsOf(m) - 1); }); steps.push(`one set fewer where the last set is a ${[...new Set(swap.map(m => TECHNIQUES[m.tech].name.toLowerCase()))].join(' or ')}`); }
     const trim = (fn, label) => { if (t() <= minutes) return; let changed = false; for (const m of c.main.filter(isLift)) changed = fn(m) || changed; if (changed) steps.push(label); };
     trim(m => { const r = lower(m.rest); if (r !== m.rest) { m.rest = r; return true; } }, 'rests at the short end of the range');
     trim(m => { if (!COMPOUND.has(EX[m.ex].pattern) && setsOf(m) > 2) { m.sets = String(setsOf(m) - 1); return true; } }, 'one set fewer on accessories');
@@ -99,17 +109,15 @@ export function fitToTime(w, client, minutes) {
 
   // As planned first (goal doses if no method), then each structure.
   const current = { id: w.method || '', c: structuredClone(w), steps: [] };
-  if (!METHOD_BY_ID[w.method]) prescribeGoal(current.c.main, rec.plan);
+  if (!METHOD_BY_ID[w.method]) { prescribeGoal(current.c.main, rec.plan); addTechniques(current.c.main, client, rec.plan); }
   const options = [current];
   for (const id of [...new Set(cands)].filter(ok)) {
     if (id === w.method) continue;
     const c = structuredClone(w);
     applyMethod(c, id, client, { plan: rec.plan });
     const steps = [METHOD_BY_ID[id].name];
-    if (id === 'drop' || id === 'rest-pause') {   // the intensifier replaces a straight set
-      for (const m of c.main) if (/drop set|rest-pause/i.test(m.scheme || '') && setsOf(m) > 2) m.sets = String(setsOf(m) - 1);
-      steps.push('one set fewer where the last set is extended');
-    }
+    const tech = c.main.filter(m => isLift(m) && TECHNIQUES[m.tech]?.extra);
+    if (tech.length) steps.push(techNames(tech));
     options.push({ id, c, steps });
   }
   // Prefer the least change: untrimmed fit, then a fit after trimming, in preference order.

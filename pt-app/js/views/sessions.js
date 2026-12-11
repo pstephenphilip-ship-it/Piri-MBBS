@@ -11,7 +11,7 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, recommendMethods, applyMethod, prescribeGoal, repsForSet } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, repsForSet } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
@@ -246,20 +246,22 @@ function renderEditor(ctx, client, s) {
       const last = m.ex ? hist(m)[0] : null;
       const logged = (m.log || []).filter(r => r.reps).length;
       const st = REP_STYLES[m.style];
+      const tech = TECHNIQUES[m.tech];
       const e = EX[m.ex];
       return `<li class="main-item card ex-card ${open ? 'is-open' : ''} ${m.done ? 'is-done' : ''}">
         ${e ? `<button type="button" class="mi-summary" data-toggle-item="${i}" aria-expanded="${open}">
           <span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || i + 1)}</span>
           <span class="ms-text"><span class="ms-name">${esc(e.name)}${m.auto ? ' <span class="tag">Added</span>' : ''} ${flag(m.ex)}</span>
-            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}</span>
+            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}${tech ? ` <span class="tag tech">${esc(tech.name)}</span>` : ''}</span>
             ${m.done ? '<span class="ms-last"><span class="tag ok">Done</span></span>' : logged ? `<span class="ms-last">${logged} of ${m.log.length} sets logged</span>` : last ? `<span class="ms-last">Last: <span class="tnum">${esc(last.summary)}</span></span>` : ''}</span>
           <svg class="ms-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>` : `<div class="mi-head"><span class="slot-n">${i + 1}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>`}
         ${open && m.ex ? `<div class="mi-body">
           <div class="mi-tools"><span class="mi-tool-l"><button type="button" class="ex-pick set" data-pick="workout.main.${i}.ex">Swap exercise</button><a class="ex-open" href="#/exercises/${m.ex}" aria-label="How to do ${esc(e.name)}">ⓘ</a></span>${moveBtns(i)}</div>
           ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
+          ${tech ? `<div class="mi-tech small"><strong>${esc(tech.name)}</strong> ${esc(tech.cue)}</div>` : ''}
           ${setLog(m, i, last)}
-          <details class="mi-plan" data-plan-i="${i}" ${planItems.has(m) ? 'open' : ''}><summary class="small">Edit plan: sets, reps, load, rest, rep style, notes</summary>
+          <details class="mi-plan" data-plan-i="${i}" ${planItems.has(m) ? 'open' : ''}><summary class="small">Edit plan: sets, reps, load, rest, rep style, technique</summary>
             <div class="detail-grid four">
               <label class="field"><span>Sets</span>${inp(`workout.main.${i}.sets`, 'inputmode="numeric" placeholder="3"')}</label>
               <label class="field"><span>Reps / time</span>${inp(`workout.main.${i}.reps`, 'placeholder="10"')}</label>
@@ -268,12 +270,16 @@ function renderEditor(ctx, client, s) {
             </div>
             <label class="field mi-style"><span>Rep style</span><select data-k="workout.main.${i}.style"><option value="">Not set</option>${Object.entries(REP_STYLES).map(([k, v]) => `<option value="${k}" ${m.style === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
               ${st ? `<small class="muted">${esc(st.cue)}</small>` : ''}</label>
+            <label class="field mi-style"><span>Technique</span><select data-tech="${i}"><option value="">None (straight sets)</option>${Object.entries(TECHNIQUES).map(([k, v]) => { const no = techOk().get(k); return `<option value="${k}" ${m.tech === k ? 'selected' : ''} ${no && m.tech !== k ? 'disabled' : ''}>${esc(v.name)}${no ? ` · not advised: ${esc(no)}` : ''}</option>`; }).join('')}</select>
+              <small class="muted">${tech ? (m.techBy === 'you' ? 'Chosen by you.' : 'Suggested for the goals.') : 'Drop sets, rest-pause, forced reps, negatives or pyramids on this exercise.'}</small></label>
             ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
           </details>
           ${hist(m).length ? historyBox(m, i) : ''}
         </div>` : m.notes ? `<p class="muted small mi-note-line">${esc(m.notes)}</p>` : ''}
       </li>`;
     };
+    let techCache;
+    const techOk = () => techCache || (techCache = techAdvice(store.getClient(client.id), sc.avoid));
     const histCache = new Map();
     const hist = m => { if (!histCache.has(m.ex)) histCache.set(m.ex, exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date })); return histCache.get(m.ex); };
     const historyBox = (m, i) => {
@@ -287,12 +293,13 @@ function renderEditor(ctx, client, s) {
     };
     const setLog = (m, i, last) => {
       const plannedKg = (String(m.load || '').match(/[\d.]+(?=\s*kg)/i) || [''])[0];
+      const tech = TECHNIQUES[m.tech];
       const ls = j => last ? last.sets[j] || last.sets.at(-1) : null;
       const lastTxt = j => { const x = last?.sets[j]; return x ? `${x.kg == null ? 'BW' : +x.kg.toFixed(2)}×${x.reps}` : '–'; };
       return `<div class="set-log ${last ? 'has-last' : ''}">
         ${last ? `<div class="mi-last small"><span class="gp-k">Last time</span> ${esc(shortDate(last.date))}: <strong class="tnum">${esc(last.summary)}</strong></div>` : ''}
         <div class="set-log-head small"><span>Set</span>${last ? '<span>Last</span>' : ''}<span>kg</span><span>Reps</span><span></span></div>
-        ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}</span>
+        ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}${tech?.mark && j === m.log.length - 1 ? `<small class="set-tech">${esc(tech.mark)}</small>` : ''}</span>
           ${last ? `<span class="set-last tnum">${esc(lastTxt(j))}</span>` : ''}
           <input data-k="workout.main.${i}.log.${j}.kg" value="${esc(r.kg)}" inputmode="decimal" placeholder="${esc(plannedKg || (ls(j)?.kg != null ? String(+ls(j).kg.toFixed(2)) : 'BW'))}" aria-label="Set ${j + 1} weight in kg">
           <input data-k="workout.main.${i}.log.${j}.reps" value="${esc(r.reps)}" inputmode="numeric" placeholder="${esc(repsForSet(m.reps, j))}" aria-label="Set ${j + 1} reps">
@@ -349,6 +356,7 @@ function renderEditor(ctx, client, s) {
           ${plan.top ? `<div class="gp-row"><span class="gp-k">First main lift</span><span>${dose(plan.top)}</span>${styleTag(plan.top.style)}</div>` : ''}
           <div class="gp-row"><span class="gp-k">Main lifts</span><span>${dose(plan.main)}</span>${styleTag(plan.style)}</div>
           <div class="gp-row"><span class="gp-k">Accessories</span><span>${dose(plan.acc)}</span>${styleTag(plan.accStyle)}</div>
+          ${(() => { const okT = Object.keys(TECHNIQUES).filter(k => !techOk().get(k)); return `<div class="gp-row"><span class="gp-k">Techniques</span><span>${okT.length ? okT.map(k => esc(TECHNIQUES[k].name)).join(', ') : '<span class="muted">None yet: straight sets until the client is more experienced</span>'}</span></div>`; })()}
         </div>
         <p class="small muted gp-why">${esc(plan.why)}</p>
         ${plan.notes.length || plan.finisher ? `<ul class="gp-notes small">${[...plan.notes, plan.finisher].filter(Boolean).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
@@ -483,6 +491,11 @@ function renderEditor(ctx, client, s) {
       else prescribe();
       persist(); draw(); if (e.target.value) toast(`Applied: ${METHOD_BY_ID[e.target.value].name}`); return;
     }
+    if (e.target.matches('[data-tech]')) {
+      const m = s.workout.main[+e.target.dataset.tech]; const id = e.target.value;
+      if (id) setTech(m, id, true); else { delete m.tech; m.techBy = 'you'; }   // "none" is a choice too
+      persist(); draw(); if (id) toast(`${TECHNIQUES[id].name} on ${EX[m.ex].name}`); return;
+    }
     if (e.target.matches('[data-ramp-type]')) { s.workout.ramp.type = e.target.value; persist(); draw(); return; }
     if (e.target.dataset.k === 'title' && s.kind === 'workout' && !s.workout.ramp?.type) { persist(); draw(); return; }
     if (e.target.matches('[data-copy]') && e.target.value) {
@@ -518,7 +531,7 @@ function renderEditor(ctx, client, s) {
       persist(); draw(); return toast(`Fitted to ${s.duration} min: ~${res.after} min`);
     }
     if (t.dataset.methodChip) { w.method = t.dataset.methodChip; prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
-    if (t.hasAttribute('data-apply-goal')) { if (METHOD_BY_ID[w.method]) prescribe(); else { const c = store.getClient(client.id); prescribeGoal(w.main, recommendMethods(c).plan); } persist(); draw(); return toast('Sets, reps, rest and rep style set for the goals'); }
+    if (t.hasAttribute('data-apply-goal')) { if (METHOD_BY_ID[w.method]) prescribe(); else { const c = store.getClient(client.id); const plan = recommendMethods(c).plan; prescribeGoal(w.main, plan); for (const m of w.main) if (m.techBy !== 'you') delete m.tech; addTechniques(w.main, c, plan, { avoid: sc.avoid }); } persist(); draw(); return toast('Sets, reps, rest, rep style and techniques set for the goals'); }
     if (t.hasAttribute('data-apply-method')) { prescribe(); persist(); draw(); return toast(`Applied: ${METHOD_BY_ID[w.method].name}`); }
     if (t.dataset.addSet) { const m = w.main[+t.dataset.addSet]; const last = m.log.at(-1) || {}; m.log.push({ kg: last.kg || '', reps: '' }); m.sets = String(m.log.length); persist(); return draw(); }
     if (t.dataset.rmSet) { const [i, j] = t.dataset.rmSet.split('.').map(Number); const m = w.main[i]; m.log.splice(j, 1); m.sets = String(Math.max(m.log.length, 1)); persist(); return draw(); }
