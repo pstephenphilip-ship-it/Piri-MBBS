@@ -493,7 +493,7 @@ function renderEditor(ctx, client, s) {
     }
     if (e.target.matches('[data-tech]')) {
       const m = s.workout.main[+e.target.dataset.tech]; const id = e.target.value;
-      if (id) setTech(m, id, true); else { delete m.tech; m.techBy = 'you'; }   // "none" is a choice too
+      if (id) setTech(m, id, true, recommendMethods(store.getClient(client.id)).plan.primary); else { delete m.tech; m.techBy = 'you'; }   // "none" is a choice too
       persist(); draw(); if (id) toast(`${TECHNIQUES[id].name} on ${EX[m.ex].name}`); return;
     }
     if (e.target.matches('[data-ramp-type]')) { s.workout.ramp.type = e.target.value; persist(); draw(); return; }

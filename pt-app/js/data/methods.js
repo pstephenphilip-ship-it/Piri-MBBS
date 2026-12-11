@@ -14,7 +14,7 @@ const rank = l => LEVELS.indexOf(l);
 /** Base dose for each goal, used by straight sets and as the starting point for other methods. */
 export const BASE = {
   strength: { sets: '4', reps: '4–6', rest: '2–3 min' },
-  muscle: { sets: '3', reps: '8–12', rest: '60–90 s' },
+  muscle: { sets: '3', reps: '8–12', rest: '2 min' },
   fatloss: { sets: '3', reps: '12–15', rest: '30–60 s' },
   fitness: { sets: '3', reps: '10–12', rest: '60 s' },
   health: { sets: '3', reps: '10–12', rest: '60 s' },
@@ -28,6 +28,7 @@ export const baseFor = goal => BASE[goal] || BASE.health;
 export const REP_STYLES = {
   standard: { name: 'Controlled', cue: 'About 1–2 s up, 2 s down, full range' },
   eccentric: { name: 'Eccentric focus', cue: 'Lower over 3–4 s, lift normally: more tension for muscle growth' },
+  intent: { name: 'Drive with intent', cue: 'Lower under control (2–3 s), then drive up as fast as you can: the bar may move slowly, but the intent is speed' },
   pause: { name: 'Pause reps', cue: '1–2 s pause at the hardest point (e.g. bottom of the squat), then drive up' },
   explosive: { name: 'Explosive', cue: 'Lift as fast as possible with good form, lower in 2 s' },
   steady: { name: 'Steady rhythm', cue: 'Smooth, continuous reps without stopping; breathe out on the effort' },
@@ -40,10 +41,10 @@ export const REP_STYLES = {
    main: compound lifts (squat, hinge, lunge, push, pull)
    acc:  accessories (isolation, core, carries, conditioning) */
 export const GOAL_RX = {
-  strength: { main: { sets: '4', reps: '4–6', rest: '2–3 min' }, acc: { sets: '3', reps: '6–10', rest: '90 s' }, style: 'pause', accStyle: 'standard',
+  strength: { main: { sets: '4', reps: '4–6', rest: '2–3 min' }, acc: { sets: '3', reps: '6–10', rest: '90 s' }, style: 'intent', accStyle: 'standard',
     why: 'Heavy, low-rep sets with long rest so each set is high quality.', methods: ['pyramid-down', 'pyramid-up', 'superset-ant', 'cluster', 'negatives'] },
-  muscle: { main: { sets: '3–4', reps: '8–12', rest: '90 s' }, acc: { sets: '3', reps: '10–15', rest: '60 s' }, style: 'eccentric', accStyle: 'eccentric',
-    why: 'Moderate loads, more reps and shorter rest; slow lowering adds time under tension.', methods: ['pyramid-up', 'superset-same', 'post-exhaust', 'drop', 'rest-pause', 'trisets'] },
+  muscle: { main: { sets: '3–4', reps: '8–12', rest: '2 min' }, acc: { sets: '3', reps: '10–15', rest: '60 s' }, style: 'eccentric', accStyle: 'eccentric',
+    why: 'Moderate loads for 8–12 reps; about 2 min rest on big lifts so every set stays productive, shorter on accessories; slow lowering adds time under tension.', methods: ['pyramid-up', 'superset-same', 'post-exhaust', 'drop', 'rest-pause', 'trisets'] },
   fatloss: { main: { sets: '3', reps: '10–15', rest: '45–60 s' }, acc: { sets: '2–3', reps: '12–15', rest: '30–45 s' }, style: 'steady', accStyle: 'steady',
     why: 'Keep the heart rate up: lighter loads, more reps, short rest.', methods: ['circuit', 'superset-ant', 'giant'] },
   fitness: { main: { sets: '2–3', reps: '15–20', rest: '30–45 s' }, acc: { sets: '2–3', reps: '15–20', rest: '30 s' }, style: 'steady', accStyle: 'steady',
@@ -188,20 +189,24 @@ export const TECHNIQUES = {
   cluster: { name: 'Cluster sets', method: 'cluster', mark: 'Cluster', extra: 30, cue: 'Split each set into mini-sets of 2–3 reps with 15–20 s between; stop 1–2 reps short of failure.' },
   forced: { name: 'Forced reps', method: 'forced', mark: 'Forced', extra: 20, cue: 'Last set: a spotter helps just enough for 2–3 reps past failure.' },
   negatives: { name: 'Negatives', method: 'negatives', extra: 0, cue: 'Lower over 3–5 s each rep; the spotter helps on the way up. Expect DOMS.', dose: { sets: '3', reps: '4–6', rest: '2–3 min', style: 'eccentric' } },
-  'pyramid-up': { name: 'Pyramid up', method: 'pyramid-up', extra: 0, cue: 'Add load each set as the reps drop.', dose: { sets: '4', reps: '12-10-8-6', rest: '90 s' } },
-  'pyramid-down': { name: 'Pyramid down', method: 'pyramid-down', extra: 0, cue: 'Warm up, heaviest set first, then take load off each set.', dose: { sets: '4', reps: '6-8-10-12', rest: '2 min' } },
+  'pyramid-up': { name: 'Pyramid up', method: 'pyramid-up', extra: 0, cue: 'Add load each set as the reps drop.', dose: { sets: '4', reps: '12-10-8-6', rest: '2 min' },
+    byGoal: { strength: { sets: '4', reps: '8-6-5-4', rest: '2–3 min' }, sport: { sets: '4', reps: '8-6-5-4', rest: '2–3 min' } } },
+  'pyramid-down': { name: 'Pyramid down', method: 'pyramid-down', extra: 0, cue: 'Warm up, heaviest set first, then take about 10% off each set.', dose: { sets: '4', reps: '6-8-10-12', rest: '2 min' },
+    // For strength the back-off sets stay heavy: 10–12 reps would be muscle-gain work.
+    byGoal: { strength: { sets: '3', reps: '4-6-8', rest: '2–3 min' }, sport: { sets: '3', reps: '4-6-8', rest: '2–3 min' } } },
   triangle: { name: 'Triangle pyramid', method: 'triangle', extra: 0, cue: 'Build up to the top set of 8, then take load off again.', dose: { sets: '5', reps: '12-10-8-10-12', rest: '90 s' } },
 };
 // Techniques an intermediate client may use (the rest need advanced experience).
 const INTER_TECH = new Set(['drop', 'pyramid-up', 'pyramid-down']);
 
 /** Put a technique on one exercise (and its sets/reps where the technique needs them). */
-export function setTech(m, id, byYou = false) {
+export function setTech(m, id, byYou = false, goal = '') {
   const t = TECHNIQUES[id];
   if (!t) { delete m.tech; delete m.techBy; return; }
   if (!byYou && m.techBy === 'you') return;   // your own choice wins
   m.tech = id; if (byYou) m.techBy = 'you'; else delete m.techBy;
-  if (t.dose) { const { rest, ...d } = t.dose; Object.assign(m, d); if (!m.group) m.rest = rest; }   // keep superset/circuit rests
+  const dz = t.byGoal?.[goal] || t.dose;
+  if (dz) { const { rest, ...d } = dz; Object.assign(m, d); if (!m.group) m.rest = rest; }   // keep superset/circuit rests
 }
 
 /** Map technique id → reason it isn't advised for this client ('' when fine). */
@@ -241,7 +246,7 @@ export function autoTechniques(list, client, plan, ctx = {}) {
   const added = [];
   const lifts = list.filter(isLift);
   const free = () => lifts.filter(m => !m.tech && m.techBy !== 'you');
-  const put = (m, id) => { if (m && !m.tech && m.techBy !== 'you' && !ok.get(id)) { setTech(m, id); added.push(m); } };
+  const put = (m, id) => { if (m && !m.tech && m.techBy !== 'you' && !ok.get(id)) { setTech(m, id, false, plan.primary); added.push(m); } };
   const goals = [plan.primary, ...(plan.side || [])];
   const muscle = goals.includes('muscle'), adv = level === 'advanced';
   if (lifts.length < 3) return added;
@@ -257,7 +262,7 @@ export function autoTechniques(list, client, plan, ctx = {}) {
 
 /** Re-apply techniques you chose yourself (their doses), then add the automatic ones. */
 export function addTechniques(list, client, plan, ctx = {}) {
-  for (const m of list) if (m.tech && m.techBy === 'you') setTech(m, m.tech, true);
+  for (const m of list) if (m.tech && m.techBy === 'you') setTech(m, m.tech, true, plan.primary);
   return autoTechniques(list, client, plan, ctx);
 }
 
@@ -334,20 +339,20 @@ export const METHODS = [
   /* ----- Intermediate ----- */
   {
     id: 'pyramid-up', name: 'Ascending pyramid', level: 'intermediate', family: 'Load',
-    what: 'Add weight each set while reps come down: 12 → 10 → 8 → 6.',
+    what: 'Add weight each set while reps come down: 12 → 10 → 8 → 6 for muscle gain, 8 → 6 → 5 → 4 for strength.',
     bestFor: 'Strength and muscle gain. The lighter early sets act as a built-in warm-up.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).forEach(m => setTech(m, 'pyramid-up'));
+      list.filter(isCompound).forEach(m => setTech(m, 'pyramid-up', false, b.primary));
     },
   },
   {
     id: 'pyramid-down', name: 'Descending pyramid', level: 'intermediate', family: 'Load',
-    what: 'After warm-up sets, start with the heaviest set and take weight off each set: 6 → 8 → 10 → 12.',
+    what: 'After warm-up sets, start with the heaviest set and take about 10% off each set. For strength the back-off sets stay heavy (4 → 6 → 8); for muscle gain they run 6 → 8 → 10 → 12.',
     bestFor: 'Strength: the heaviest work is done while the client is fresh.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).forEach(m => setTech(m, 'pyramid-down'));
+      list.filter(isCompound).forEach(m => setTech(m, 'pyramid-down', false, b.primary));
     },
   },
   {
@@ -356,7 +361,7 @@ export const METHODS = [
     bestFor: 'Advanced muscle gain. High volume, so use it on one or two main lifts.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'triangle'));
+      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'triangle', false, b.primary));
     },
   },
   {
@@ -433,7 +438,7 @@ export const METHODS = [
     apply(list, b) {
       straight(list, b);
       const pick = list.filter(m => isLift(m) && ['Machine', 'Cable', 'Dumbbells', 'Dumbbell'].some(q => (EX[m.ex].equipment || '').includes(q)));
-      (pick.length ? pick : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'drop'));
+      (pick.length ? pick : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'drop', false, b.primary));
     },
   },
   {
@@ -443,7 +448,7 @@ export const METHODS = [
     apply(list, b) {
       straight(list, b);
       const safe = list.filter(m => isLift(m) && failureSafe(m));
-      (safe.length ? safe : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'rest-pause'));
+      (safe.length ? safe : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'rest-pause', false, b.primary));
     },
   },
   {
@@ -452,7 +457,7 @@ export const METHODS = [
     bestFor: 'Strength and power: more heavy, fast reps per session without grinding to failure, so it is safer on barbell lifts.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'cluster'));
+      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'cluster', false, b.primary));
     },
   },
   {
@@ -462,7 +467,7 @@ export const METHODS = [
     apply(list, b) {
       straight(list, b);
       const m = list.find(isCompound) || list.find(isLift);
-      if (m) setTech(m, 'forced');
+      if (m) setTech(m, 'forced', false, b.primary);
     },
   },
   {
@@ -471,12 +476,12 @@ export const METHODS = [
     bestFor: 'Strength and getting past sticking points. Causes a lot of muscle soreness (DOMS), so plan recovery.',
     apply(list, b) {
       straight(list, b);
-      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'negatives'));
+      list.filter(isCompound).slice(0, 2).forEach(m => setTech(m, 'negatives', false, b.primary));
     },
   },
   {
     id: 'complex', name: 'Complex / contrast training', level: 'advanced', family: 'Power',
-    what: 'A heavy lift followed by an explosive move for the same pattern, e.g. squat then box jump.',
+    what: 'A heavy lift, about 3–4 min rest, then an explosive move for the same pattern, e.g. squat then box jump. The rest lets fatigue clear so the boost from the heavy set shows up in the jump.',
     bestFor: 'Athletes and sport goals: the heavy set primes the muscles for more power (post-activation potentiation).',
     apply(list, b, ctx = {}) {
       straight(list, b);
@@ -488,13 +493,13 @@ export const METHODS = [
         if (used.has(m)) continue; used.add(m);
         const p = isCompound(m) && partner(m);
         if (p && groups.filter(g => g.length > 1).length < 3) {
-          dose(m, { sets: '3', reps: '3–5', rest: '0–30 s', style: 'standard' });
+          dose(m, { sets: '3', reps: '3–5', rest: '3–4 min', style: 'intent' });
           const x = { type: 'ex', ex: p, sets: '3', reps: p === 'push-up' ? '5 explosive' : '5 jumps', load: '', rest: '2–3 min', style: 'explosive', auto: true };
           groups.push([m, x]);
         } else groups.push([m]);
       }
       label(list, groups);
-      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Contrast: heavy set, rest up to 30 s, then ${EX[g[1].ex].name.toLowerCase()} as fast as possible.`; });
+      groups.filter(g => g.length > 1).forEach(g => { g[0].scheme = `Contrast: heavy set, rest 3–4 min, then ${EX[g[1].ex].name.toLowerCase()} as fast as possible; rest 2–3 min before the next heavy set.`; });
     },
   },
 ];
@@ -591,8 +596,8 @@ export function recommendMethods(client) {
     add('single', 'Useful on busy or low-energy days');
   } else {
     const byGoal = {
-      strength: [['pyramid-down', 'Heaviest sets while fresh'], ['pyramid-up', 'Builds up to heavy sets'], ['superset-ant', 'Saves time between heavy sets']],
-      muscle: [['pyramid-up', 'Range of reps and loads for growth'], ['superset-same', 'More time under tension'], ['post-exhaust', 'Finishes the target muscle'], ['superset-ant', 'More work in less time']],
+      strength: [['straight', 'Straight heavy sets (4 × 4–6) are the backbone of strength'], ['pyramid-down', 'A variation: heaviest set while fresh'], ['pyramid-up', 'A variation: builds up to heavy sets'], ['superset-ant', 'Saves time between heavy sets']],
+      muscle: [['straight', 'Straight sets of 8–12 are the backbone of muscle gain'], ['pyramid-up', 'A variation: range of reps and loads'], ['superset-same', 'More time under tension'], ['post-exhaust', 'Finishes the target muscle'], ['superset-ant', 'More work in less time']],
       fatloss: [['circuit', 'Little rest keeps the work rate high'], ['superset-ant', 'More work in less time']],
       fitness: [['circuit', 'Builds muscular and aerobic endurance'], ['superset-ant', 'More work in less time']],
       sport: [['pyramid-down', 'Heavy work while fresh'], ['superset-ant', 'Saves time']],

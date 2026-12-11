@@ -18,7 +18,7 @@ export function secs(text, fallback = 60) {
   return Number.isFinite(n) ? (n > 10 ? n : n * 60) : fallback;
 }
 
-const PER_REP = { standard: 3.5, eccentric: 5, pause: 5, explosive: 2.5, steady: 3, slow: 7, rise: 4, isometric: 3.5 };
+const PER_REP = { standard: 3.5, intent: 4, eccentric: 5, pause: 5, explosive: 2.5, steady: 3, slow: 7, rise: 4, isometric: 3.5 };
 
 /** Seconds of work in set j of an exercise. */
 function workSecs(m, j) {
