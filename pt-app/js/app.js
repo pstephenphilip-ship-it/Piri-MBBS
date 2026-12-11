@@ -17,7 +17,7 @@ backBtn.addEventListener('click', () => history.back());
 
 function parse() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  const tab = routes[parts[0]] ? parts[0] : 'exercises';
+  const tab = routes[parts[0]] ? parts[0] : 'clients';
   return { tab, params: routes[parts[0]] ? parts.slice(1) : [] };
 }
 
@@ -44,5 +44,5 @@ function render() {
 }
 
 window.addEventListener('hashchange', render);
-if (!location.hash) location.replace('#/exercises');
+if (!location.hash) location.replace('#/clients');
 render();
