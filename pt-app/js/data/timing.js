@@ -87,7 +87,7 @@ export function fitToTime(w, client, minutes) {
     muscle: ['superset-ant', 'superset-same', 'drop', 'trisets', 'giant'],
     strength: ['superset-ant', 'cluster'],
     sport: ['superset-ant'],
-    fatloss: ['circuit', 'superset-ant', 'giant'],
+    fatloss: ['superset-ant', 'circuit', 'giant'],
     fitness: ['circuit', 'superset-ant', 'giant'],
     health: ['superset-ant', 'circuit'],
     ageing: ['superset-ant', 'circuit'],

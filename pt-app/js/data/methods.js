@@ -15,7 +15,7 @@ const rank = l => LEVELS.indexOf(l);
 export const BASE = {
   strength: { sets: '4', reps: '4–6', rest: '2–3 min' },
   muscle: { sets: '3', reps: '8–12', rest: '2 min' },
-  fatloss: { sets: '3', reps: '12–15', rest: '30–60 s' },
+  fatloss: { sets: '3', reps: '8–12', rest: '60–90 s' },
   fitness: { sets: '3', reps: '10–12', rest: '60 s' },
   health: { sets: '3', reps: '10–12', rest: '60 s' },
   mobility: { sets: '2', reps: '10–12', rest: '60–90 s' },
@@ -45,8 +45,8 @@ export const GOAL_RX = {
     why: 'Heavy, low-rep sets with long rest so each set is high quality.', methods: ['pyramid-down', 'pyramid-up', 'superset-ant', 'cluster', 'negatives'] },
   muscle: { main: { sets: '3–4', reps: '8–12', rest: '2 min' }, acc: { sets: '3', reps: '10–15', rest: '60 s' }, style: 'eccentric', accStyle: 'eccentric',
     why: 'Moderate loads for 8–12 reps; about 2 min rest on big lifts so every set stays productive, shorter on accessories; slow lowering adds time under tension.', methods: ['pyramid-up', 'superset-same', 'post-exhaust', 'drop', 'rest-pause', 'trisets'] },
-  fatloss: { main: { sets: '3', reps: '10–15', rest: '45–60 s' }, acc: { sets: '2–3', reps: '12–15', rest: '30–45 s' }, style: 'steady', accStyle: 'steady',
-    why: 'Keep the heart rate up: lighter loads, more reps, short rest.', methods: ['circuit', 'superset-ant', 'giant'] },
+  fatloss: { main: { sets: '3', reps: '8–12', rest: '60–90 s' }, acc: { sets: '2–3', reps: '12–15', rest: '30–45 s' }, style: 'standard', accStyle: 'steady',
+    why: 'Diet drives fat loss; training keeps the muscle. Moderate-heavy main lifts (8–12) hold on to muscle, then lighter, quicker accessories and a conditioning finisher raise the work rate.', methods: ['superset-ant', 'circuit', 'giant'] },
   fitness: { main: { sets: '2–3', reps: '15–20', rest: '30–45 s' }, acc: { sets: '2–3', reps: '15–20', rest: '30 s' }, style: 'steady', accStyle: 'steady',
     why: 'Muscular endurance: high reps, little rest, exercises paired back to back.', methods: ['circuit', 'superset-ant', 'giant'] },
   health: { main: { sets: '2–3', reps: '10–12', rest: '60 s' }, acc: { sets: '2', reps: '12–15', rest: '60 s' }, style: 'standard', accStyle: 'standard',
@@ -82,6 +82,7 @@ export function goalPlan(client, level) {
   if (accGoal) { acc = { ...GOAL_RX[accGoal].acc }; accStyle = GOAL_RX[accGoal].accStyle; notes.push(`Side goal ${GOAL_NAME[accGoal]}: accessories ${acc.sets} × ${acc.reps}, ${REP_STYLES[accStyle].name.toLowerCase()}.`); }
   // Conditioning side goals: shorter accessory rest, pair them, add a finisher.
   const cond = side.find(g => g === 'fatloss' || g === 'fitness');
+  if (primary === 'fatloss') finisher = 'Finish with 8–12 min of intervals or a short circuit.';
   if (cond) { acc.rest = '30–45 s'; finisher = `Finish with 6–10 min of intervals or a short circuit for ${GOAL_NAME[cond]}.`; notes.push(`Side goal ${GOAL_NAME[cond]}: shorter rest on accessories and a conditioning finisher; pair accessories as supersets.`); }
 
   // Level and health limits.
@@ -533,8 +534,8 @@ export function repsForSet(reps, j) {
 /* ---------- client level + recommendation ---------- */
 
 const EXPERIENCE = { 'New to exercise': 'beginner', 'Some experience': 'intermediate', 'Experienced (training 6+ months)': 'advanced' };
-const CAP_BEGINNER = { pregnant: 'pregnant', postnatal: 'postnatal' };
-const CAP_INTER = { older: 'aged 65+', young: 'under 18', hypertension: 'high blood pressure', heart: 'heart condition', stroke: 'stroke history', ms: 'MS', recentinjury: 'recent injury' };
+const CAP_BEGINNER = { postnatal: 'postnatal' };
+const CAP_INTER = { pregnant: 'pregnant', older: 'aged 65+', young: 'under 18', hypertension: 'high blood pressure', heart: 'heart condition', stroke: 'stroke history', ms: 'MS', recentinjury: 'recent injury' };
 const STRAIN = ['hypertension', 'heart', 'betablockers', 'stroke', 'pregnant', 'postnatal', 'young', 'eating'];
 const NO_IMPACT = ['pregnant', 'postnatal', 'osteoporosis', 'hipreplacement', 'kneereplacement', 'recentinjury', 'knee', 'osteoarthritis'];
 
@@ -571,6 +572,7 @@ export function notAdvisedReason(meth, level, ids, avoid = new Map()) {
   if (meth.id === 'negatives' && has(['osteoporosis', 'recentinjury'])) return 'Heavy lowering not advised';
   if (meth.id === 'pyramid-down' && has(['heart', 'hypertension'])) return 'Heavy first sets: build up gradually instead';
   if (meth.id === 'cluster' && has(['heart', 'hypertension', 'stroke', 'betablockers'])) return 'Repeated heavy efforts: keep loads moderate';
+  if (['pyramid-up', 'pyramid-down', 'triangle', 'cluster'].includes(meth.id) && has(['pregnant'])) return 'Pregnancy: moderate loads, no very heavy sets';
   return '';
 }
 
@@ -598,7 +600,7 @@ export function recommendMethods(client) {
     const byGoal = {
       strength: [['straight', 'Straight heavy sets (4 × 4–6) are the backbone of strength'], ['pyramid-down', 'A variation: heaviest set while fresh'], ['pyramid-up', 'A variation: builds up to heavy sets'], ['superset-ant', 'Saves time between heavy sets']],
       muscle: [['straight', 'Straight sets of 8–12 are the backbone of muscle gain'], ['pyramid-up', 'A variation: range of reps and loads'], ['superset-same', 'More time under tension'], ['post-exhaust', 'Finishes the target muscle'], ['superset-ant', 'More work in less time']],
-      fatloss: [['circuit', 'Little rest keeps the work rate high'], ['superset-ant', 'More work in less time']],
+      fatloss: [['superset-ant', 'Keeps the work rate high while the main lifts stay heavy enough to hold on to muscle'], ['circuit', 'An option for lighter days or as the finisher']],
       fitness: [['circuit', 'Builds muscular and aerobic endurance'], ['superset-ant', 'More work in less time']],
       sport: [['pyramid-down', 'Heavy work while fresh'], ['superset-ant', 'Saves time']],
       health: [['straight', 'Simple and effective'], ['superset-ant', 'More work in less time']],
