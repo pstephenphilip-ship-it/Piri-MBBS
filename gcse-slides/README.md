@@ -96,3 +96,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 5.1.2 | How far?: Kc and Kp expressions and units, ICE tables, mole fractions and partial pressures, heterogeneous equilibria, temperature and K, how K controls the position |
 | 5.1.3 A | Acids, bases and pH: Brønsted–Lowry, conjugate pairs, ionic equations, pH, strong acids, Ka and pKa, weak acids and approximations, Kw, strong bases |
 | 5.1.3 B | Buffers and titration curves: buffer action and pH, partial neutralisation, blood buffer, pH curves (PAG 11), half-equivalence and pKa, indicators |
+| 5.2.1 | Lattice enthalpy: definitions, Born–Haber cycles drawn to scale (NaCl, MgCl₂), charge and radius trends, enthalpies of solution and hydration |
