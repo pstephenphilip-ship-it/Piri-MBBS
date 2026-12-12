@@ -90,3 +90,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 4.1.3 B | Alkenes: electrophilic addition mechanism, Markownikoff, addition polymers, waste and degradable polymers |
 | 4.2.1 | Alcohols: hydrogen bonding, classification, combustion, oxidation (distil vs reflux), dehydration, substitution |
 | 4.2.2 | Haloalkanes: nucleophiles, hydrolysis mechanism, rates and bond enthalpy (AgNO₃ test), CFCs and ozone |
+| 4.2.3 | Organic synthesis: reflux, distillation, purification, functional groups, reaction map, two-step routes, yield |
