@@ -91,3 +91,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 4.2.1 | Alcohols: hydrogen bonding, classification, combustion, oxidation (distil vs reflux), dehydration, substitution |
 | 4.2.2 | Haloalkanes: nucleophiles, hydrolysis mechanism, rates and bond enthalpy (AgNO₃ test), CFCs and ozone |
 | 4.2.3 | Organic synthesis: reflux, distillation, purification, functional groups, reaction map, two-step routes, yield |
+| 4.2.4 | Analytical techniques: IR absorptions, alcohol/carbonyl/acid spectra, greenhouse effect, breathalysers, mass spectra, molecular ion, fragmentation, combined analysis |
