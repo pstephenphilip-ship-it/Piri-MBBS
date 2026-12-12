@@ -100,3 +100,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 5.2.2 | Enthalpy and entropy: entropy, sign and calculation of ΔS, Gibbs free energy, feasibility temperatures, four ΔH/ΔS combinations, kinetic limitations |
 | 5.2.3 | Redox and electrode potentials: half-equations, MnO₄⁻ and iodine–thiosulfate titrations (PAG 8), SHE and half-cells, electrochemical series, Ecell, feasibility and limits, storage and fuel cells |
 | 5.3.1 | Transition elements: configurations (Cr, Cu, ions), properties, complexes and shapes, cis/trans and optical isomers, cisplatin, ligand substitution, haemoglobin, precipitation and redox colours |
+| 5.3.2 | Qualitative analysis: anion and NH₄⁺ recap, transition metal cation tests (NaOH, NH₃, air, excess), cation and anion flowcharts, unknown salts, planning the fewest tests (PAG 4) |
