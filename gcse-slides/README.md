@@ -94,3 +94,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 4.2.4 | Analytical techniques: IR absorptions, alcohol/carbonyl/acid spectra, greenhouse effect, breathalysers, mass spectra, molecular ion, fragmentation, combined analysis |
 | 5.1.1 | How fast?: rate equations, orders, units of k, initial rates, concentration–time and rate–concentration graphs, half-life, clock reactions, rate-determining step, Arrhenius |
 | 5.1.2 | How far?: Kc and Kp expressions and units, ICE tables, mole fractions and partial pressures, heterogeneous equilibria, temperature and K, how K controls the position |
+| 5.1.3 A | Acids, bases and pH: Brønsted–Lowry, conjugate pairs, ionic equations, pH, strong acids, Ka and pKa, weak acids and approximations, Kw, strong bases |
