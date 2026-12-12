@@ -98,3 +98,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 5.1.3 B | Buffers and titration curves: buffer action and pH, partial neutralisation, blood buffer, pH curves (PAG 11), half-equivalence and pKa, indicators |
 | 5.2.1 | Lattice enthalpy: definitions, Born–Haber cycles drawn to scale (NaCl, MgCl₂), charge and radius trends, enthalpies of solution and hydration |
 | 5.2.2 | Enthalpy and entropy: entropy, sign and calculation of ΔS, Gibbs free energy, feasibility temperatures, four ΔH/ΔS combinations, kinetic limitations |
+| 5.2.3 | Redox and electrode potentials: half-equations, MnO₄⁻ and iodine–thiosulfate titrations (PAG 8), SHE and half-cells, electrochemical series, Ecell, feasibility and limits, storage and fuel cells |
