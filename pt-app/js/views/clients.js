@@ -13,6 +13,8 @@
 //   #/clients/:id/progress/...        exercise progress (views/progress.js)
 //   #/clients/:id/profile             details, consent, lifestyle, health
 //   #/clients/:id/notes               quick notes
+import { renderWeek } from './week.js';
+import { blockInfo } from '../data/weekly.js';
 import * as store from '../store.js';
 import { STEPS, STEP_BY_ID, SCHEMAS, PARQ, parqAnyYes, lifestyleFlags } from '../data/intake.js';
 import { GOALS, GOAL_BY_ID, TESTS, TEST_BY_ID, recommendTests, testDone, metricOf } from '../data/assessments.js';
@@ -52,6 +54,7 @@ export function render(ctx) {
     case 'assessments': return renderAssessments(sub, client);
     case 'assess': return renderAssessment(sub, client, rest[0], 'file');
     case 'sessions': return renderSessions(sub, client, rest);
+    case 'week': return renderWeek(sub, client, rest);
     case 'progress': return renderProgress(sub, client, rest);
     case 'training': return renderTraining(sub, client);
     case 'profile': return renderProfile(sub, client);
@@ -107,7 +110,7 @@ function syncNote() {
 
 function fileTabs(client, active) {
   const map = { assess: 'assessments' };
-  const tabs = [['overview', 'Overview'], ['sessions', 'Sessions'], ['progress', 'Progress'], ['assessments', 'Assessments'], ['goals', 'Goals'], ['training', 'Training'], ['profile', 'Profile'], ['notes', 'Notes']];
+  const tabs = [['overview', 'Overview'], ['sessions', 'Sessions'], ['week', 'Week'], ['progress', 'Progress'], ['assessments', 'Assessments'], ['goals', 'Goals'], ['training', 'Training'], ['profile', 'Profile'], ['notes', 'Notes']];
   const el = h(`<nav class="seg" aria-label="Client sections">
     ${tabs.map(([id, label]) => `<a href="#/clients/${client.id}${id === 'overview' ? '' : '/' + id}" class="${id === (map[active] || active) ? 'active' : ''}">${label}</a>`).join('')}
   </nav>`);
@@ -487,6 +490,7 @@ function renderOverview(ctx, c) {
         ${line('Main lifts', `<span class="tnum">${esc(rec.plan.main.sets)} × ${esc(rec.plan.main.reps)}</span> <span class="muted">· rest ${esc(rec.plan.main.rest)} · ${esc(REP_STYLES[rec.plan.style].name.toLowerCase())}</span>`)}
         ${line('Accessories', `<span class="tnum">${esc(rec.plan.acc.sets)} × ${esc(rec.plan.acc.reps)}</span> <span class="muted">· rest ${esc(rec.plan.acc.rest)} · ${esc(REP_STYLES[rec.plan.accStyle].name.toLowerCase())}</span>`)}
         ${rec.split ? line('Week', `${esc(rec.split.text)}`) : ''}
+        ${(() => { const b = blockInfo(c); return b.week ? line('Block', b.deload ? '<strong>Deload week</strong> <span class="muted">· keep sessions light</span>' : `Week ${b.week} of ${b.length} <span class="muted">· deload from ${esc(shortDate(b.deloadMonday))}</span>`, `#/clients/${c.id}/week`, 'Week view') : ''; })()}
       </section>`;
     })()}
 

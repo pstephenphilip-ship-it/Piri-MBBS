@@ -7,6 +7,7 @@
 //   #/clients/:id/sessions/new/catchup     new catch-up
 //   #/clients/:id/sessions/event/:eventId  open (or create) the report for a calendar booking
 //   #/clients/:id/sessions/:sid            open a session
+import { blockInfo, deloadSignals, applyDeload, clearDeloadMarks, DELOAD_RULES } from '../data/weekly.js';
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment } from '../data/screening.js';
@@ -200,6 +201,7 @@ function renderEditor(ctx, client, s) {
         </div>
         ${s.eventId ? '<p class="muted small" style="margin:0">Linked to a calendar booking.</p>' : ''}
       </section>
+      ${s.kind === 'workout' && !done ? deloadBanner() : ''}
       ${s.kind === 'workout' ? workoutHtml() : catchupHtml()}
       <div class="sess-actions">
         ${done ? '<button type="button" class="btn" data-reopen>Reopen</button>' : '<button type="button" class="btn primary" data-complete>Mark session completed</button>'}
@@ -209,6 +211,17 @@ function renderEditor(ctx, client, s) {
     root.querySelectorAll('[data-del]').forEach(btn => confirmButton(btn, 'Tap again to delete', () => {
       saveSessions(client.id, sessionsOf(client.id).filter(x => x.id !== s.id)); toast('Session deleted'); location.hash = `#/clients/${client.id}/sessions`;
     }));
+  }
+
+  function deloadBanner() {
+    const c = store.getClient(client.id), w = s.workout;
+    const b = blockInfo(c, s.date || undefined);
+    const week = `<a class="link" href="#/clients/${client.id}/week/${s.date}">Week view</a>`;
+    if (w.deload) return `<div class="banner small"><strong>Deload session.</strong> ${esc(DELOAD_RULES.slice(0, 3).join('; '))}. <button type="button" class="link" data-undeload>Undo</button></div>`;
+    if (b.deload) return `<div class="banner small"><strong>Deload week</strong> (week ${b.week} of ${b.length}). ${esc(DELOAD_RULES.join('; '))}. <button type="button" class="btn sm" data-deload>Make this a deload session</button> ${week}</div>`;
+    const sig = deloadSignals(c, s.date);
+    if (sig.length) return `<div class="banner warn small"><strong>Recovery check:</strong> ${esc(sig.join('; '))}. Consider a deload. <button type="button" class="btn sm" data-deload>Make this a deload session</button> ${week}</div>`;
+    return '';
   }
 
   /* ---- workout ---- */
@@ -522,6 +535,13 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
     if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
     if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); openItems.add(w.main.at(-1)); if (METHOD_BY_ID[w.method]) prescribe(); else doseNew(w.main.at(-1)); persist(); draw(); });
+    if (t.hasAttribute('data-deload')) { const n = applyDeload(w); persist(); draw(); return toast(`Deload: ${n} exercise${n === 1 ? '' : 's'} lightened`); }
+    if (t.hasAttribute('data-undeload')) {
+      delete w.deload; clearDeloadMarks(w);
+      for (const m of w.main) { if (m.load) m.load = m.load.replace(/\s*\(deload\)|,?\s*~10% lighter/g, '').trim(); if (m.techBy === 'you' && !m.tech) delete m.techBy; }
+      if (METHOD_BY_ID[w.method]) prescribe(); else { const c = store.getClient(client.id); const plan = recommendMethods(c).plan; prescribeGoal(w.main, plan); addTechniques(w.main, c, plan, { avoid: sc.avoid }); }
+      persist(); draw(); return toast('Back to the normal plan');
+    }
     if (t.dataset.toggleItem) { const m = w.main[+t.dataset.toggleItem]; if (openItems.has(m)) openItems.delete(m); else openItems.add(m); return draw(); }
     if (t.hasAttribute('data-toggle-plan')) { planOpen = !planOpen; return draw(); }
     if (t.hasAttribute('data-fit-time')) {
@@ -566,12 +586,14 @@ function renderEditor(ctx, client, s) {
     const compounds = s.workout.main.filter(x => x !== m && x.ex && ['Squat', 'Lunge', 'Hinge', 'Push', 'Pull'].includes(EX[x.ex]?.pattern)).length;
     const d = plan.forItem(m, compounds);
     if (d) Object.assign(m, { sets: d.sets, reps: d.reps, rest: d.rest, style: d.style });
+    if (s.workout.deload) applyDeload(s.workout);   // only the new exercise is unmarked
   }
   // Re-prescribe sets/reps/rest and groupings for the chosen method and the client's goal.
   function prescribe() {
     const w = s.workout; if (!METHOD_BY_ID[w.method]) return;
     const c = store.getClient(client.id);
     applyMethod(w, w.method, c, { avoid: sc.avoid, plan: recommendMethods(c).plan });
+    if (w.deload) { clearDeloadMarks(w); applyDeload(w); }
     for (const m of w.main) if (m.log) m.log = m.log.filter((r, j) => j < (parseInt(m.sets) || 1) || r.kg || r.reps);
   }
 
