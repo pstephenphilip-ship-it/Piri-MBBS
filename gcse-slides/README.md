@@ -97,3 +97,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 5.1.3 A | Acids, bases and pH: Brønsted–Lowry, conjugate pairs, ionic equations, pH, strong acids, Ka and pKa, weak acids and approximations, Kw, strong bases |
 | 5.1.3 B | Buffers and titration curves: buffer action and pH, partial neutralisation, blood buffer, pH curves (PAG 11), half-equivalence and pKa, indicators |
 | 5.2.1 | Lattice enthalpy: definitions, Born–Haber cycles drawn to scale (NaCl, MgCl₂), charge and radius trends, enthalpies of solution and hydration |
+| 5.2.2 | Enthalpy and entropy: entropy, sign and calculation of ΔS, Gibbs free energy, feasibility temperatures, four ΔH/ΔS combinations, kinetic limitations |
