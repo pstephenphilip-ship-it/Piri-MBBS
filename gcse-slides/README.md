@@ -101,3 +101,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 5.2.3 | Redox and electrode potentials: half-equations, MnO₄⁻ and iodine–thiosulfate titrations (PAG 8), SHE and half-cells, electrochemical series, Ecell, feasibility and limits, storage and fuel cells |
 | 5.3.1 | Transition elements: configurations (Cr, Cu, ions), properties, complexes and shapes, cis/trans and optical isomers, cisplatin, ligand substitution, haemoglobin, precipitation and redox colours |
 | 5.3.2 | Qualitative analysis: anion and NH₄⁺ recap, transition metal cation tests (NaOH, NH₃, air, excess), cation and anion flowcharts, unknown salts, planning the fewest tests (PAG 4) |
+| 6.1.1 | Aromatic compounds: Kekulé vs delocalised benzene, bond-length and hydrogenation evidence, naming, nitration and halogenation mechanisms, Friedel–Crafts, phenol acidity and reactivity, directing groups |

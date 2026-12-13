@@ -178,6 +178,9 @@ function draw(D) {
       ['5.1.1', 'How fast? (rates)'], ['5.1.2', 'How far? (equilibrium)'], ['5.1.3', 'Acids, bases and buffers'],
       ['5.2.1', 'Lattice enthalpy'], ['5.2.2', 'Enthalpy and entropy'], ['5.2.3', 'Redox and electrode potentials'],
       ['5.3.1', 'Transition elements'], ['5.3.2', 'Qualitative analysis'], ['6', 'Module 6: Organic chemistry and analysis', 1]] },
+    6: { head: 'Module 6: Organic chemistry and analysis', papers: 'Module 6 is assessed on **Paper 2** and **Paper 3**.', rows: [['2–5', 'Modules 2–5 (done)', 1],
+      ['6.1.1', 'Aromatic compounds'], ['6.1.2', 'Carbonyl compounds'], ['6.1.3', 'Carboxylic acids and esters'], ['6.2.1', 'Amines'],
+      ['6.2.2', 'Amino acids, amides and chirality'], ['6.2.3', 'Polyesters and polyamides'], ['6.2.4', 'Carbon–carbon bond formation'], ['6.2.5', 'Organic synthesis'], ['6.3', 'Chromatography and spectroscopy']] },
   };
   function whereFits(current, focus, note) {
     const L = LADDER[current[0]];
