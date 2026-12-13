@@ -103,3 +103,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 5.3.2 | Qualitative analysis: anion and NH₄⁺ recap, transition metal cation tests (NaOH, NH₃, air, excess), cation and anion flowcharts, unknown salts, planning the fewest tests (PAG 4) |
 | 6.1.1 | Aromatic compounds: Kekulé vs delocalised benzene, bond-length and hydrogenation evidence, naming, nitration and halogenation mechanisms, Friedel–Crafts, phenol acidity and reactivity, directing groups |
 | 6.1.2 | Carbonyl compounds: aldehydes and ketones, oxidation, NaBH₄ reduction and mechanism, HCN addition and mechanism, 2,4-DNP with derivative melting points, Tollens’ |
+| 6.1.3 | Carboxylic acids and esters: solubility, reactions as acids, esterification (acid and anhydride routes), acid vs alkaline hydrolysis, acyl chlorides (SOCl₂) and their reactions |
