@@ -16,9 +16,10 @@
 import { MORE_EXERCISES } from './exercises-more.js';
 import { STRETCHES } from './stretches.js';
 import { EXTRA_EXERCISES } from './exercises-extra.js';
+import { CBM_EXERCISES, EXTRA_CATEGORIES, CORE_FUNCTION } from './exercises-cbm.js';
 
-export const PATTERNS = ['Squat', 'Hinge', 'Push', 'Pull', 'Lunge', 'Carry', 'Core', 'Isolation', 'Conditioning', 'Dynamic stretch', 'Static stretch'];
-export const EQUIPMENT = ['Bodyweight', 'Barbell', 'Dumbbell', 'Kettlebell', 'Cable', 'Machine', 'Band'];
+export const PATTERNS = ['Squat', 'Hinge', 'Push', 'Pull', 'Lunge', 'Carry', 'Core', 'Isolation', 'Conditioning', 'Balance', 'Mobility', 'Dynamic stretch', 'Static stretch'];
+export const EQUIPMENT = ['Bodyweight', 'Barbell', 'Dumbbell', 'Kettlebell', 'Cable', 'Machine', 'Band', 'Medicine ball', 'Foam roller'];
 
 // Shared breathing patterns
 const BRACE = 'Breathe in through the nose into your belly and sides (360°), then brace the trunk as if about to be prodded in the stomach. Hold the brace through the hardest part of the rep and breathe out as you pass the sticking point or at the top. Take a fresh breath between reps. For lighter sets, simply breathe in on the way down and out on the way up. Clients with high blood pressure should not hold their breath: exhale steadily on the effort.';
@@ -418,7 +419,7 @@ const BASE = [
 // Body-area categories (first layer of filters). An exercise can sit in more
 // than one; the first is its main category. Glute-dominant moves sit with
 // Hamstrings (the posterior chain).
-export const CATEGORIES = ['Quads', 'Hamstrings', 'Abs', 'Back', 'Chest', 'Shoulders', 'Arms', 'Calves', 'Cardio', 'Stretches'];
+export const CATEGORIES = ['Quads', 'Hamstrings', 'Abs', 'Back', 'Chest', 'Shoulders', 'Arms', 'Calves', 'Balance', 'Mobility', 'Cardio', 'Stretches'];
 const CAT = {
   'back-squat': ['Quads'], 'bodyweight-squat': ['Quads'], 'goblet-squat': ['Quads'], 'leg-press': ['Quads'], 'wall-sit': ['Quads'],
   'squat-jump': ['Quads', 'Calves', 'Cardio'], 'leg-extension': ['Quads'], 'bulgarian-split-squat': ['Quads'], 'forward-lunge': ['Quads'],
@@ -444,7 +445,8 @@ export const STRETCH_TYPES = ['Dynamic', 'Static'];
 export const subOf = e => e.kind === 'stretch' ? (e.pattern === 'Dynamic stretch' ? 'Dynamic' : 'Static') : e.equipment;
 
 // All exercises, ordered by main category then name.
-export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...EXTRA_EXERCISES, ...STRETCHES]
-  .map(e => ({ ...e, categories: e.kind === 'stretch' ? ['Stretches'] : CAT[e.id] || ['Uncategorised'] }))
+export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...EXTRA_EXERCISES, ...CBM_EXERCISES, ...STRETCHES]
+  .map(e => ({ ...e, fn: e.fn || CORE_FUNCTION[e.id] || '',
+    categories: e.kind === 'stretch' ? ['Stretches'] : [...new Set([...(CAT[e.id] || e.categories || ['Uncategorised']), ...(EXTRA_CATEGORIES[e.id] ? [EXTRA_CATEGORIES[e.id]] : [])])] }))
   .sort((a, b) => CATEGORIES.indexOf(a.categories[0]) - CATEGORIES.indexOf(b.categories[0])
     || (a.kind === 'stretch' ? PATTERNS.indexOf(a.pattern) - PATTERNS.indexOf(b.pattern) : 0) || a.name.localeCompare(b.name));

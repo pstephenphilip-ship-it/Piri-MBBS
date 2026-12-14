@@ -23,7 +23,7 @@ const PER_REP = { standard: 3.5, intent: 4, eccentric: 5, pause: 5, explosive: 2
 /** Seconds of work in set j of an exercise. */
 function workSecs(m, j) {
   const r = String(m.reps ?? '');
-  if (/\d\s*(s|min)\b/.test(r)) return secs(r, 30);
+  if (/\d\s*(s|min)\b/.test(r)) return secs(r, 30) * (/each (side|leg)/i.test(r) ? 2 : 1);
   if (/\d\s*m\b/.test(r)) return 30;                         // carries, "20–30 m"
   const seq = r.match(/^\d+(-\d+){2,}$/) ? r.split('-').map(Number) : null;
   const ns = (r.match(/\d+/g) || []).map(Number);

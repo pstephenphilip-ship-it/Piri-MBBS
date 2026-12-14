@@ -120,6 +120,7 @@ function renderDetail(ctx, id) {
         <div class="tags">
           ${x.categories.map(c => `<span class="tag">${esc(c)}</span>`).join('')}
           <span class="tag">${esc(x.kind === 'stretch' ? x.pattern : x.pattern + ' pattern')}</span>
+          ${x.fn ? `<span class="tag">${esc(x.fn)}</span>` : ''}
           <span class="tag">${esc(x.equipment)}</span>
           <span class="tag ${x.level === 'Beginner' ? 'ok' : x.level === 'Advanced' ? 'danger' : 'warn'}">${esc(x.level)}</span>
         </div>

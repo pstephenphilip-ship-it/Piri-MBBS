@@ -4,6 +4,7 @@
 // Fields: id, label, group, level ('refer' = needs medical clearance/specialist input, 'caution'),
 //   avoid[], modify[], monitor[], refer (text), avoidEx[] / cautionEx[] (exercise-bank ids).
 
+import { CBM_EXERCISES } from './exercises-cbm.js';
 const SUPINE = ['dead-bug', 'crunch', 'glute-bridge', 'hip-thrust', 'bench-press', 'db-bench', 'incline-db-press', 'knees-to-chest', 'hamstring-stretch', 'glute-stretch'];
 const IMPACT = ['squat-jump', 'burpee', 'jumping-jack', 'mountain-climber'];
 const SPINE_FLEX = ['crunch', 'windmills', 'knees-to-chest', 'hanging-knee-raise'];
@@ -289,6 +290,14 @@ for (const c of CONDITIONS) for (const key of ['avoidEx', 'cautionEx']) {
 // Loaded flexion / rotation is a caution wherever plain spinal flexion is.
 for (const c of CONDITIONS) if (c.avoidEx.includes('crunch') || c.cautionEx.includes('crunch')) {
   if (!c.avoidEx.includes('cable-woodchop')) c.cautionEx = [...new Set([...c.cautionEx, 'cable-woodchop'])];
+}
+
+// Core, balance and mobility exercises carry their own warnings.
+for (const e of CBM_EXERCISES) {
+  for (const [field, key] of [['avoidFor', 'avoidEx'], ['cautionFor', 'cautionEx']]) for (const id of e[field] || []) {
+    const c = CONDITIONS.find(x => x.id === id);
+    if (c && !c[key].includes(e.id)) c[key] = [...c[key], e.id];
+  }
 }
 
 export const CONDITION_BY_ID = Object.fromEntries(CONDITIONS.map(c => [c.id, c]));

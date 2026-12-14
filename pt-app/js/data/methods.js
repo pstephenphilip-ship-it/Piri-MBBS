@@ -116,6 +116,8 @@ export function goalPlan(client, level) {
     if (compound && i === 0 && top) return { role: 'main', sets: top.sets, reps: top.reps, rest: top.rest, style: top.style, note: `Heavy lift for ${GOAL_NAME[top.goal]}` };
     if (compound) return { role: 'main', ...main, style };
     const d = { role: 'acc', ...acc, style: accStyle };
+    if (e.pattern === 'Balance') return { role: 'acc', sets: '2–3', reps: '20–30 s each side', rest: '30 s', style: 'standard' };
+    if (e.pattern === 'Mobility') return { role: 'acc', sets: '2', reps: '8–10 slow reps', rest: '30 s', style: 'slow' };
     if (TIMED[e.pattern]) { d.reps = TIMED[e.pattern]; if (e.pattern !== 'Core') d.style = 'steady'; else if (d.style === 'explosive' || d.style === 'eccentric') d.style = 'standard'; }
     return d;
   };
@@ -136,6 +138,9 @@ const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
 const isLift = m => m.type !== 'cardio' && EX[m.ex];
 const isCompound = m => isLift(m) && COMPOUND.has(EX[m.ex].pattern);
 const isIsolation = m => isLift(m) && EX[m.ex].pattern === 'Isolation';
+// Resistance exercises that can take intensity techniques (not core, balance, mobility, carries or conditioning).
+const NOT_LOADED = new Set(['Core', 'Balance', 'Mobility', 'Carry', 'Conditioning']);
+const isLoaded = m => isLift(m) && !NOT_LOADED.has(EX[m.ex].pattern);
 const area = m => EX[m.ex]?.categories[0] || '';
 const sameMuscle = (a, x) => area(a) && area(a) === area(x) && role(a) === role(x);
 const UPPER = ['Chest', 'Back', 'Shoulders', 'Arms'], LOWER = ['Quads', 'Hamstrings', 'Calves'];
@@ -245,7 +250,7 @@ export function autoTechniques(list, client, plan, ctx = {}) {
   if (level === 'beginner') return [];
   const ok = techAdvice(client, ctx.avoid);
   const added = [];
-  const lifts = list.filter(isLift);
+  const lifts = list.filter(isLoaded);
   const free = () => lifts.filter(m => !m.tech && m.techBy !== 'you');
   const put = (m, id) => { if (m && !m.tech && m.techBy !== 'you' && !ok.get(id)) { setTech(m, id, false, plan.primary); added.push(m); } };
   const goals = [plan.primary, ...(plan.side || [])];
@@ -438,8 +443,8 @@ export const METHODS = [
     bestFor: 'Muscle gain. Best on machines or dumbbells, where the weight can be changed quickly and safely.',
     apply(list, b) {
       straight(list, b);
-      const pick = list.filter(m => isLift(m) && ['Machine', 'Cable', 'Dumbbells', 'Dumbbell'].some(q => (EX[m.ex].equipment || '').includes(q)));
-      (pick.length ? pick : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'drop', false, b.primary));
+      const pick = list.filter(m => isLoaded(m) && ['Machine', 'Cable', 'Dumbbells', 'Dumbbell'].some(q => (EX[m.ex].equipment || '').includes(q)));
+      (pick.length ? pick : list.filter(isLoaded)).slice(-2).forEach(m => setTech(m, 'drop', false, b.primary));
     },
   },
   {
@@ -448,8 +453,8 @@ export const METHODS = [
     bestFor: 'Muscle gain and strength: more quality reps with the same weight.',
     apply(list, b) {
       straight(list, b);
-      const safe = list.filter(m => isLift(m) && failureSafe(m));
-      (safe.length ? safe : list.filter(isLift)).slice(-2).forEach(m => setTech(m, 'rest-pause', false, b.primary));
+      const safe = list.filter(m => isLoaded(m) && failureSafe(m));
+      (safe.length ? safe : list.filter(isLoaded)).slice(-2).forEach(m => setTech(m, 'rest-pause', false, b.primary));
     },
   },
   {
@@ -467,7 +472,7 @@ export const METHODS = [
     bestFor: 'Experienced lifters after muscle gain. Needs a trained spotter.',
     apply(list, b) {
       straight(list, b);
-      const m = list.find(isCompound) || list.find(isLift);
+      const m = list.find(isCompound) || list.find(isLoaded);
       if (m) setTech(m, 'forced', false, b.primary);
     },
   },

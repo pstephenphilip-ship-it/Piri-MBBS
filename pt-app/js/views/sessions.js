@@ -28,7 +28,7 @@ const PROGRESS = ['On track', 'Ahead', 'Behind', 'Achieved', 'Needs revising'];
 /** Machines / free weights / bodyweight grouping used for the "mix" and the picker filters. */
 export const kindOf = e => e.pattern === 'Dynamic stretch' || e.pattern === 'Static stretch' ? 'Stretch'
   : ['Machine', 'Cable'].includes(e.equipment) ? 'Machine'
-  : ['Barbell', 'Dumbbell', 'Kettlebell'].includes(e.equipment) ? 'Free weights' : 'Bodyweight';
+  : ['Barbell', 'Dumbbell', 'Kettlebell', 'Medicine ball'].includes(e.equipment) ? 'Free weights' : 'Bodyweight';
 
 const blankWorkout = () => ({
   ramp: { type: '', checked: {}, notes: '' }, // type '' = pick automatically from the session

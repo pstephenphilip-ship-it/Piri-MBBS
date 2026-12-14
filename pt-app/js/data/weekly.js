@@ -24,7 +24,7 @@ const groupOf = name => MATCH.find(([, re]) => re.test(name))?.[0];
 /** Map group → 1 (prime mover) or 0.5 (assisting) for one exercise. */
 export function muscleWeights(exId) {
   const e = EX[exId], out = new Map();
-  if (!e || e.kind === 'stretch') return out;
+  if (!e || e.kind === 'stretch' || e.pattern === 'Mobility' || e.pattern === 'Balance') return out;   // not hard sets
   for (const n of e.secondary || []) { const g = groupOf(n); if (g) out.set(g, 0.5); }
   for (const n of e.primary || []) { const g = groupOf(n); if (g) out.set(g, 1); }
   return out;
