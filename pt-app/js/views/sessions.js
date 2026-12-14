@@ -51,15 +51,17 @@ export function suggestStretches(w, list, avoid = new Map()) {
 }
 
 /** Build a workout from one day of a routine (optional menu items left out). */
-export function workoutFromRoutine(routine, index, avoid = new Map()) {
+export function workoutFromRoutine(routine, index, avoid = new Map(), client = null) {
   const day = routine.workouts[index];
   const w = blankWorkout();
   const fin = routine.finish || {};
   w.main = day.groups.flatMap(gr => gr.items.filter(i => !i.optional).map(i => ({
-    type: 'ex', ex: i.ex, sets: i.sets, reps: i.reps, load: '', rest: i.rest || '',
+    type: 'ex', ex: i.ex, sets: i.sets, reps: i.reps, load: '', rest: i.rest || '', ...(i.style ? { style: i.style } : {}),
     notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'volume' ? 'Volume' : '', i.note].filter(Boolean).join(' · '),
   })));
-  if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, level: 'Steady, RPE 5–6' });
+  if (day.cardio) w.main.push({ type: 'cardio', machine: '', mins: day.cardio.mins, level: day.cardio.how });
+  else if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, level: 'Steady, RPE 5–6' });
+  if (routine.auto && client) { const have = new Set(w.main.map(m => m.ex)); w.main.push(...planCbm(client, { counts: day.cbm, skip: have }).items); }
   w.cooldown.mins = fin.cooldown ?? 5;
   w.statics = Array.from({ length: fin.statics ?? 3 }, () => ({ ex: '', hold: '15 s' }));
   suggestStretches(w, 'statics', avoid);
@@ -71,8 +73,10 @@ export function nextProgrammeIndex(client) {
   const p = client.programme; if (!p) return null;
   const done = (client.sessions || []).filter(x => x.programme?.assigned === p.assigned)
     .sort((a, b) => (a.date + (a.created || '')).localeCompare(b.date + (b.created || '')));
-  const last = done.at(-1);
-  return last ? (last.programme.index + 1) % p.routine.workouts.length : (p.startIndex || 0);
+  const last = done.at(-1), W = p.routine.workouts, n = W.length;
+  let i = last ? (last.programme.index + 1) % n : (p.startIndex || 0) % n;
+  for (let k = 0; k < n && W[i]?.solo; k++) i = (i + 1) % n;   // sessions with you; their own days are skipped
+  return i;
 }
 
 const sessionsOf = id => store.getClient(id)?.sessions || [];
@@ -97,7 +101,7 @@ export function renderSessions(ctx, client, params) {
     const p = client.programme, idx = params[2] != null ? +params[2] : nextProgrammeIndex(client);
     const day = p.routine.workouts[idx];
     const s = create(client, 'workout', { title: day.name, programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } });
-    s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid); upsert(client.id, s);
+    s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); upsert(client.id, s);
     location.replace(`#/clients/${client.id}/sessions/${s.id}`); return;
   }
   if (a === 'new' && KIND[b]) { const s = create(client, b); location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
@@ -109,7 +113,7 @@ export function renderSessions(ctx, client, params) {
       const idx = prog ? nextProgrammeIndex(client) : null;
       s = create(client, ev.type === 'checkup' ? 'catchup' : 'workout', { eventId: ev.id, date: ev.date, start: ev.start, title: ev.focus || (prog ? p.routine.workouts[idx].name : ''),
         ...(prog ? { programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } } : {}) });
-      if (prog) { s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid); upsert(client.id, s); }
+      if (prog) { s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); upsert(client.id, s); }
     }
     if (s) { location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
   }

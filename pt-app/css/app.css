@@ -1137,3 +1137,32 @@ body.sheet-open { overflow: hidden; }
 .mi-why { margin: -2px 0 2px; }
 .perf-box.ladder { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .cbm-sec .main-list { margin: 0; }
+
+/* Client overview (calmer layout) */
+.ov .client-head .grow { min-width: 0; }
+.ov > .banner { margin-bottom: 12px; }
+.ov-grid { display: grid; gap: 16px; margin-bottom: 16px; }
+.ov-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ov-col > .card { margin: 0; }
+@media (min-width: 860px) { .ov-grid { grid-template-columns: 1.15fr 1fr; align-items: start; } }
+.ov-note { margin: 4px 0 0; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; }
+.ov-plan-name { margin: 0 0 8px; }
+.ov-week { list-style: none; margin: 0 0 6px; padding: 0; counter-reset: d; }
+.ov-week li { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); counter-increment: d; }
+.ov-week li:first-child { border-top: 0; }
+.ov-week li::before { content: counter(d); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--border); color: var(--muted); }
+.ov-week li.next::before { background: var(--accent); color: var(--on-accent); }
+.ov-week .ov-day { flex: 1; min-width: 0; font-weight: 500; }
+.ov-week .ov-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ov-approach { margin: 8px 0 0; }
+.ov-health summary { cursor: pointer; list-style: none; }
+.ov-health summary::-webkit-details-marker { display: none; }
+.ov-health summary h3::after { content: ' ▸'; color: var(--muted); }
+.ov-health details[open] summary h3::after { content: ' ▾'; }
+.prog-day { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.prog-day summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; cursor: pointer; list-style: none; }
+.prog-day summary::-webkit-details-marker { display: none; }
+.prog-day .rows { margin-top: 8px; }
+.ov > .card { margin-bottom: 16px; }
+.ov-health { padding-bottom: 14px; }
+.ov-health summary.sec-head { margin-bottom: 0; flex-wrap: wrap; }

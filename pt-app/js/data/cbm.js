@@ -137,7 +137,7 @@ function ladderStart(client, list, startIdx, level, avoid, before) {
  * The core, balance and mobility exercises for a new session.
  * Returns { items: [{ex, block, why, ...dose}], summary, findings }.
  */
-export function planCbm(client, { date, exclude } = {}) {
+export function planCbm(client, { date, exclude, counts, skip } = {}) {
   const { level, conditions: ids } = clientLevel(client);
   const sc = screening(client), avoid = sc.avoid;
   const goal = COUNTS[client.goal?.primary] ? client.goal.primary : 'health';
@@ -157,6 +157,7 @@ export function planCbm(client, { date, exclude } = {}) {
 
   const findings = FINDINGS.filter(([, test]) => test(a));
   if (findings.length) { want.mobility = Math.max(want.mobility, Math.min(2, findings.length)); notes.push(`Mobility from the assessment: ${findings.map(f => f[2].toLowerCase()).join('; ')}.`); }
+  if (counts) Object.assign(want, counts);   // set by the programme for this day
   const plank = num(a.plank);
   const coreLevel = plank != null ? (plank < 30 ? 'beginner' : plank < 60 ? 'intermediate' : 'advanced') : level;
   if (plank != null) notes.push(`Plank ${plank} s: core starts at ${coreLevel} level.`);
@@ -169,7 +170,7 @@ export function planCbm(client, { date, exclude } = {}) {
   if (usedFns.length) order = [...order.filter(f => !usedFns.includes(f)), ...order.filter(f => usedFns.includes(f))];
 
   const items = [], used = new Set();
-  const add = (id, block, why) => { if (!id || used.has(id)) return false; used.add(id); items.push({ type: 'ex', ex: id, block, load: '', why, ...cbmDose(id, block === 'core' ? coreLevel : level) }); return true; };
+  const add = (id, block, why) => { if (!id || used.has(id) || skip?.has(id)) return false; used.add(id); items.push({ type: 'ex', ex: id, block, load: '', why, ...cbmDose(id, block === 'core' ? coreLevel : level) }); return true; };
   const start = { beginner: 0, intermediate: 1, advanced: 2 };
 
   for (const fn of order) {
@@ -185,7 +186,7 @@ export function planCbm(client, { date, exclude } = {}) {
     const first = ladderStart(client, B, s0, level, avoid, date);
     if (first) add(first.id, 'balance', `${EX[first.id].fn} balance${first.why ? ' · ' + first.why : ''}`);
     if (want.balance > 1) {
-      const sts = chair != null && chair < 12 && !avoid.has('sit-to-stand') ? 'sit-to-stand' : null;
+      const sts = chair != null && chair < 12 && !avoid.has('sit-to-stand') && !skip?.has('sit-to-stand') ? 'sit-to-stand' : null;
       const i = first ? B.indexOf(first.id) : s0;
       const second = sts || B.slice(i + 1).find(x => fits(x, level, avoid) && EX[x].fn !== EX[first?.id]?.fn) || B.slice(i + 1).find(x => fits(x, level, avoid));
       if (second) add(second, 'balance', sts ? 'Leg strength for getting up (chair stand under 12)' : `${EX[second].fn} balance`);

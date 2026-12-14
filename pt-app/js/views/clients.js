@@ -23,6 +23,7 @@ import { CONDITION_BY_ID } from '../data/considerations.js';
 import { EXERCISES } from '../data/exercises.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, REP_STYLES, recommendMethods } from '../data/methods.js';
 import { ROUTINES } from '../data/routines.js';
+import { refreshProgramme } from '../data/programmes.js';
 import { syncStatus, onStatus } from '../sync.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
 import { renderProgress } from './progress.js';
@@ -42,6 +43,8 @@ export function render(ctx) {
   const client = store.getClient(id);
   if (!client) { ctx.setTitle('Not found'); ctx.el.append(h('<p class="empty">Client not found.</p>')); return; }
   if (section === 'setup' || section === 'edit') return renderStep(ctx, client, STEP_BY_ID[rest[0]] ? rest[0] : 'details', section);
+  const fresh = refreshProgramme(client);
+  if (fresh) Object.assign(client, store.updateClient(id, { programme: fresh }) || { programme: fresh });
 
   ctx.setTitle(client.name);
   ctx.el.append(fileTabs(client, section || 'overview'));
@@ -434,94 +437,98 @@ function renderOverview(ctx, c) {
   const list = byDate(c), last = list[0];
   const pri = recommendTests(c, conditionIds(c)).priority.map(x => x.test.id);
   const flags = lifestyleFlags(c.lifestyle?.values);
-  const p = c.programme, nextI = p ? nextProgrammeIndex(c) : null;
+  const p = c.programme, nextI = p ? nextProgrammeIndex(c) : null, nextW = p ? p.routine.workouts[nextI] : null;
   const t = todayStr();
-  const evs = store.listEvents().filter(e => e.clientId === c.id);
-  const up = evs.filter(e => e.date >= t && e.status === 'Booked').slice(0, 4);
+  const up = store.listEvents().filter(e => e.clientId === c.id && e.date >= t && e.status === 'Booked');
   const lastS = (c.sessions || []).filter(x => x.status === 'Completed').sort((a, b) => b.date.localeCompare(a.date))[0];
+  const rec = recommendMethods(c), blk = blockInfo(c);
   const exList = (m, cls) => [...m.entries()].map(([id, why]) =>
     `<li><a href="#/exercises/${id}"><div class="grow"><div class="title">${esc(EX_NAME[id] || id)}</div><div class="sub">${esc([...new Set(why)].join(', '))}</div></div><span class="tag ${cls}">${cls === 'danger' ? 'Avoid' : 'Caution'}</span>${chevron}</a></li>`).join('');
   const bullets = items => `<ul class="ex-list">${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`;
   const line = (label, body, href, action) => `<div class="row-line"><span class="rl-label">${label}</span><span class="rl-body">${body}</span>${href ? `<a class="link" href="${href}">${action}</a>` : ''}</div>`;
+  const refer = sc.alerts.filter(a => a.level === 'refer'), notes = sc.alerts.filter(a => a.level !== 'refer');
 
   // One primary action, chosen by where the client is.
   const cta = todo.length ? [`#/clients/${c.id}/setup/${todo[0].id}`, `Continue setup: ${todo[0].title}`]
-    : p ? [`#/clients/${c.id}/sessions/new/programme`, `Plan ${p.routine.workouts[nextI].name}`]
+    : p ? [`#/clients/${c.id}/sessions/new/programme`, `Plan ${nextW.name}`]
     : [`#/clients/${c.id}/sessions/new/workout`, 'Plan a workout'];
+  const recent = p?.change && p.updated && (Date.now() - new Date(p.updated)) < 14 * 864e5;
+  const healthBits = [sc.conditions.length && `${sc.conditions.length} condition${sc.conditions.length === 1 ? '' : 's'}`, sc.avoid.size && `${sc.avoid.size} to avoid`, sc.caution.size && `${sc.caution.size} with caution`, (flags.length + notes.length) && `${flags.length + notes.length} note${flags.length + notes.length === 1 ? '' : 's'}`].filter(Boolean);
 
-  ctx.el.append(h(`<div class="overview">
+  ctx.el.append(h(`<div class="overview ov">
     <header class="client-head">
       <span class="avatar">${esc(initials(c.name))}</span>
-      <div><h2>${esc(c.name)}</h2><div class="muted small">${[age != null && `${age}`, c.sex, c.createdAt && `since ${fmtDate(c.createdAt)}`].filter(Boolean).map(esc).join(' · ')}</div></div>
+      <div class="grow"><h2>${esc(c.name)}</h2><div class="muted small">${[age != null && `${age}`, c.sex, goal?.label, LEVEL_LABEL[rec.level]].filter(Boolean).map(esc).join(' · ')}</div></div>
       <a class="btn primary cta" href="${cta[0]}">${esc(cta[1])}</a>
     </header>
 
-    ${sc.alerts.length ? `<div class="stack" style="margin-bottom:16px">${sc.alerts.map(a => `<div class="banner ${a.level === 'refer' ? 'danger' : 'warn'} small"><strong>${a.level === 'refer' ? 'Before training' : 'Note'}:</strong> ${esc(a.text)}</div>`).join('')}</div>` : ''}
+    ${refer.map(a => `<div class="banner danger small"><strong>Before training:</strong> ${esc(a.text)}</div>`).join('')}
 
     ${todo.length ? `<section class="card">
       <div class="sec-head"><h3>Setup</h3><span class="meta">${st.length - todo.length} of ${st.length} done</span></div>
       ${stepper(c, null)}
     </section>` : ''}
 
-    <div class="detail-grid">
-      <section class="card">
-        <div class="sec-head"><h3>Goal</h3><span class="actions"><a class="link quiet" href="#/clients/${c.id}/goals">${goal ? 'Edit' : 'Set goal'}</a></span></div>
-        ${goal ? `<div class="goal-line"><strong>${esc(goal.label)}</strong>${c.goal.success ? `<span class="quote">“${esc(c.goal.success)}”</span>` : ''}</div>
-          ${smart.length ? `<ul class="rows" style="margin-top:10px">${smart.map(g => `<li><span class="r-main">${esc(g.title)}</span><span class="r-side">${g.due ? esc(shortDate(g.due)) : ''}</span></li>`).join('')}</ul>` : ''}`
-          : '<p class="muted" style="margin:0">Not set yet.</p>'}
-      </section>
+    <div class="ov-grid">
+      <div class="ov-col">
+        <section class="card compact ov-next">
+          <div class="sec-head"><h3>Next up</h3></div>
+          ${up.length ? line('Booked', `<a href="#/calendar/event/${up[0].id}"><strong>${esc(shortDate(up[0].date))}</strong> · ${esc(up[0].start)}</a>${up.length > 1 ? ` <span class="muted">+${up.length - 1} more</span>` : ''}`, `#/calendar/book/${c.id}`, 'Book')
+            : line('Booked', '<span class="muted">Nothing booked</span>', `#/calendar/book/${c.id}`, 'Book')}
+          ${nextW ? line('Workout', `<strong>${esc(nextW.name)}</strong>${nextW.cardio ? ` <span class="muted">+ ${esc(nextW.cardio.mins)} min cardio</span>` : ''}`, `#/clients/${c.id}/sessions/new/programme`, 'Plan') : ''}
+          ${blk.week ? line('Block', blk.deload ? '<strong>Deload week</strong> <span class="muted">· keep it light</span>' : `Week ${blk.week} of ${blk.length}`, `#/clients/${c.id}/week`, 'Week') : ''}
+          ${lastS ? line('Last', `<a href="#/clients/${c.id}/sessions/${lastS.id}">${esc(shortDate(lastS.date))} · ${lastS.kind === 'workout' ? esc(lastS.title || 'Workout') : 'Catch-up'}</a>${lastS.report?.rpe ? ` <span class="muted">· RPE ${esc(lastS.report.rpe)}</span>` : ''}`, `#/clients/${c.id}/sessions`, 'All') : ''}
+          ${lastS?.report?.next ? `<p class="small ov-note"><strong>Next time:</strong> ${esc(lastS.report.next)}</p>` : ''}
+        </section>
 
-      <section class="card">
-        <div class="sec-head"><h3>Assessment</h3>${last ? `<span class="meta">${esc(shortDate(last.date))}</span>` : ''}
-          <span class="actions">${last ? `<a class="link quiet" href="#/clients/${c.id}/assess/${last.id}">Open</a>` : ''}<a class="link" href="#/clients/${c.id}/assess">New</a></span></div>
-        ${last ? `${metricsGrid(c, last, pri, { limit: 6, prev: list[1] })}
-          <p class="muted small" style="margin:8px 0 0">Re-test due ${esc(shortDate(addDays(last.date, 42)))}</p>`
-          : `<p class="muted" style="margin:0">No assessment yet${goal ? `: tests are ready for ${esc(goal.label.toLowerCase())}` : ''}.</p>`}
-      </section>
+        <section class="card ov-plan">
+          <div class="sec-head"><h3>Weekly plan</h3>${p ? `<span class="tag ${p.auto ? 'ok' : ''}">${p.auto ? 'Automatic' : 'From library'}</span>` : ''}
+            <span class="actions"><a class="link quiet" href="#/clients/${c.id}/training">${p ? 'Details' : 'Set up'}</a></span></div>
+          ${p ? `<p class="ov-plan-name"><strong>${esc(p.routine.name)}</strong></p>
+            ${recent ? `<div class="banner ok small">${esc(p.change)}</div>` : ''}
+            <ol class="ov-week">${p.routine.workouts.map((w, i) => `<li class="${i === nextI ? 'next' : ''}"><span class="ov-day">${esc(w.name)}</span>
+              <span class="ov-tags">${w.cardio && !w.cardioDay ? `<span class="tag">+${esc(w.cardio.mins)} min cardio</span>` : ''}${p.auto || w.solo ? `<span class="tag ${w.solo ? '' : 'ok'}">${w.solo ? 'Own' : 'With you'}</span>` : ''}</span></li>`).join('')}</ol>
+            ${p.routine.why ? `<details class="ex-more"><summary class="small link">Why this plan</summary><ul class="ex-list small">${p.routine.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}`
+            : `<p class="muted" style="margin:0">${goal ? 'No programme yet.' : 'Set a goal and the weekly plan builds itself.'} <a class="link" href="#/routines/for/${c.id}">Choose from library</a></p>`}
+          <p class="small muted ov-approach">${esc(METHOD_BY_ID[rec.default].name)} · main lifts ${esc(rec.plan.main.sets)} × ${esc(rec.plan.main.reps)}, rest ${esc(rec.plan.main.rest)}</p>
+        </section>
+      </div>
+
+      <div class="ov-col">
+        <section class="card">
+          <div class="sec-head"><h3>Goal</h3><span class="actions"><a class="link quiet" href="#/clients/${c.id}/goals">${goal ? 'Edit' : 'Set goal'}</a></span></div>
+          ${goal ? `<div class="goal-line"><strong>${esc(goal.label)}</strong>${c.goal.success ? `<span class="quote">“${esc(c.goal.success)}”</span>` : ''}</div>
+            ${smart.length ? `<ul class="rows" style="margin-top:10px">${smart.slice(0, 2).map(g => `<li><span class="r-main">${esc(g.title)}</span><span class="r-side">${g.due ? esc(shortDate(g.due)) : ''}</span></li>`).join('')}</ul>${smart.length > 2 ? `<a class="small link" href="#/clients/${c.id}/goals">+${smart.length - 2} more</a>` : ''}` : ''}`
+            : '<p class="muted" style="margin:0">Not set yet.</p>'}
+        </section>
+
+        <section class="card">
+          <div class="sec-head"><h3>Latest results</h3>${last ? `<span class="meta">${esc(shortDate(last.date))}</span>` : ''}
+            <span class="actions">${last ? `<a class="link quiet" href="#/clients/${c.id}/assessments">All</a>` : ''}<a class="link" href="#/clients/${c.id}/assess">New</a></span></div>
+          ${last ? `${metricsGrid(c, last, pri, { limit: 4, prev: list[1] })}
+            <p class="muted small" style="margin:8px 0 0">Re-test due ${esc(shortDate(addDays(last.date, 42)))}</p>`
+            : `<p class="muted" style="margin:0">No assessment yet${goal ? `: tests are ready for ${esc(goal.label.toLowerCase())}` : ''}.</p>`}
+        </section>
+      </div>
     </div>
 
-    ${(() => {
-      const rec = recommendMethods(c), dm = METHOD_BY_ID[rec.default];
-      return `<section class="card compact approach">
-        <div class="sec-head"><h3>Training approach</h3><span class="actions"><a class="link quiet" href="#/clients/${c.id}/training">Adjust</a></span></div>
-        ${line('Level', `<strong>${esc(LEVEL_LABEL[rec.level])}</strong> <span class="muted">· ${esc(rec.levelWhy.at(-1))}</span>`)}
-        ${line('Method', `<strong>${esc(dm.name)}</strong> <span class="muted">· ${esc(rec.chosen ? 'chosen by you' : rec.recommended[0]?.reason || dm.bestFor)}</span>`)}
-        ${rec.plan.top ? line('Heavy lift', `<span class="tnum">${esc(rec.plan.top.sets)} × ${esc(rec.plan.top.reps)}</span> <span class="muted">· rest ${esc(rec.plan.top.rest)} · ${esc(REP_STYLES[rec.plan.top.style].name.toLowerCase())}</span>`) : ''}
-        ${line('Main lifts', `<span class="tnum">${esc(rec.plan.main.sets)} × ${esc(rec.plan.main.reps)}</span> <span class="muted">· rest ${esc(rec.plan.main.rest)} · ${esc(REP_STYLES[rec.plan.style].name.toLowerCase())}</span>`)}
-        ${line('Accessories', `<span class="tnum">${esc(rec.plan.acc.sets)} × ${esc(rec.plan.acc.reps)}</span> <span class="muted">· rest ${esc(rec.plan.acc.rest)} · ${esc(REP_STYLES[rec.plan.accStyle].name.toLowerCase())}</span>`)}
-        ${rec.split ? line('Week', `${esc(rec.split.text)}`) : ''}
-        ${(() => { const b = blockInfo(c); return b.week ? line('Block', b.deload ? '<strong>Deload week</strong> <span class="muted">· keep sessions light</span>' : `Week ${b.week} of ${b.length} <span class="muted">· deload from ${esc(shortDate(b.deloadMonday))}</span>`, `#/clients/${c.id}/week`, 'Week view') : ''; })()}
-      </section>`;
-    })()}
-
-    <section class="card compact">
-      ${p ? line('Programme', `<a href="#/routines/${esc(p.routine.id)}">${esc(p.routine.name)}</a> <span class="muted">· next ${esc(p.routine.workouts[nextI].name)}</span>`, `#/routines/for/${c.id}`, 'Change')
-        : line('Programme', '<span class="muted">None assigned</span>', `#/routines/for/${c.id}`, 'Choose routine')}
-      ${up.length ? `<div class="row-line" style="align-items:flex-start"><span class="rl-label" style="padding-top:2px">Upcoming</span>
-          <ul class="rows grow">${up.map(e => `<li><a class="r-main" href="#/calendar/event/${e.id}">${esc(eventTitle(e))}</a><span class="r-side">${esc(shortDate(e.date))} · ${esc(e.start)}</span></li>`).join('')}</ul>
-          <a class="link" href="#/calendar/book/${c.id}">Book</a></div>`
-        : line('Upcoming', '<span class="muted">Nothing booked</span>', `#/calendar/book/${c.id}`, 'Book')}
-      ${lastS ? line('Last session', `<a href="#/clients/${c.id}/sessions/${lastS.id}">${esc(shortDate(lastS.date))} · ${lastS.kind === 'workout' ? esc(lastS.title || 'Workout') : 'Catch-up'}</a>${lastS.report?.rpe ? ` <span class="muted">· RPE ${esc(lastS.report.rpe)}</span>` : ''}${lastS.report?.next ? `<span class="muted"> · next: ${esc(lastS.report.next)}</span>` : ''}`, `#/clients/${c.id}/sessions`, 'All sessions') : ''}
-    </section>
-
-    ${sc.conditions.length ? `<section class="card">
-      <div class="sec-head"><h3>Special considerations</h3><span class="actions"><a class="link quiet" href="#/clients/${c.id}/edit/health">Edit</a></span></div>
-      ${sc.conditions.map(x => `<details class="consider-item">
-        <summary><strong>${esc(x.label)}</strong> <span class="tag ${x.level === 'refer' ? 'danger' : 'warn'}">${x.level === 'refer' ? 'Medical input' : 'Caution'}</span></summary>
-        ${x.avoid.length ? `<h4>Avoid</h4>${bullets(x.avoid)}` : ''}
-        ${x.modify.length ? `<h4>Modify</h4>${bullets(x.modify)}` : ''}
-        ${x.monitor.length ? `<h4>Monitor</h4>${bullets(x.monitor)}` : ''}
-        ${x.refer ? `<h4>Refer / consent</h4><p>${esc(x.refer)}</p>` : ''}
-      </details>`).join('')}
-      <p class="small muted" style="margin:10px 0 0">Guidance only, not medical advice.</p>
-    </section>` : ''}
-
-    ${sc.avoid.size || sc.caution.size ? `<div class="detail-grid">
-      ${sc.avoid.size ? `<section class="card"><div class="sec-head"><h3>Avoid</h3><span class="meta">${sc.avoid.size} exercises</span></div><ul class="list">${exList(sc.avoid, 'danger')}</ul></section>` : ''}
-      ${sc.caution.size ? `<section class="card"><details class="ex-more" ${sc.caution.size <= 6 ? 'open' : ''}><summary class="sec-head"><h3>Use with caution</h3><span class="meta">${sc.caution.size} exercises</span></summary><ul class="list">${exList(sc.caution, 'warn')}</ul></details></section>` : ''}
-    </div>` : ''}
-
-    ${flags.length ? `<section class="card"><div class="sec-head"><h3>Lifestyle</h3></div>${bullets(flags)}</section>` : ''}
+    ${healthBits.length ? `<section class="card ov-health"><details>
+      <summary class="sec-head"><h3>Health &amp; safety</h3><span class="meta">${esc(healthBits.join(' · '))}</span></summary>
+      <div class="stack" style="margin-top:12px">
+        ${notes.map(a => `<div class="banner warn small">${esc(a.text)}</div>`).join('')}
+        ${sc.conditions.map(x => `<details class="consider-item">
+          <summary><strong>${esc(x.label)}</strong> <span class="tag ${x.level === 'refer' ? 'danger' : 'warn'}">${x.level === 'refer' ? 'Medical input' : 'Caution'}</span></summary>
+          ${x.avoid.length ? `<h4>Avoid</h4>${bullets(x.avoid)}` : ''}
+          ${x.modify.length ? `<h4>Modify</h4>${bullets(x.modify)}` : ''}
+          ${x.monitor.length ? `<h4>Monitor</h4>${bullets(x.monitor)}` : ''}
+          ${x.refer ? `<h4>Refer / consent</h4><p>${esc(x.refer)}</p>` : ''}
+        </details>`).join('')}
+        ${sc.avoid.size ? `<details class="ex-more"><summary class="small"><strong>Avoid</strong> · ${sc.avoid.size} exercises</summary><ul class="list">${exList(sc.avoid, 'danger')}</ul></details>` : ''}
+        ${sc.caution.size ? `<details class="ex-more"><summary class="small"><strong>Use with caution</strong> · ${sc.caution.size} exercises</summary><ul class="list">${exList(sc.caution, 'warn')}</ul></details>` : ''}
+        ${flags.length ? `<div><h4 style="margin:4px 0">Lifestyle</h4>${bullets(flags)}</div>` : ''}
+        <p class="small muted" style="margin:0">Guidance only, not medical advice. <a class="link" href="#/clients/${c.id}/edit/health">Edit health</a></p>
+      </div>
+    </details></section>` : ''}
   </div>`));
 }
 
@@ -642,7 +649,29 @@ function renderTraining(ctx, c) {
   const mRow = (m, side) => `<li><a href="#/routines/methods/${m.id}"><div class="grow"><div class="title">${esc(m.name)}</div><div class="sub">${side}</div></div>
     <span class="tag">${LEVEL_LABEL[m.level]}</span>${chevron}</a></li>`;
   const others = METHODS.filter(m => !recIds.has(m.id) && !rec.notAdvised.has(m.id));
+  const p = c.programme, nextI = p ? nextProgrammeIndex(c) : null;
+  const exLine = it => `<li><span class="r-main">${esc(EX_NAME[it.ex] || it.ex)}</span><span class="r-side tnum">${esc(it.sets)} × ${esc(it.reps)}${it.rest ? ` · ${esc(it.rest)}` : ''}</span></li>`;
   ctx.el.append(h(`<div class="stack narrow training">
+    <section class="card prog-card">
+      <div class="sec-head"><h3>Programme</h3>${p ? `<span class="tag ${p.auto ? 'ok' : ''}">${p.auto ? 'Automatic' : 'From library'}</span>` : ''}</div>
+      ${p ? `<p style="margin:0 0 4px"><strong>${esc(p.routine.name)}</strong> <span class="muted small">· ${esc(p.routine.frequency || '')}</span></p>
+        ${p.auto ? `<ul class="ex-list small">${p.routine.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+          <p class="small muted" style="margin:4px 0 8px">Rebuilt automatically when their goals, days, level, health or assessment change. Days a week and sessions with you are on the <a class="link" href="#/clients/${c.id}/edit/lifestyle">lifestyle</a> page.</p>` : `<p class="small muted">${esc(p.routine.description || '')}</p>`}
+        ${p.change ? `<div class="banner ok small">${esc(p.change)}</div>` : ''}
+        <div class="stack prog-days">${p.routine.workouts.map((w, i) => `<details class="prog-day" ${i === nextI ? 'open' : ''}>
+          <summary><span class="grow"><strong>${esc(w.name)}</strong>${i === nextI ? ' <span class="muted small">· next</span>' : ''}</span>
+            ${w.cardio && !w.cardioDay ? `<span class="tag">+${esc(w.cardio.mins)} min cardio</span>` : ''}${p.auto || w.solo ? `<span class="tag ${w.solo ? '' : 'ok'}">${w.solo ? 'On their own' : 'With you'}</span>` : ''}</summary>
+          ${w.groups.length ? `<ul class="rows">${w.groups.flatMap(g => g.items.filter(it => !it.optional)).map(exLine).join('')}</ul>` : ''}
+          ${w.cardio ? `<p class="small" style="margin:6px 0 0"><strong>Cardio ${esc(w.cardio.mins)} min:</strong> ${esc(w.cardio.how)}</p>` : ''}
+          ${w.cbm ? `<p class="small muted" style="margin:6px 0 0">Plus ${esc(Object.entries(w.cbm).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', '))}, chosen when the session is planned.</p>` : ''}
+          <div class="btn-row" style="margin-top:8px"><a class="btn sm ${i === nextI ? 'primary' : ''}" href="#/clients/${c.id}/sessions/new/programme/${i}">Plan this workout</a></div>
+        </details>`).join('')}</div>`
+        : `<p class="muted" style="margin:0">${c.goal?.primary ? 'No programme.' : 'Set a goal and a programme is built automatically.'}</p>`}
+      <div class="btn-row" style="margin-top:10px">
+        ${p && !p.auto && c.goal?.primary ? '<button type="button" class="btn sm primary" data-auto-prog>Use the automatic plan</button>' : ''}
+        <a class="btn sm" href="#/routines/for/${c.id}">${p ? 'Choose from library instead' : 'Choose from library'}</a>
+      </div>
+    </section>
     <section class="card">
       <div class="sec-head"><h3>Level</h3></div>
       <div class="detail-grid">
@@ -670,18 +699,14 @@ function renderTraining(ctx, c) {
       <ul class="list">${rec.recommended.map(({ method: m, reason }) => mRow(m, `${m.id === rec.default ? '<span class="tag ok">Default</span> ' : ''}${esc(reason)}`)).join('')}</ul>
     </section>
 
-    ${rec.split ? `<section class="card">
-      <div class="sec-head"><h3>Weekly structure</h3><span class="meta">${esc(rec.split.text)}</span></div>
-      ${rec.split.routines.length ? `<p class="muted small" style="margin:0 0 8px">${esc(rec.split.routines.length && rec.split.text.includes('split') ? SPLIT.bestFor : 'Suggested routine:')}</p>
-        <ul class="rows">${rec.split.routines.filter(id => ROUT[id]).map(id => `<li><a class="r-main" href="#/routines/${id}">${esc(ROUT[id].name)}</a><span class="r-side">${esc(ROUT[id].frequency || '')}</span></li>`).join('')}</ul>
-        <p class="small" style="margin:8px 0 0"><a class="link" href="#/routines/for/${c.id}">Assign a routine</a></p>` : ''}
-    </section>` : ''}
-
     ${rec.notAdvised.size ? `<section class="card"><details class="ex-more"><summary class="sec-head"><h3>Not advised</h3><span class="meta">${rec.notAdvised.size} methods</span></summary>
       <ul class="list">${[...rec.notAdvised].map(([id, why]) => mRow(METHOD_BY_ID[id], esc(why))).join('')}</ul></details></section>` : ''}
     ${others.length ? `<section class="card"><details class="ex-more"><summary class="sec-head"><h3>Also possible</h3><span class="meta">${others.length} methods</span></summary>
       <ul class="list">${others.map(m => mRow(m, esc(m.what))).join('')}</ul></details></section>` : ''}
   </div>`));
+  ctx.el.querySelector('[data-auto-prog]')?.addEventListener('click', () => {
+    store.updateClient(c.id, { programme: null }); toast('Automatic plan on'); ctx.rerender();
+  });
   ctx.el.querySelectorAll('[data-t]').forEach(sel => sel.addEventListener('change', () => {
     const cur = store.getClient(c.id).training || {};
     store.updateClient(c.id, { training: { ...cur, [sel.dataset.t]: sel.value } });

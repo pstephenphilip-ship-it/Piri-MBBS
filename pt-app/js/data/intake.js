@@ -85,6 +85,7 @@ export const SCHEMAS = {
       { id: 'dislikes', type: 'text', label: 'Dislikes' },
       { id: 'h3', type: 'heading', label: 'Practicalities' },
       { id: 'days', type: 'number', label: 'Days a week they can train', min: 1, max: 7 },
+      { id: 'ptDays', type: 'number', label: 'Of those, sessions with you', min: 0, max: 7, hint: 'The rest are on their own. The programme marks which workouts are with you.' },
       { id: 'length', type: 'select', label: 'Session length', options: ['30 minutes', '45 minutes', '60 minutes', '90 minutes'] },
       { id: 'where', type: 'select', label: 'Training outside sessions', options: ['Gym', 'Home with equipment', 'Home, no equipment', 'Outdoors', 'Only in PT sessions'] },
       { id: 'barriers', type: 'chips', label: 'What has stopped them before', options: ['Time', 'Cost', 'Motivation', 'Confidence', 'Family', 'Work', 'Injury / pain', 'Boredom', 'Bad experience'] },
