@@ -94,7 +94,7 @@ function h1shift(m, a) {
     return [2.5, 'alcohol OH', 0.5, 5.0];
   }
   if (x.sym === 'N') return [1.5, 'amine NH', 1.0, 5.0];
-  if (isCO(m, a)) return [9.7, 'aldehyde CHO', 9.0, 10.0];
+  if (isCO(m, a)) return has(m, a, (y, o) => y.sym === 'O' && o === 1) ? [8.0, 'methanoate H–C(=O)–O', 7.5, 8.5] : [9.7, 'aldehyde CHO', 9.0, 10.0];
   if (x.arom) return [7.2, 'aromatic H', 6.5, 8.0];
   if (has(m, a, (y, o) => y.sym === 'C' && o === 2)) return [5.5, 'alkene H', 4.5, 6.5];
   if (has(m, a, (y, o) => y.sym === 'O' && o === 1)) { const ester = has(m, a, (y, o, b) => y.sym === 'O' && m.nb[b].some(([c]) => c !== a && isCO(m, c))); return [ester ? [0, 4.9, 4.1, 3.7][h] : [0, 3.9, 3.6, 3.4][h], 'H–C–O', 3.3, 4.3]; }
