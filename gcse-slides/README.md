@@ -105,3 +105,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 6.1.2 | Carbonyl compounds: aldehydes and ketones, oxidation, NaBH₄ reduction and mechanism, HCN addition and mechanism, 2,4-DNP with derivative melting points, Tollens’ |
 | 6.1.3 | Carboxylic acids and esters: solubility, reactions as acids, esterification (acid and anhydride routes), acid vs alkaline hydrolysis, acyl chlorides (SOCl₂) and their reactions |
 | 6.2.1 | Amines: classification and naming, basicity and salts, haloalkane + excess ethanolic NH₃ with a multiple-substitution model, phenylamine from nitrobenzene (Sn/HCl) |
+| 6.2.2 | Amino acids, amides and chirality: α-amino acid reactions (acid, alkali, esterification), primary and secondary amides, peptide links, chiral centres found by a checked routine, 3D enantiomer drawings |
