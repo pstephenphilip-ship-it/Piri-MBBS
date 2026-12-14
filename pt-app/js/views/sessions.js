@@ -7,6 +7,7 @@
 //   #/clients/:id/sessions/new/catchup     new catch-up
 //   #/clients/:id/sessions/event/:eventId  open (or create) the report for a calendar booking
 //   #/clients/:id/sessions/:sid            open a session
+import { planCbm, cbmDose, ladderHint, nextStep, BLOCK_LABEL } from '../data/cbm.js';
 import { blockInfo, deloadSignals, applyDeload, clearDeloadMarks, DELOAD_RULES } from '../data/weekly.js';
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
@@ -85,7 +86,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 function create(client, kind, extra = {}) {
   const s = { id: newId(), kind, date: ymd(new Date()), start: '', title: '', status: 'Planned', created: new Date().toISOString(), report: {}, ...extra };
-  if (kind === 'workout') { s.duration = defaultLength(client, extra.eventId && store.listEvents().find(e => e.id === extra.eventId)); s.workout = blankWorkout(); if (!extra.programme) s.workout.method = recommendMethods(client).default; } else s.catchup = { goals: {} };
+  if (kind === 'workout') { s.duration = defaultLength(client, extra.eventId && store.listEvents().find(e => e.id === extra.eventId)); s.workout = blankWorkout(); if (!extra.programme) { s.workout.method = recommendMethods(client).default; s.workout.main = planCbm(client, { date: s.date }).items; } } else s.catchup = { goals: {} };
   upsert(client.id, s);
   return s;
 }
@@ -246,8 +247,9 @@ function renderEditor(ctx, client, s) {
         <label class="field"><span>Minutes</span>${inp(`workout.${key}.mins`, 'type="number" min="1" inputmode="numeric"')}</label>
         <label class="field"><span>Level / intensity</span>${inp(`workout.${key}.level`)}</label>
       </div></section>`;
+    const nOf = m => w.main.filter(x => !!x.block === !!m.block).indexOf(m) + 1;
     const mainItem = (m, i) => m.type === 'cardio' ? `<li class="main-item card">
-        <div class="mi-head"><span class="slot-n">${i + 1}</span><strong class="grow">Cardio</strong>${moveBtns(i)}</div>
+        <div class="mi-head"><span class="slot-n">${nOf(m)}</span><strong class="grow">Cardio</strong>${moveBtns(i)}</div>
         <div class="detail-grid three">
           <label class="field"><span>Machine</span>${sel(`workout.main.${i}.machine`, CARDIO)}</label>
           <label class="field"><span>Minutes</span>${inp(`workout.main.${i}.mins`, 'type="number" min="1" inputmode="numeric"')}</label>
@@ -261,17 +263,19 @@ function renderEditor(ctx, client, s) {
       const st = REP_STYLES[m.style];
       const tech = TECHNIQUES[m.tech];
       const e = EX[m.ex];
+      const lad = m.ex && ladderFor(m);
       return `<li class="main-item card ex-card ${open ? 'is-open' : ''} ${m.done ? 'is-done' : ''}">
         ${e ? `<button type="button" class="mi-summary" data-toggle-item="${i}" aria-expanded="${open}">
-          <span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || i + 1)}</span>
+          <span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || nOf(m))}</span>
           <span class="ms-text"><span class="ms-name">${esc(e.name)}${m.auto ? ' <span class="tag">Added</span>' : ''} ${flag(m.ex)}</span>
-            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}${tech ? ` <span class="tag tech">${esc(tech.name)}</span>` : ''}</span>
+            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}${tech ? ` <span class="tag tech">${esc(tech.name)}</span>` : ''}${lad?.ready && lad.next ? ' <span class="tag ok">Ready to progress</span>' : ''}</span>
             ${m.done ? '<span class="ms-last"><span class="tag ok">Done</span></span>' : logged ? `<span class="ms-last">${logged} of ${m.log.length} sets logged</span>` : last ? `<span class="ms-last">Last: <span class="tnum">${esc(last.summary)}</span></span>` : ''}</span>
           <svg class="ms-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>` : `<div class="mi-head"><span class="slot-n">${i + 1}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>`}
+        </button>` : `<div class="mi-head"><span class="slot-n">${nOf(m)}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>`}
         ${open && m.ex ? `<div class="mi-body">
           <div class="mi-tools"><span class="mi-tool-l"><button type="button" class="ex-pick set" data-pick="workout.main.${i}.ex">Swap exercise</button><a class="ex-open" href="#/exercises/${m.ex}" aria-label="How to do ${esc(e.name)}">ⓘ</a></span>${moveBtns(i)}</div>
           ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
+          ${m.block && m.why ? `<div class="mi-why small muted">Why: ${esc(m.why)}</div>` : ''}
           ${tech ? `<div class="mi-tech small"><strong>${esc(tech.name)}</strong> ${esc(tech.cue)}${spotterNote(m) ? `<span class="mi-spot">⚠ ${esc(spotterNote(m))}</span>` : ''}</div>` : ''}
           ${setLog(m, i, last)}
           <details class="mi-plan" data-plan-i="${i}" ${planItems.has(m) ? 'open' : ''}><summary class="small">Edit plan: sets, reps, load, rest, rep style, technique</summary>
@@ -287,7 +291,8 @@ function renderEditor(ctx, client, s) {
               <small class="muted">${tech ? (m.techBy === 'you' ? 'Chosen by you.' : 'Suggested for the goals.') : 'Drop sets, rest-pause, cluster sets, forced reps, negatives or pyramids on this exercise.'}</small></label>
             ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
           </details>
-          ${hist(m).length ? historyBox(m, i) : ''}
+          ${lad ? `<div class="perf-box ladder"><div class="perf-hint small">${esc(lad.text)}</div>${lad.ready && lad.next ? `<button type="button" class="btn sm primary" data-progress="${i}">Move up to ${esc(lad.next.name)}</button>` : ''}</div>` : ''}
+          ${hist(m).length ? historyBox(m, i, !!lad) : ''}
         </div>` : m.notes ? `<p class="muted small mi-note-line">${esc(m.notes)}</p>` : ''}
       </li>`;
     };
@@ -295,11 +300,13 @@ function renderEditor(ctx, client, s) {
     const techOk = () => techCache || (techCache = techAdvice(store.getClient(client.id), sc.avoid));
     const histCache = new Map();
     const hist = m => { if (!histCache.has(m.ex)) histCache.set(m.ex, exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date })); return histCache.get(m.ex); };
-    const historyBox = (m, i) => {
+    const ladCache = new Map();
+    const ladderFor = m => { const k = m.ex + '|' + m.reps; if (!ladCache.has(k)) ladCache.set(k, ladderHint(store.getClient(client.id), m.ex, m.reps, { exclude: s.id, before: s.date })); return ladCache.get(k); };
+    const historyBox = (m, i, laddered = false) => {
       const past = hist(m);
       if (!past.length) return '';
       return `<div class="perf-box">
-        <div class="perf-hint small">${esc(progressionHint(past[0], m.ex, m.reps))}</div>
+        ${laddered ? '' : `<div class="perf-hint small">${esc(progressionHint(past[0], m.ex, m.reps))}</div>`}
         <div class="perf-head">${past[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : '<span></span>'}
           <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${past.length})</a></div>
       </div>`;
@@ -323,7 +330,7 @@ function renderEditor(ctx, client, s) {
       </div>`;
     };
     const actual = (i, ph) => `<div class="mi-actual"><label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${w.main[i].done ? 'checked' : ''}><span>Done</span></label>${inp(`workout.main.${i}.actual`, `placeholder="What was actually done: ${ph}"`)}</div>`;
-    const moveBtns = i => `<span class="mi-btns"><button type="button" class="icon-btn sm" data-up="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn sm" data-down="${i}" aria-label="Move down" ${i < w.main.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn sm" data-rm="main.${i}" aria-label="Remove">✕</button></span>`;
+    const moveBtns = i => { const g = w.main.filter(x => !!x.block === !!w.main[i].block), k = g.indexOf(w.main[i]); return `<span class="mi-btns"><button type="button" class="icon-btn sm" data-up="${i}" aria-label="Move up" ${k > 0 ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn sm" data-down="${i}" aria-label="Move down" ${k < g.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn sm" data-rm="main.${i}" aria-label="Remove">✕</button></span>`; };
     const rampHtml = () => {
       if (!w.ramp) w.ramp = { type: '', checked: {}, notes: '' };
       const auto = detectRamp(s.title, w.main.map(m => EX[m.ex]));
@@ -398,8 +405,20 @@ function renderEditor(ctx, client, s) {
         ${cur && rec.notAdvised.has(cur.id) ? `<div class="banner warn small"><strong>Not advised:</strong> ${esc(rec.notAdvised.get(cur.id))}.</div>` : ''}
       </div>`;
     };
+    const cbmHtml = () => {
+      const plan = planCbm(store.getClient(client.id), { date: s.date, exclude: s.id });
+      const items = w.main.map((m, i) => m.block ? mainItem(m, i) : '').join('');
+      return `<section class="card stack cbm-sec">
+        <h3><span class="step-n">3</span>Core, balance &amp; mobility</h3>
+        <p class="muted small" style="margin:0">${esc(plan.notes[0])}${plan.summary ? ` Suggested: <strong>${esc(plan.summary)}</strong>.` : ''}</p>
+        ${plan.notes.length > 1 ? `<ul class="gp-notes small">${plan.notes.slice(1).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+        ${items ? `<ol class="main-list">${items}</ol>` : ''}
+        <div class="btn-row">${['core', 'balance', 'mobility'].map(b => `<button type="button" class="btn sm" data-add-cbm="${b}">+ ${BLOCK_LABEL[b]}</button>`).join('')}
+          <button type="button" class="btn sm ${items ? '' : 'primary'}" data-suggest-cbm>${items ? 'Re-suggest' : 'Suggest for this client'}</button></div>
+      </section>`;
+    };
     const prev = sessionsOf(client.id).filter(x => x.kind === 'workout' && x.id !== s.id && x.workout.main.length).sort((x, y) => y.date.localeCompare(x.date));
-    const empty = !w.main.length && !(w.dynamic || []).some(d => d.ex) && !w.statics.some(d => d.ex);
+    const empty = !w.main.some(m => !m.block) && !(w.dynamic || []).some(d => d.ex) && !w.statics.some(d => d.ex);
     const mix = mixOf(w);
     const avoided = [...w.main, ...w.statics].filter(m => m.ex && sc.avoid.has(m.ex)).map(m => EX[m.ex].name);
 
@@ -411,12 +430,13 @@ function renderEditor(ctx, client, s) {
         <h3><span class="step-n">2</span>Main workout</h3>
         ${methodHtml()}
         <p class="muted small" style="margin:0">Mix machines, free weights and bodyweight exercises, and/or cardio.${mix ? ` <strong>Current mix:</strong> ${esc(mix)}.` : ''}</p>
-        <ol class="main-list">${w.main.map(mainItem).join('')}</ol>
+        <ol class="main-list">${w.main.map((m, i) => m.block ? '' : mainItem(m, i)).join('')}</ol>
         <div class="btn-row"><button type="button" class="btn sm primary" data-add-ex>+ Exercise</button><button type="button" class="btn sm" data-add-cardio>+ Cardio</button></div>
       </section>
-      ${cardio('cooldown', 3, 'Cool-down: cardio machine')}
+      ${cbmHtml()}
+      ${cardio('cooldown', 4, 'Cool-down: cardio machine')}
       <section class="card stack">
-        <h3><span class="step-n">4</span>Static stretches</h3>
+        <h3><span class="step-n">5</span>Static stretches</h3>
         <ol class="slots">${w.statics.map((_, i) => stretchRow('statics', i, 'stat')).join('')}</ol>
         <div class="btn-row"><button type="button" class="btn sm" data-add-slot="statics">+ Add stretch</button><button type="button" class="btn sm" data-suggest="statics">Suggest for this workout</button></div>
       </section>
@@ -514,6 +534,7 @@ function renderEditor(ctx, client, s) {
     if (e.target.matches('[data-copy]') && e.target.value) {
       const p = sessionsOf(client.id).find(x => x.id === e.target.value);
       const w = structuredClone(p.workout); if (w.ramp) w.ramp.checked = {}; w.main.forEach(m => { m.actual = ''; m.done = false; if (m.log) m.log = m.log.map(() => ({ kg: '', reps: '' })); });
+      if (!w.main.some(m => m.block)) w.main.push(...s.workout.main.filter(m => m.block));   // keep today's core, balance & mobility
       s.workout = w; if (!s.title) s.title = p.title; persist(); draw(); toast('Copied: adjust the loads for today');
     }
   });
@@ -532,8 +553,12 @@ function renderEditor(ctx, client, s) {
       return openPicker(client, sc, mode, id => { set(s, path, id); persist(); draw(); });
     }
     if (t.dataset.rm) { const [list, i] = t.dataset.rm.split('.'); w[list].splice(+i, 1); persist(); return draw(); }
-    if (t.dataset.up) { const i = +t.dataset.up; [w.main[i - 1], w.main[i]] = [w.main[i], w.main[i - 1]]; persist(); return draw(); }
-    if (t.dataset.down) { const i = +t.dataset.down; [w.main[i + 1], w.main[i]] = [w.main[i], w.main[i + 1]]; persist(); return draw(); }
+    if (t.dataset.up || t.dataset.down) {
+      const i = +(t.dataset.up || t.dataset.down), same = j => !!w.main[j]?.block === !!w.main[i].block;
+      let j = i; do { j += t.dataset.up ? -1 : 1; } while (j >= 0 && j < w.main.length && !same(j));
+      if (j >= 0 && j < w.main.length) [w.main[j], w.main[i]] = [w.main[i], w.main[j]];
+      persist(); return draw();
+    }
     if (t.hasAttribute('data-add-ex')) return openPicker(client, sc, 'main', id => { w.main.push({ type: 'ex', ex: id, sets: '3', reps: '10', load: '', rest: '60 s' }); openItems.add(w.main.at(-1)); if (METHOD_BY_ID[w.method]) prescribe(); else doseNew(w.main.at(-1)); persist(); draw(); });
     if (t.hasAttribute('data-deload')) { const n = applyDeload(w); persist(); draw(); return toast(`Deload: ${n} exercise${n === 1 ? '' : 's'} lightened`); }
     if (t.hasAttribute('data-undeload')) {
@@ -541,6 +566,24 @@ function renderEditor(ctx, client, s) {
       for (const m of w.main) { if (m.load) m.load = m.load.replace(/\s*\(deload\)|,?\s*~10% lighter/g, '').trim(); if (m.techBy === 'you' && !m.tech) delete m.techBy; }
       if (METHOD_BY_ID[w.method]) prescribe(); else { const c = store.getClient(client.id); const plan = recommendMethods(c).plan; prescribeGoal(w.main, plan); addTechniques(w.main, c, plan, { avoid: sc.avoid }); }
       persist(); draw(); return toast('Back to the normal plan');
+    }
+    if (t.dataset.addCbm) {
+      const b = t.dataset.addCbm, area = { core: 'Abs', balance: 'Balance', mobility: 'Mobility' }[b];
+      return openPicker(client, sc, 'main', id => {
+        const lvl = recommendMethods(store.getClient(client.id)).level;
+        w.main.push({ type: 'ex', ex: id, block: b, load: '', ...cbmDose(id, lvl) }); openItems.add(w.main.at(-1)); persist(); draw();
+      }, { area });
+    }
+    if (t.hasAttribute('data-suggest-cbm')) {
+      const keep = w.main.filter(m => m.block && (m.log || []).some(r => r.reps || r.kg));
+      const plan = planCbm(store.getClient(client.id), { date: s.date, exclude: s.id });
+      w.main = [...w.main.filter(m => !m.block), ...keep, ...plan.items.filter(x => !keep.some(k => k.ex === x.ex))];
+      persist(); draw(); return toast(plan.summary ? `Suggested: ${plan.summary}` : 'Nothing to add for this client');
+    }
+    if (t.dataset.progress) {
+      const m = w.main[+t.dataset.progress], c = store.getClient(client.id), nx = nextStep(m.ex, c, sc.avoid);
+      if (nx) { m.ex = nx.id; Object.assign(m, cbmDose(nx.id, recommendMethods(c).level)); m.log = []; persist(); draw(); toast(`Moved up to ${nx.name}`); }
+      return;
     }
     if (t.dataset.toggleItem) { const m = w.main[+t.dataset.toggleItem]; if (openItems.has(m)) openItems.delete(m); else openItems.add(m); return draw(); }
     if (t.hasAttribute('data-toggle-plan')) { planOpen = !planOpen; return draw(); }
@@ -616,10 +659,10 @@ function renderEditor(ctx, client, s) {
 
 /* ================= Exercise picker ================= */
 
-function openPicker(client, sc, mode, onPick) {
+function openPicker(client, sc, mode, onPick, opts = {}) {
   const filters = mode === 'main' ? ['All', 'Machine', 'Free weights', 'Bodyweight'] : null;
   const areas = mode === 'main' ? ['All', ...CATEGORIES.filter(c => c !== 'Stretches')] : null;
-  let filter = 'All', area = 'All', q = '';
+  let filter = 'All', area = opts.area || 'All', q = '';
   const back = h(`<div class="sheet-backdrop"><div class="sheet stack picker" role="dialog" aria-label="Choose an exercise">
     <div class="sheet-head"><h3>${mode === 'main' ? 'Choose an exercise' : `Choose a ${mode.toLowerCase()}`}</h3><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <input type="search" placeholder="Search name or muscle…" data-q>

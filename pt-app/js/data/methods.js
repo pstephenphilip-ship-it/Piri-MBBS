@@ -128,6 +128,7 @@ export function goalPlan(client, level) {
 export function prescribeGoal(list, plan) {
   let ci = 0;
   for (const m of list) {
+    if (m.block) continue;
     const d = isLift(m) ? plan.forItem(m, COMPOUND.has(EX[m.ex].pattern) ? ci++ : -1) : null;
     if (d) Object.assign(m, { sets: d.sets, reps: d.reps, rest: d.rest, style: d.style });
   }
@@ -521,12 +522,15 @@ export const SPLIT = {
 /** Apply a method to a workout's main list in place. */
 export function applyMethod(workout, methodId, client, ctx = {}) {
   const meth = METHOD_BY_ID[methodId]; if (!meth) return;
-  const list = workout.main;
+  const extra = workout.main.filter(m => m.block);          // core / balance / mobility keep their own doses
+  const list = workout.main.filter(m => !m.block);
+  workout.main = list;
   for (const m of list.filter(m => m.auto)) if (methodId !== 'complex') list.splice(list.indexOf(m), 1);
   clearPlan(list);
   const plan = ctx.plan || goalPlan(client, clientLevel(client).level);
   meth.apply(list, plan, ctx);
   addTechniques(list, client, plan, { ...ctx, method: methodId });
+  workout.main.push(...extra);
 }
 
 /** "12-10-8-6" → planned reps for set j. */
