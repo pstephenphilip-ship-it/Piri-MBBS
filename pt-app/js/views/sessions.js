@@ -7,7 +7,7 @@
 //   #/clients/:id/sessions/new/catchup     new catch-up
 //   #/clients/:id/sessions/event/:eventId  open (or create) the report for a calendar booking
 //   #/clients/:id/sessions/:sid            open a session
-import { planCbm, cbmDose, ladderHint, nextStep, BLOCK_LABEL } from '../data/cbm.js';
+import { planCbm, cbmDose, ladderHint, nextStep, prevStep, BLOCK_LABEL } from '../data/cbm.js';
 import { blockInfo, deloadSignals, applyDeload, clearDeloadMarks, DELOAD_RULES } from '../data/weekly.js';
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
@@ -272,7 +272,7 @@ function renderEditor(ctx, client, s) {
         ${e ? `<button type="button" class="mi-summary" data-toggle-item="${i}" aria-expanded="${open}">
           <span class="slot-n ${m.group ? 'grp' : ''}">${esc(m.group || nOf(m))}</span>
           <span class="ms-text"><span class="ms-name">${esc(e.name)}${m.auto ? ' <span class="tag">Added</span>' : ''} ${flag(m.ex)}</span>
-            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}${tech ? ` <span class="tag tech">${esc(tech.name)}</span>` : ''}${lad?.ready && lad.next ? ' <span class="tag ok">Ready to progress</span>' : ''}</span>
+            <span class="ms-dose"><span class="tnum">${esc(m.sets || '–')} × ${esc(m.reps || '–')}</span>${m.rest ? ` · ${esc(m.rest)}` : ''}${st ? ` · ${esc(st.name)}` : ''}${tech ? ` <span class="tag tech">${esc(tech.name)}</span>` : ''}${lad?.ready && lad.next ? ' <span class="tag ok">Ready to progress</span>' : ''}${lad?.struggling ? ' <span class="tag warn">Step down?</span>' : ''}</span>
             ${m.done ? '<span class="ms-last"><span class="tag ok">Done</span></span>' : logged ? `<span class="ms-last">${logged} of ${m.log.length} sets logged</span>` : last ? `<span class="ms-last">Last: <span class="tnum">${esc(last.summary)}</span></span>` : ''}</span>
           <svg class="ms-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>` : `<div class="mi-head"><span class="slot-n">${nOf(m)}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>`}
@@ -295,7 +295,7 @@ function renderEditor(ctx, client, s) {
               <small class="muted">${tech ? (m.techBy === 'you' ? 'Chosen by you.' : 'Suggested for the goals.') : 'Drop sets, rest-pause, cluster sets, forced reps, negatives or pyramids on this exercise.'}</small></label>
             ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
           </details>
-          ${lad ? `<div class="perf-box ladder"><div class="perf-hint small">${esc(lad.text)}</div>${lad.ready && lad.next ? `<button type="button" class="btn sm primary" data-progress="${i}">Move up to ${esc(lad.next.name)}</button>` : ''}</div>` : ''}
+          ${lad ? `<div class="perf-box ladder ${lad.struggling ? 'struggle' : ''}"><div class="perf-hint small">${esc(lad.text)}</div>${lad.ready && lad.next ? `<button type="button" class="btn sm primary" data-progress="${i}">Move up to ${esc(lad.next.name)}</button>` : ''}${lad.struggling && lad.down ? `<button type="button" class="btn sm" data-regress="${i}">Step down to ${esc(lad.down.name)}</button>` : ''}</div>` : ''}
           ${hist(m).length ? historyBox(m, i, !!lad) : ''}
         </div>` : m.notes ? `<p class="muted small mi-note-line">${esc(m.notes)}</p>` : ''}
       </li>`;
@@ -583,6 +583,11 @@ function renderEditor(ctx, client, s) {
       const plan = planCbm(store.getClient(client.id), { date: s.date, exclude: s.id });
       w.main = [...w.main.filter(m => !m.block), ...keep, ...plan.items.filter(x => !keep.some(k => k.ex === x.ex))];
       persist(); draw(); return toast(plan.summary ? `Suggested: ${plan.summary}` : 'Nothing to add for this client');
+    }
+    if (t.dataset.regress) {
+      const m = w.main[+t.dataset.regress], c = store.getClient(client.id), dn = prevStep(m.ex, c, sc.avoid);
+      if (dn) { m.ex = dn.id; Object.assign(m, cbmDose(dn.id, recommendMethods(c).level)); m.log = []; persist(); draw(); toast(`Stepped down to ${dn.name}`); }
+      return;
     }
     if (t.dataset.progress) {
       const m = w.main[+t.dataset.progress], c = store.getClient(client.id), nx = nextStep(m.ex, c, sc.avoid);

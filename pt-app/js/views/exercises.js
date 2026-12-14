@@ -1,6 +1,7 @@
 import { EXERCISES, CATEGORIES, EQUIPMENT, STRETCH_TYPES, subOf } from '../data/exercises.js';
 import { esc, h, chevron } from '../ui.js';
 import { libraryTabs } from './routines.js';
+import { ladderOf, LADDER_LABEL } from '../data/cbm.js';
 
 // Filter state survives navigating into a detail page and back.
 const state = { q: '', category: null, sub: null };
@@ -148,6 +149,10 @@ function renderDetail(ctx, id) {
       ${sec('Safety & who should modify', x.safety && ul(x.safety), 'span-2 ex-safety" id="ex-safety')}
       ${sec('Regressions (easier)', ul(x.regressions), '" id="ex-options')}
       ${sec('Progressions (harder)', ul(x.progressions))}
+      ${(() => { const l = ladderOf(x.id); if (!l) return '';
+        const N = Object.fromEntries(EXERCISES.map(e => [e.id, e.name]));
+        return sec(`Progression ladder · ${esc(LADDER_LABEL(l.key))}`, `<ol class="ladder">${l.list.map((id, i) => `<li class="${i === l.step ? 'here' : i < l.step ? 'done' : ''}">${i === l.step ? `<strong>${esc(N[id])}</strong> <span class="muted small">this exercise</span>` : `<a href="#/exercises/${id}">${esc(N[id])}</a>`}</li>`).join('')}</ol>
+          <p class="small muted" style="margin:8px 0 0">Move up a step once the client hits the top of the target on every set in 2 sessions in a row; step down if they fall short of the bottom of the target (or report pain) twice running. Workouts suggest both automatically.</p>`, 'span-2" id="ex-ladder'); })()}
     </div>
   </div>`));
   ctx.el.querySelector('.ex-jump').addEventListener('click', e => {

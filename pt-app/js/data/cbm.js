@@ -19,15 +19,24 @@ export const LADDERS = {
   Flexion: ['reverse-crunch', 'crunch', 'cable-crunch', 'hanging-knee-raise', 'hanging-leg-raise'],
   Extension: ['glute-bridge', 'back-extension'],
   Balance: ['tandem-stance', 'single-leg-stand', 'heel-to-toe-walk', 'star-reach', 'step-down', 'single-leg-ball-catch', 'lateral-hop-stick'],
+  // Mobility: from supported / small range to loaded, full range and standing.
+  Ankle: ['ankle-knee-to-wall', 'deep-squat-hold', 'cossack-squat'],
+  Hip: ['hip-cars', 'ninety-ninety-switch', 'couch-stretch', 'deep-squat-hold', 'cossack-squat'],
+  'Thoracic spine': ['foam-roller-t-spine', 'thread-the-needle'],
+  Shoulder: ['wall-slide', 'shoulder-cars', 'band-pass-through'],
 };
+export const LADDER_LABEL = k => ['Ankle', 'Hip', 'Thoracic spine', 'Shoulder'].includes(k) ? `${k} mobility` : k === 'Balance' ? 'Balance' : `Core: ${k.toLowerCase()}`;
 export const BLOCK_LABEL = { core: 'Core', balance: 'Balance', mobility: 'Mobility' };
 export const blockOf = exId => { const e = EX[exId]; if (!e) return ''; return e.pattern === 'Mobility' ? 'mobility' : e.pattern === 'Balance' ? 'balance' : (e.categories[0] === 'Abs' || e.fn) && e.pattern !== 'Hinge' && e.pattern !== 'Lunge' ? 'core' : ''; };
 
 /** The ladder an exercise sits on (and its step), or null. */
 export function ladderOf(exId) {
   const e = EX[exId]; if (!e) return null;
-  const key = e.pattern === 'Balance' ? 'Balance' : e.fn;
-  const list = LADDERS[key]; if (!list || !list.includes(exId)) return null;
+  const own = e.pattern === 'Balance' ? 'Balance' : e.fn;
+  // Its own function's ladder first; otherwise whichever ladder lists it (e.g. bird dog sits on anti-rotation).
+  const key = LADDERS[own]?.includes(exId) ? own : Object.keys(LADDERS).find(k => LADDERS[k].includes(exId));
+  if (!key) return null;
+  const list = LADDERS[key];
   return { key, list, step: list.indexOf(exId) };
 }
 
@@ -54,6 +63,7 @@ export function cbmDose(exId, level = 'beginner') {
 
 /* ---------- mastery and the next step ---------- */
 const top = r => { const ns = String(r || '').match(/\d+/g); return ns ? Math.max(...ns.map(Number)) : null; };
+const bottom = r => { const ns = String(r || '').match(/\d+/g); return ns ? Math.min(...ns.map(Number)) : null; };
 const unitOf = r => /\d\s*s\b/.test(r) ? ' s' : /\d\s*m\b/.test(r) ? ' m' : ' reps';
 
 /** Has the client hit the top of the target on every set in the last 2 sessions? */
@@ -63,7 +73,13 @@ export function mastery(client, exId, plannedReps, opts = {}) {
   if (!target) return { ready: false, target: null, unit: '', done: 0 };
   const ok = h => h.sets.length && h.sets.every(s => s.reps >= target);
   const done = hist.filter(ok).length;
-  return { ready: hist.length >= 2 && done === 2, target, unit: unitOf(plannedReps || hist[0]?.planned.reps || ''), done, tried: hist.length };
+  // Struggling: short of the bottom of the target, or pain reported, in each of the last 2 sessions.
+  const low = bottom(plannedReps) ?? bottom(hist[0]?.planned.reps);
+  const sessions = client.sessions || [];
+  const pain = h => { const r = sessions.find(x => x.id === h.sessionId)?.report || {}; return r.feel === 'Unwell / in pain' || (r.pain && !/^\s*(none|no|n\/a|-)\b/i.test(r.pain)); };
+  const hard = h => (low != null && h.sets.some(s => s.reps < low)) || pain(h);
+  const struggling = hist.length >= 2 && hist.every(hard);
+  return { ready: hist.length >= 2 && done === 2 && !struggling, struggling, painful: hist.some(pain), target, low, unit: unitOf(plannedReps || hist[0]?.planned.reps || ''), done, tried: hist.length };
 }
 
 const fits = (id, level, avoid) => EX[id] && !avoid.has(id) && EXLV.indexOf(EX[id].level) <= LV.indexOf(level) + 1;
@@ -76,12 +92,24 @@ export function nextStep(exId, client, avoid = screening(client).avoid) {
   return id ? EX[id] : null;
 }
 
-/** A coaching hint for a core or balance exercise, or '' if it isn't on a ladder. */
+/** The step below on the ladder that suits the client, or null. */
+export function prevStep(exId, client, avoid = screening(client).avoid) {
+  const l = ladderOf(exId); if (!l) return null;
+  const id = l.list.slice(0, l.step).reverse().find(x => EX[x] && !avoid.has(x));
+  return id ? EX[id] : null;
+}
+
+/** A coaching hint for a core, balance or mobility exercise, or null if it isn't on a ladder. */
 export function ladderHint(client, exId, plannedReps, opts = {}) {
   const l = ladderOf(exId); if (!l) return null;
   const m = mastery(client, exId, plannedReps, opts);
   const next = nextStep(exId, client);
   const goal = m.target ? `${m.target}${m.unit} on every set` : 'the top of the target on every set';
+  if (m.struggling) {
+    const down = prevStep(exId, client);
+    const why = m.painful ? 'Pain or discomfort reported' : `Short of ${m.low}${m.unit} on some sets`;
+    return { ready: false, struggling: true, next, down, text: `${why} in the last 2 sessions. ${down ? `Step down to ${down.name}, or lower the target.` : 'Lower the target or shorten the range until it feels solid.'}` };
+  }
   if (m.ready) return { ready: true, next, text: next ? `Mastered: ${goal} in the last 2 sessions. Next step: ${next.name}.` : `Mastered, and it's the top of this ladder: add load, time or one of the harder versions.` };
   return { ready: false, next, text: next ? `Step ${l.step + 1} of ${l.list.length}. Hit ${goal} in 2 sessions in a row to move on to ${next.name}${m.done ? ` (${m.done} of 2 so far)` : ''}.` : `Top step of this ladder. Keep building ${goal}.` };
 }
@@ -120,14 +148,15 @@ const MOBILITY_DEFAULT = ['ankle-knee-to-wall', 'ninety-ninety-switch', 'thread-
 
 /** Where on a ladder to start: the furthest step used (one up if mastered), else from level and tests. */
 function ladderStart(client, list, startIdx, level, avoid, before) {
-  let best = -1, bestId = null;
-  for (const [i, id] of list.entries()) if (exerciseHistory(client, id, { before }).length && i > best) { best = i; bestId = id; }
+  // Resume from the step used most recently (so a step down sticks).
+  let best = -1, bestId = null, bestDate = '';
+  for (const [i, id] of list.entries()) { const h = exerciseHistory(client, id, { before })[0]; if (h && h.date >= bestDate) { best = i; bestId = id; bestDate = h.date; } }
   if (bestId) {
     const h = exerciseHistory(client, bestId, { before })[0];
-    const ready = mastery(client, bestId, h.planned.reps, { before }).ready;
-    const from = ready ? best + 1 : best;
-    const id = list.slice(from).find(x => fits(x, level, avoid)) || list.slice(0, from + 1).reverse().find(x => fits(x, level, avoid));
-    if (id) return { id, why: ready ? `moved up from ${EX[bestId].name}` : 'continuing from last time' };
+    const m = mastery(client, bestId, h.planned.reps, { before });
+    const from = m.ready ? best + 1 : m.struggling ? Math.max(0, best - 1) : best;
+    const id = (m.struggling ? list.slice(0, from + 1).reverse() : list.slice(from)).find(x => fits(x, level, avoid)) || list.slice(0, from + 1).reverse().find(x => fits(x, level, avoid));
+    if (id) return { id, why: m.ready ? `moved up from ${EX[bestId].name}` : m.struggling && id !== bestId ? `stepped down from ${EX[bestId].name}` : 'continuing from last time' };
   }
   const id = list.slice(startIdx).find(x => fits(x, level, avoid)) || list.slice(0, startIdx).reverse().find(x => fits(x, level, avoid));
   return id ? { id, why: '' } : null;
@@ -199,10 +228,28 @@ export function planCbm(client, { date, exclude, counts, skip } = {}) {
     const ranked = [...pool.filter(([id]) => !lastMob.has(id)), ...pool.filter(([id]) => lastMob.has(id))];
     for (const [id, why] of ranked) {
       if (items.filter(x => x.block === 'mobility').length >= want.mobility) break;
-      if (fits(id, level, avoid)) add(id, 'mobility', why);
+      if (!fits(id, level, avoid)) continue;
+      const l = ladderOf(id), step = l ? ladderStart(client, l.list, l.step, level, avoid, date) : null;
+      if (step && !used.has(step.id) && !(skip?.has(step.id))) add(step.id, 'mobility', `${why}${step.why ? ' · ' + step.why : ''}`); else add(id, 'mobility', why);
     }
   }
   const count = b => items.filter(x => x.block === b).length;
   const summary = ['core', 'balance', 'mobility'].filter(count).map(b => `${count(b)} ${BLOCK_LABEL[b].toLowerCase()}`).join(' + ');
   return { items, summary, notes, want };
+}
+
+/** Where the client is on every ladder they have used: latest exercise, step and status. */
+export function progressions(client) {
+  const out = [];
+  for (const [key, list] of Object.entries(LADDERS)) {
+    let best = null;
+    for (const id of list) { const h = exerciseHistory(client, id)[0]; if (h && (!best || h.date > best.h.date)) best = { id, h }; }
+    if (!best) continue;
+    const l = ladderOf(best.id);
+    if (l?.key !== key) continue;   // shown under its own ladder
+    const hint = ladderHint(client, best.id, best.h.planned.reps);
+    out.push({ key, label: LADDER_LABEL(key), ex: EX[best.id], step: l.step + 1, of: list.length, last: best.h, status: hint.struggling ? 'struggling' : hint.ready ? 'ready' : 'building', hint });
+  }
+  const rank = { ready: 0, struggling: 1, building: 2 };
+  return out.sort((a, b) => rank[a.status] - rank[b.status]);
 }

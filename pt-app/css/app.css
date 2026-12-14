@@ -1166,3 +1166,20 @@ body.sheet-open { overflow: hidden; }
 .ov > .card { margin-bottom: 16px; }
 .ov-health { padding-bottom: 14px; }
 .ov-health summary.sec-head { margin-bottom: 0; flex-wrap: wrap; }
+
+/* Progression ladders */
+.ladder { margin: 0; padding-left: 22px; }
+.ladder li { padding: 4px 0; color: var(--muted); }
+.ladder li.done { color: var(--text); }
+.ladder li.here { color: var(--text); }
+.ladder li.here::marker { color: var(--accent); font-weight: 700; }
+.lad-list { display: flex; flex-direction: column; margin-top: 10px; }
+.lad-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid var(--border); }
+.lad-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.lad-k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.lad-steps { display: flex; gap: 4px; }
+.lad-steps span { flex: 1; max-width: 48px; height: 6px; border-radius: 3px; background: var(--border); }
+.lad-steps span.done { background: var(--accent-soft); }
+.lad-steps span.on { background: var(--accent); }
+.warn-t { color: var(--warn); font-weight: 600; }
+.perf-box.ladder.struggle .perf-hint { color: var(--warn); }

@@ -24,6 +24,7 @@ import { EXERCISES } from '../data/exercises.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, REP_STYLES, recommendMethods } from '../data/methods.js';
 import { ROUTINES } from '../data/routines.js';
 import { refreshProgramme } from '../data/programmes.js';
+import { planCbm, progressions } from '../data/cbm.js';
 import { syncStatus, onStatus } from '../sync.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
 import { renderProgress } from './progress.js';
@@ -59,7 +60,7 @@ export function render(ctx) {
     case 'sessions': return renderSessions(sub, client, rest);
     case 'week': return renderWeek(sub, client, rest);
     case 'progress': return renderProgress(sub, client, rest);
-    case 'training': return renderTraining(sub, client);
+    case 'training': renderTraining(sub, client); if (rest[0] === 'ladders') requestAnimationFrame(() => body.querySelector('#ladders')?.scrollIntoView({ block: 'start' })); return;
     case 'profile': return renderProfile(sub, client);
     case 'notes': return renderNotes(sub, client);
     default: body.append(h('<p class="empty">Unknown section.</p>'));
@@ -478,6 +479,8 @@ function renderOverview(ctx, c) {
           ${nextW ? line('Workout', `<strong>${esc(nextW.name)}</strong>${nextW.cardio ? ` <span class="muted">+ ${esc(nextW.cardio.mins)} min cardio</span>` : ''}`, `#/clients/${c.id}/sessions/new/programme`, 'Plan') : ''}
           ${blk.week ? line('Block', blk.deload ? '<strong>Deload week</strong> <span class="muted">· keep it light</span>' : `Week ${blk.week} of ${blk.length}`, `#/clients/${c.id}/week`, 'Week') : ''}
           ${lastS ? line('Last', `<a href="#/clients/${c.id}/sessions/${lastS.id}">${esc(shortDate(lastS.date))} · ${lastS.kind === 'workout' ? esc(lastS.title || 'Workout') : 'Catch-up'}</a>${lastS.report?.rpe ? ` <span class="muted">· RPE ${esc(lastS.report.rpe)}</span>` : ''}`, `#/clients/${c.id}/sessions`, 'All') : ''}
+          ${(() => { const pr = progressions(c), up2 = pr.filter(x => x.status === 'ready').length, dn = pr.filter(x => x.status === 'struggling').length;
+            return up2 || dn ? line('Progress', [up2 && `<strong>${up2}</strong> ready to move up`, dn && `<span class="warn-t">${dn} to step down</span>`].filter(Boolean).join(' · '), `#/clients/${c.id}/training/ladders`, 'View') : ''; })()}
           ${lastS?.report?.next ? `<p class="small ov-note"><strong>Next time:</strong> ${esc(lastS.report.next)}</p>` : ''}
         </section>
 
@@ -672,6 +675,18 @@ function renderTraining(ctx, c) {
         <a class="btn sm" href="#/routines/for/${c.id}">${p ? 'Choose from library instead' : 'Choose from library'}</a>
       </div>
     </section>
+    ${(() => { const pr = progressions(c), plan = planCbm(c);
+      const st = { ready: '<span class="tag ok">Ready to move up</span>', struggling: '<span class="tag warn">Step down</span>', building: '' };
+      return `<section class="card" id="ladders">
+        <div class="sec-head"><h3>Core, balance &amp; mobility</h3>${plan.summary ? `<span class="meta">${esc(plan.summary)} a session</span>` : ''}</div>
+        <ul class="ex-list small">${plan.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+        ${pr.length ? `<div class="lad-list">${pr.map(x => `<div class="lad-row">
+            <div class="lad-top"><span class="lad-k">${esc(x.label)}</span>${st[x.status]}</div>
+            <div class="lad-steps" aria-label="Step ${x.step} of ${x.of}">${Array.from({ length: x.of }, (_, i) => `<span class="${i + 1 < x.step ? 'done' : i + 1 === x.step ? 'on' : ''}"></span>`).join('')}</div>
+            <div><a href="#/exercises/${x.ex.id}"><strong>${esc(x.ex.name)}</strong></a> <span class="muted small">· step ${x.step} of ${x.of} · last ${esc(shortDate(x.last.date))}: ${esc(/\d\s*s\b/.test(x.last.planned.reps || '') ? x.last.sets.map(z => z.reps + ' s').join(', ') : /\d\s*m\b/.test(x.last.planned.reps || '') ? x.last.sets.map(z => z.reps + ' m').join(', ') : x.last.summary)}</span></div>
+            <div class="small muted">${esc(x.hint.text)}</div></div>`).join('')}</div>`
+          : '<p class="small muted" style="margin:8px 0 0">No core, balance or mobility work logged yet. Once it is, each progression ladder shows here with the next step.</p>'}
+      </section>`; })()}
     <section class="card">
       <div class="sec-head"><h3>Level</h3></div>
       <div class="detail-grid">
