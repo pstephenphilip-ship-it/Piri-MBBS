@@ -68,14 +68,64 @@ export function workoutFromRoutine(routine, index, avoid = new Map(), client = n
   return w;
 }
 
-/** The client's next workout in their assigned programme. */
+/** What a list of exercises mostly trains: counts of push, pull and leg work. */
+function focusOf(ids) {
+  const f = { push: 0, pull: 0, legs: 0 };
+  for (const id of ids) {
+    const e = EX[id]; if (!e) continue;
+    const c = e.categories || [];
+    if (e.pattern === 'Push' || (e.pattern === 'Isolation' && c.some(x => ['Chest', 'Shoulders'].includes(x)) && !/raise.*rear|reverse|face/i.test(e.id)) || (e.pattern === 'Isolation' && /triceps|pushdown|dip/.test(e.id))) f.push++;
+    else if (e.pattern === 'Pull' || (e.pattern === 'Isolation' && /curl|shrug/.test(e.id) && !/leg-curl/.test(e.id)) || /face-pull|reverse-fly/.test(e.id)) f.pull++;
+    else if (['Squat', 'Hinge', 'Lunge'].includes(e.pattern) || c.some(x => ['Quads', 'Hamstrings', 'Calves'].includes(x))) f.legs++;
+  }
+  return f;
+}
+const cosine = (a, b) => { const k = Object.keys(a); const d = k.reduce((t, x) => t + a[x] * b[x], 0), n = Math.hypot(...k.map(x => a[x])) * Math.hypot(...k.map(x => b[x])); return n ? d / n : 0; };
+const baseName = t => String(t || '').toLowerCase().replace(/\s*(\d+|[a-c])\s*$/i, '').trim();
+const dayIds = w => w.groups.flatMap(g => g.items.filter(i => !i.optional).map(i => i.ex));
+
+/**
+ * Which day of the programme a session was: its programme link if it is this
+ * version of the programme, else its title, else the exercises it contained.
+ * Returns an index into the programme's workouts, or -1.
+ */
+export function matchProgrammeDay(p, s) {
+  const W = p.routine.workouts;
+  if (s.programme && s.programme.assigned === p.assigned && W[s.programme.index]) return s.programme.index;
+  const title = String(s.title || '').toLowerCase().trim();
+  if (title) {
+    const exact = W.findIndex(w => w.name.toLowerCase() === title);
+    if (exact >= 0) return exact;
+    const byBase = W.findIndex(w => baseName(w.name) === baseName(title) && !w.cardioDay);
+    if (byBase >= 0) return byBase;
+  }
+  const ids = (s.workout?.main || []).filter(m => m.ex && !m.block).map(m => m.ex);
+  if (!ids.length) return W.findIndex(w => w.cardioDay && (s.workout?.main || []).some(m => m.type === 'cardio')) ;
+  const f = focusOf(ids), set = new Set(ids);
+  let best = -1, score = 0;
+  W.forEach((w, i) => {
+    if (w.cardioDay) return;
+    const d = dayIds(w), sc = cosine(f, focusOf(d)) + d.filter(x => set.has(x)).length / Math.max(d.length, ids.length);
+    if (sc > score + 1e-9) { score = sc; best = i; }
+  });
+  return score >= 0.7 ? best : -1;
+}
+
+/** The client's next workout in their programme (sessions with you; their own days are skipped). */
 export function nextProgrammeIndex(client) {
   const p = client.programme; if (!p) return null;
-  const done = (client.sessions || []).filter(x => x.programme?.assigned === p.assigned)
-    .sort((a, b) => (a.date + (a.created || '')).localeCompare(b.date + (b.created || '')));
-  const last = done.at(-1), W = p.routine.workouts, n = W.length;
-  let i = last ? (last.programme.index + 1) % n : (p.startIndex || 0) % n;
-  for (let k = 0; k < n && W[i]?.solo; k++) i = (i + 1) % n;   // sessions with you; their own days are skipped
+  const W = p.routine.workouts, n = W.length;
+  const today = ymd(new Date());
+  // The most recent workout that happened (completed, or dated today or earlier), or one planned from this programme.
+  const recent = (client.sessions || []).filter(x => x.kind === 'workout' && (x.status === 'Completed' || x.date <= today || x.programme?.assigned === p.assigned)
+      && (p.auto || x.programme?.assigned === p.assigned || (x.created || x.date) >= p.assigned))   // a library routine starts where you chose
+    .sort((a, b) => (b.date + (b.created || '')).localeCompare(a.date + (a.created || '')));
+  let i = (p.startIndex || 0) % n;
+  for (const s of recent.slice(0, 6)) {
+    const k = matchProgrammeDay(p, s);
+    if (k >= 0) { i = (k + 1) % n; break; }
+  }
+  for (let k = 0; k < n && W[i]?.solo; k++) i = (i + 1) % n;
   return i;
 }
 
