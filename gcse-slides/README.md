@@ -106,3 +106,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 6.1.3 | Carboxylic acids and esters: solubility, reactions as acids, esterification (acid and anhydride routes), acid vs alkaline hydrolysis, acyl chlorides (SOCl₂) and their reactions |
 | 6.2.1 | Amines: classification and naming, basicity and salts, haloalkane + excess ethanolic NH₃ with a multiple-substitution model, phenylamine from nitrobenzene (Sn/HCl) |
 | 6.2.2 | Amino acids, amides and chirality: α-amino acid reactions (acid, alkali, esterification), primary and secondary amides, peptide links, chiral centres found by a checked routine, 3D enantiomer drawings |
+| 6.2.3 | Polyesters and polyamides: condensation polymerisation (PET, PLA, nylon-6,6, nylon-6, Kevlar), acid and base hydrolysis per repeat unit, monomers from a polymer section, addition vs condensation, repeat-unit formulae and Mr checked |
