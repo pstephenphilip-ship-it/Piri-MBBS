@@ -79,6 +79,7 @@ export const SCHEMAS = {
       { id: 'alcohol', type: 'number', label: 'Alcohol (units a week)', hint: 'UK guideline: no more than 14.' },
       { id: 'h2', type: 'heading', label: 'Exercise' },
       { id: 'experience', type: 'select', label: 'Training experience', options: ['New to exercise', 'Some experience', 'Experienced (training 6+ months)'] },
+      { id: 'years', type: 'select', label: 'Consistent strength training', options: ['Under 6 months', '6–12 months', '1–2 years', '2–5 years', '5+ years'], hint: 'Advanced needs 2+ years and a strength test result (squat or bench rep-max) at or above the standard.', showIf: v => v.experience && v.experience !== 'New to exercise' },
       { id: 'current', type: 'text', label: 'Activity at the moment', placeholder: 'e.g. 2 gym sessions and a park run a week' },
       { id: 'injuries', type: 'textarea', label: 'Past injuries or operations' },
       { id: 'prefs', type: 'chips', label: 'Enjoys', options: ['Free weights', 'Machines', 'Cardio machines', 'Bodyweight', 'Classes', 'Outdoors', 'Sport', 'Yoga / Pilates', 'Short, intense sessions', 'Longer, steady sessions'] },

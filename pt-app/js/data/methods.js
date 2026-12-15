@@ -4,6 +4,7 @@
 import { EXERCISES } from './exercises.js';
 import { conditionIds, screening, riskProfile } from './screening.js';
 import { ageFrom } from '../ui.js';
+import { strengthStandard } from './strength.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 
@@ -97,11 +98,14 @@ export function goalPlan(client, level) {
     if (top?.style === 'pause' || top?.style === 'isometric') top.style = 'standard';
     notes.push('Blood pressure / heart: no very heavy sets, keep 2–3 reps in reserve and keep breathing (no breath-holding).');
   }
-  if (has(['pregnant', 'postnatal'])) {
+  if (has(['pregnant']) || (has(['postnatal']) && !risk?.postnatalOk)) {
     for (const d of [main, acc, top].filter(Boolean)) if (/^[1-7]–/.test(d.reps)) d.reps = '10–12';
     notes.push('Pregnancy / postnatal: moderate loads, nothing to failure.');
+  } else if (has(['postnatal'])) {
+    for (const d of [main, top].filter(Boolean)) if (/^[1-5]–/.test(d.reps)) d.reps = '6–10';
+    notes.push('Postnatal, 12+ weeks and cleared: back to normal training with conservative loads, nothing to failure; a return-to-running screen (e.g. hopping, single-leg tests, no leaking) before running or jumping.');
   }
-  const noJump = has(['osteoporosis', 'pregnant', 'postnatal', 'kneereplacement', 'hipreplacement', 'recentinjury', 'older']);
+  const noJump = has(['osteoporosis', 'pregnant', 'kneereplacement', 'hipreplacement', 'recentinjury', 'older']) || (has(['postnatal']) && !risk?.postnatalOk);
   if (noJump) {
     if (style === 'explosive') style = 'rise';
     if (accStyle === 'explosive') accStyle = 'rise';
@@ -586,8 +590,10 @@ export function repsForSet(reps, j) {
 
 /* ---------- client level + recommendation ---------- */
 
-const EXPERIENCE = { 'New to exercise': 'beginner', 'Some experience': 'intermediate', 'Experienced (training 6+ months)': 'advanced' };
-const CAP_BEGINNER = { postnatal: 'postnatal' };
+// Experience → level. Advanced needs 2+ years of training and a strength standard (see strength.js).
+const EXPERIENCE = { 'New to exercise': 'beginner', 'Some experience': 'beginner', 'Experienced (training 6+ months)': 'intermediate' };
+const YEARS = { 'Under 6 months': 0, '6–12 months': 1, '1–2 years': 2, '2–5 years': 3, '5+ years': 4 };
+const CAP_BEGINNER = {};
 const CAP_INTER = { pregnant: 'pregnant', older: 'aged 65+', young: 'under 18', hypertension: 'high blood pressure', heart: 'heart condition', stroke: 'stroke history', ms: 'MS', recentinjury: 'recent injury' };
 const STRAIN = ['hypertension', 'heart', 'betablockers', 'stroke', 'pregnant', 'postnatal', 'young', 'eating'];
 const NO_IMPACT = ['pregnant', 'postnatal', 'osteoporosis', 'hipreplacement', 'kneereplacement', 'recentinjury', 'knee', 'osteoarthritis'];
@@ -599,6 +605,21 @@ export function clientLevel(client) {
   const why = [];
   let level = EXPERIENCE[exp];
   if (level) why.push(`${exp.replace(/ \(.*\)/, '')} (lifestyle)`); else { level = 'beginner'; why.push('Training experience not recorded yet'); }
+  const y = YEARS[client.lifestyle?.values?.years];
+  if (y != null && exp !== 'New to exercise') { level = y === 0 ? 'beginner' : 'intermediate'; why.push(`${client.lifestyle.values.years} of consistent training`); }
+  // Advanced: 2+ years (or "experienced" with no years given) and a strength test at the standard.
+  if (level === 'intermediate' && (y == null || y >= 3)) {
+    const std = strengthStandard(client);
+    if (std.known && std.met) { level = 'advanced'; why.push(`Strength standard met (${std.text})`); }
+    else if (std.known) why.push(`Below the advanced strength standard (${std.text})`);
+    else if (y >= 3) why.push('2+ years: add a squat or bench rep-max test to check for advanced');
+  }
+  // Postnatal: beginner until 12+ weeks with the check cleared and no pelvic floor symptoms; then up to intermediate until 6 months.
+  if (ids.includes('postnatal')) {
+    const R = riskProfile(client);
+    if (!R.postnatalOk && rank(level) > 0) { level = 'beginner'; why.push('Kept at beginner: postnatal (under 12 weeks, check not cleared or pelvic floor symptoms)'); }
+    else if (R.postnatalOk && rank(level) > 1 && !(R.postnatalWeeks >= 26)) { level = 'intermediate'; why.push('Postnatal under 6 months: capped at intermediate'); }
+  }
   const auto = level;
   for (const id of ids) {
     if (CAP_BEGINNER[id] && rank(level) > 0) { level = 'beginner'; why.push(`Kept at beginner: ${CAP_BEGINNER[id]}`); }

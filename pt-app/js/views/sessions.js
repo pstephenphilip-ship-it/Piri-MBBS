@@ -18,7 +18,8 @@ import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
-import { exerciseHistory, progressionHint, fmtSets } from '../data/performance.js';
+import { exerciseHistory, fmtSets } from '../data/performance.js';
+import { planLoads, progressionAdvice } from '../data/loading.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -142,6 +143,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 /** Plan a programme session already deloaded in a deload week or when recovery signals are present (the banner has Undo). */
 function autoDeload(client, s) {
+  planLoads(s.workout, client, s.date);
   if (blockInfo(client, s.date).deload || deloadSignals(client, s.date).length) applyDeload(s.workout);
 }
 
@@ -282,8 +284,8 @@ function renderEditor(ctx, client, s) {
     if (w.deload) return `<div class="banner small"><strong>Deload session.</strong> ${esc(DELOAD_RULES.slice(0, 3).join('; '))}. <button type="button" class="link" data-undeload>Undo</button></div>`;
     if (b.deload) return `<div class="banner small"><strong>Deload week</strong> (week ${b.week} of ${b.length}). ${esc(DELOAD_RULES.join('; '))}. <button type="button" class="btn sm" data-deload>Make this a deload session</button> ${week}</div>`;
     const sig = deloadSignals(c, s.date);
-    if (sig.length) return `<div class="banner warn small"><strong>Recovery check:</strong> ${esc(sig.join('; '))}. Consider a deload. <button type="button" class="btn sm" data-deload>Make this a deload session</button> ${week}</div>`;
-    return '';
+    if (sig.length) return `<div class="banner warn small">${w.phase ? `${esc(w.phase)} ` : ''}<strong>Recovery check:</strong> ${esc(sig.join('; '))}. Consider a deload. <button type="button" class="btn sm" data-deload>Make this a deload session</button> ${week}</div>`;
+    return w.phase ? `<div class="banner small">${esc(w.phase)} ${week}</div>` : '';
   }
 
   /* ---- workout ---- */
@@ -367,7 +369,7 @@ function renderEditor(ctx, client, s) {
       const past = hist(m);
       if (!past.length) return '';
       return `<div class="perf-box">
-        ${laddered ? '' : `<div class="perf-hint small">${esc(progressionHint(past[0], m.ex, m.reps))}</div>`}
+        ${laddered ? '' : `<div class="perf-hint small">${esc(progressionAdvice(store.getClient(client.id), past[0], m.ex, m.reps, { deload: !!w.deload }))}</div>`}
         <div class="perf-head">${past[0].sets.some(x => x.kg != null) ? `<button type="button" class="btn sm" data-use-last="${i}">Use last weights</button>` : '<span></span>'}
           <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${past.length})</a></div>
       </div>`;
@@ -392,6 +394,8 @@ function renderEditor(ctx, client, s) {
     };
     const actual = (i, ph) => `<div class="mi-actual"><label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${w.main[i].done ? 'checked' : ''}><span>Done</span></label>${inp(`workout.main.${i}.actual`, `placeholder="What was actually done: ${ph}"`)}</div>`;
     const moveBtns = i => { const g = w.main.filter(x => !!x.block === !!w.main[i].block), k = g.indexOf(w.main[i]); return `<span class="mi-btns"><button type="button" class="icon-btn sm" data-up="${i}" aria-label="Move up" ${k > 0 ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn sm" data-down="${i}" aria-label="Move down" ${k < g.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn sm" data-rm="main.${i}" aria-label="Remove">✕</button></span>`; };
+    // Ramp-up weights from the first lift's working weight: about 50%, 70% and 85%.
+    const rampKg = m => { const kg = parseFloat((String(m.load || '').match(/([\d.]+)\s*kg/i) || [])[1]); if (!kg || kg < 20) return ''; const r = p => Math.round(kg * p / 2.5) * 2.5; return `, working ${kg} kg: ${r(0.5)} / ${r(0.7)} / ${r(0.85)} kg`; };
     const rampHtml = () => {
       if (!w.ramp) w.ramp = { type: '', checked: {}, notes: '' };
       const P = riskProfile(store.getClient(client.id));
@@ -412,7 +416,7 @@ function renderEditor(ctx, client, s) {
           <div class="ramp-head"><span class="ramp-letter">${label[0]}</span><div><strong>${label}</strong><div class="muted small">${aim}</div></div></div>
           <ul class="ramp-items">${R[ph].map((it, j) => {
             const key = `${type}_${ph}_${j}`, a = adaptRampItem(it, rules);
-            return `<li><label class="check ${w.ramp.checked[key] ? 'is-done' : ''}"><input type="checkbox" data-k="workout.ramp.checked.${key}" ${w.ramp.checked[key] ? 'checked' : ''}><span>${esc(a.text)}${it.rampUp && first ? ` <em class="muted">(today: ${esc(EX[first.ex].name)})</em>` : ''}</span></label>
+            return `<li><label class="check ${w.ramp.checked[key] ? 'is-done' : ''}"><input type="checkbox" data-k="workout.ramp.checked.${key}" ${w.ramp.checked[key] ? 'checked' : ''}><span>${esc(a.text)}${it.rampUp && first ? ` <em class="muted">(today: ${esc(EX[first.ex].name)}${rampKg(first)})</em>` : ''}</span></label>
               ${a.swapped ? `<span class="tag" title="Instead of: ${esc(it.text)}">Adapted</span>` : ''}
               ${a.flag ? `<span class="tag warn">${esc(a.flag)}</span>` : ''}
               ${!a.swapped && it.ex && EX[it.ex] ? `<a class="ex-open" href="#/exercises/${it.ex}" aria-label="How to do it">ⓘ</a>` : ''}</li>`;

@@ -6,7 +6,7 @@ import { EXERCISES } from './exercises.js';
 import { screening, latestAssessment, riskProfile } from './screening.js';
 import { clientLevel, goalPlan, heavyEligible } from './methods.js';
 import { itemMinutes } from './timing.js';
-import { muscleWeights, weeklyTarget, GROUPS } from './weekly.js';
+import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
 import { ageFrom } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -106,7 +106,7 @@ export function programmeInputs(client) {
   const onlyPt = L.where === 'Only in PT sessions';
   const pt = onlyPt ? days : Math.min(days, Math.max(0, Math.round(num(L.ptDays) ?? days)));
   const age = ageFrom(client.dob);
-  return { goal: client.goal?.primary || 'health', side: [...(client.goal?.secondary || [])].sort(), days, pt, own: days - pt, level, where: L.where || 'Gym', length: L.length || '60 minutes', age, older: (age != null && age >= 65) || ids.includes('older'), issues: movementIssues(client, ids), ids };
+  return { goal: client.goal?.primary || 'health', side: [...(client.goal?.secondary || [])].sort(), days, pt, own: days - pt, level, where: L.where || 'Gym', length: L.length || '60 minutes', age, older: (age != null && age >= 65) || ids.includes('older'), issues: movementIssues(client, ids), ids, block: Math.max(1, blockInfo(client).blockNo || 1) };
 }
 
 const fitsLevel = (id, level) => EXLV.indexOf(EX[id].level) <= LV.indexOf(level);
@@ -124,6 +124,7 @@ function pick(slot, { level, avoid, caution, used, withYou, kit, offset = 0 }) {
   const l = c.length ? c : list.filter(id => ok(id, false));
   return l[Math.min(offset, l.length - 1)] ?? null;
 }
+const ACC_SLOTS = new Set(['fly', 'lateral', 'rear', 'curl', 'curl2', 'tri', 'tri2', 'quadIso', 'hamIso']);
 const FALLBACK = { lunge: ['leg-press', 'goblet-squat', 'hip-thrust'], lunge2: ['leg-press', 'goblet-squat', 'hip-thrust'], stepEasy: ['leg-press', 'sit-to-stand'], hinge: ['leg-curl', 'glute-bridge'], hinge2: ['leg-curl', 'glute-bridge'], vpush: ['chest-press-machine', 'incline-db-press'], vpull: ['seated-cable-row', 'row-db'] };
 
 // Exercises that add sets to a muscle group that is short of its weekly target.
@@ -243,7 +244,8 @@ export function buildProgramme(client) {
     const used = new Set(), cands = [];
     let hi = 0;
     for (const [gname, slot] of DAYS[name]) {
-      const id = pick(slot, { level, avoid, caution, used, withYou, kit: dayKit, offset: nth - 1 });
+      // Accessories rotate to a different variation every other training block.
+      const id = pick(slot, { level, avoid, caution, used, withYou, kit: dayKit, offset: nth - 1 + (ACC_SLOTS.has(slot) ? (I.block - 1) % 2 : 0) });
       if (!id) continue;
       used.add(id);
       const d = { ...(plan.forItem({ ex: id }, heavyEligible(id) ? hi++ : -1) || {}) };
@@ -369,7 +371,7 @@ export function buildProgramme(client) {
 
 /* ---------- keeping it up to date ---------- */
 const sig = r => JSON.stringify([r.name, r.workouts]);
-const LABEL = { goal: 'main goal', side: 'side goals', days: 'days a week', pt: 'days with you', level: 'level', where: 'where they train', length: 'session length', older: 'age', issues: 'movement problems' };
+const LABEL = { block: 'training block', goal: 'main goal', side: 'side goals', days: 'days a week', pt: 'days with you', level: 'level', where: 'where they train', length: 'session length', older: 'age', issues: 'movement problems' };
 const show = v => Array.isArray(v) ? (v.length ? v.join(', ') : 'none') : v === true ? 'yes' : v === false ? 'no' : String(v);
 
 /**

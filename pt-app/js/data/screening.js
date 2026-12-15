@@ -37,6 +37,9 @@ export function riskProfile(client) {
     pem: has('longcovid') && v.pem !== 'No', respiratory: has('copd') || has('longcovid'),
     // Hard to get down to and up from the floor: walking aid, 2+ falls, a slow up-and-go, or 85+ with a falls risk.
     floorHard: !nonAmbulant && (!!aid || falls >= 2 || (tug != null && tug > 15) || (has('older') && fallsRisk && (num(a.chair) ?? 99) < 8)),
+    // Postnatal: 12+ weeks, check cleared and no pelvic floor symptoms → back towards their usual training.
+    postnatalWeeks: has('postnatal') ? num(v.weeksPost) : null,
+    postnatalOk: has('postnatal') && num(v.weeksPost) >= 12 && /cleared/i.test(v.check || '') && !/^Yes/.test(v.pelvic || ''),
     underweight: bmi != null && bmi < 18.5, noFatLoss: has('eating') || (bmi != null && bmi < 18.5),
   };
 }
