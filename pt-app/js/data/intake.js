@@ -12,6 +12,7 @@
 import { CONDITIONS, GROUPS } from './considerations.js';
 import { ageFrom } from '../ui.js';
 import { SPORTS, SEASONS, WEEKDAYS, isEnduranceSport } from './sport.js';
+const REFER_IDS = new Set(CONDITIONS.filter(c => c.clinical).map(c => c.id));
 
 export const STEPS = [
   { id: 'details', title: 'Details', blurb: 'Who they are and who to call in an emergency.' },
@@ -123,16 +124,13 @@ export const SCHEMAS = {
       { id: 'pelvic', type: 'select', label: 'Pelvic floor symptoms or tummy doming?', options: ['None', 'Yes: referred to pelvic health physio'], showIf: has('postnatal') },
       { id: 'pgp', type: 'select', label: 'Pelvic girdle pain?', options: ['No', 'Yes'], showIf: has('pregnant') },
       { id: 'sciLevel', type: 'select', label: 'Level of spinal cord injury', options: ['T6 or above', 'Below T6', 'Not a spinal injury'], showIf: has('wheelchair') },
-      { id: 'lymph', type: 'select', label: 'Lymphoedema or risk of it', options: ['None', 'Left arm', 'Right arm', 'Both arms', 'Leg(s)'], showIf: has('cancer') },
-      { id: 'treatment', type: 'select', label: 'Treatment phase', options: ['In treatment', 'Finished in the last 12 months', 'Finished over a year ago'], showIf: has('cancer') },
-      { id: 'insulin', type: 'select', label: 'Uses insulin or a medicine that can cause hypos?', options: ['No', 'Yes'], showIf: v => has('diabetes1')(v) || has('diabetes2')(v) },
       { id: 'injuryArea', type: 'select', label: 'Injured area', options: ['Ankle / foot', 'Knee', 'Hip / groin', 'Lower back', 'Shoulder', 'Elbow / wrist / hand', 'Neck', 'Other'], showIf: has('recentinjury') },
       { id: 'injurySide', type: 'select', label: 'Side', options: ['Left', 'Right', 'Both / central'], showIf: has('recentinjury') },
       { id: 'injuryDate', type: 'date', label: 'Date of injury or surgery', showIf: has('recentinjury') },
       { id: 'injuryReview', type: 'date', label: 'Review / expected return date', hint: 'You\'ll get a prompt to review the restrictions on this date.', showIf: has('recentinjury') },
-      { id: 'pem', type: 'select', label: 'Symptoms get worse a day or two after exertion?', options: ['No', 'Yes', 'Not sure'], showIf: v => has('longcovid')(v) },
       { id: 'condDetails', type: 'textarea', label: 'Details (diagnosis, side affected, specialist advice, what helps)', showIf: v => (v.conditions || []).length > 0 },
-      { id: 'clearance', type: 'select', label: 'Specialist / medical clearance for these', options: ['Not needed', 'Requested', 'Obtained', 'Obtained with restrictions'], showIf: v => (v.conditions || []).length > 0 },
+      { id: 'clearance', type: 'select', label: 'Specialist / medical clearance for these', options: ['Not needed', 'Requested', 'Obtained', 'Obtained with restrictions'], hint: 'Some conditions (e.g. heart, COPD, cancer, neurological) are outside Level 3 scope: the automatic plan waits until clearance is obtained.', showIf: v => (v.conditions || []).length > 0 },
+      { id: 'teamGuidance', type: 'textarea', label: 'What their healthcare team advised', placeholder: 'e.g. what to avoid, intensity limits, warning signs, who to contact', hint: 'Shown with their plan so you can check it against this.', showIf: v => (v.conditions || []).some(id => REFER_IDS.has(id)) },
     ],
   },
 };

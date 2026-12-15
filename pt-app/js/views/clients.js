@@ -18,7 +18,7 @@ import { blockInfo } from '../data/weekly.js';
 import * as store from '../store.js';
 import { STEPS, STEP_BY_ID, SCHEMAS, PARQ, parqAnyYes, lifestyleFlags } from '../data/intake.js';
 import { GOALS, GOAL_BY_ID, TESTS, TEST_BY_ID, recommendTests, testDone, metricOf } from '../data/assessments.js';
-import { screening, conditionIds, setupStatus, latestAssessment } from '../data/screening.js';
+import { screening, conditionIds, setupStatus, latestAssessment, planHold } from '../data/screening.js';
 import { CONDITION_BY_ID } from '../data/considerations.js';
 import { EXERCISES } from '../data/exercises.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, REP_STYLES, recommendMethods } from '../data/methods.js';
@@ -30,6 +30,7 @@ import { renderSessions, nextProgrammeIndex } from './sessions.js';
 import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
+const holdNote = c => { const r = c.goal?.primary && !(c.programme && !c.programme.auto) ? planHold(c) : []; return r.length ? `<div class="banner warn small"><strong>Automatic plan on hold:</strong> ${esc(r.join('; '))}. Record screening and clearance on the <a class="link" href="#/clients/${c.id}/edit/health">health page</a> and it builds itself; until then you can plan sessions yourself or choose a library routine.</div>` : ''; };
 
 const EX_NAME = Object.fromEntries(EXERCISES.map(e => [e.id, e.name]));
 const todayStr = () => ymd(new Date());
@@ -45,7 +46,8 @@ export function render(ctx) {
   if (!client) { ctx.setTitle('Not found'); ctx.el.append(h('<p class="empty">Client not found.</p>')); return; }
   if (section === 'setup' || section === 'edit') return renderStep(ctx, client, STEP_BY_ID[rest[0]] ? rest[0] : 'details', section);
   const fresh = refreshProgramme(client);
-  if (fresh) Object.assign(client, store.updateClient(id, { programme: fresh }) || { programme: fresh });
+  if (fresh?.clear) Object.assign(client, store.updateClient(id, { programme: null }) || { programme: null });
+  else if (fresh) Object.assign(client, store.updateClient(id, { programme: fresh }) || { programme: fresh });
 
   ctx.setTitle(client.name);
   ctx.el.append(fileTabs(client, section || 'overview'));
@@ -492,7 +494,7 @@ function renderOverview(ctx, c) {
             <ol class="ov-week">${p.routine.workouts.map((w, i) => `<li class="${i === nextI ? 'next' : ''}"><span class="ov-day">${esc(w.name)}</span>
               <span class="ov-tags">${w.cardio && !w.cardioDay ? `<span class="tag">+${esc(w.cardio.mins)} min cardio</span>` : ''}${p.auto || w.solo ? `<span class="tag ${w.solo ? '' : 'ok'}">${w.solo ? 'Own' : 'With you'}</span>` : ''}</span></li>`).join('')}</ol>
             ${p.routine.why ? `<details class="ex-more"><summary class="small link">Why this plan</summary><ul class="ex-list small">${p.routine.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}`
-            : `<p class="muted" style="margin:0">${goal ? 'No programme yet.' : 'Set a goal and the weekly plan builds itself.'} <a class="link" href="#/routines/for/${c.id}">Choose from library</a></p>`}
+            : `${holdNote(c)}<p class="muted" style="margin:0">${goal ? 'No programme yet.' : 'Set a goal and the weekly plan builds itself.'} <a class="link" href="#/routines/for/${c.id}">Choose from library</a></p>`}
           <p class="small muted ov-approach">${esc(METHOD_BY_ID[rec.default].name)} · main lifts ${esc(rec.plan.main.sets)} × ${esc(rec.plan.main.reps)}, rest ${esc(rec.plan.main.rest)}</p>
         </section>
       </div>
@@ -520,7 +522,8 @@ function renderOverview(ctx, c) {
       <div class="stack" style="margin-top:12px">
         ${notes.map(a => `<div class="banner warn small">${esc(a.text)}</div>`).join('')}
         ${sc.conditions.map(x => `<details class="consider-item">
-          <summary><strong>${esc(x.label)}</strong> <span class="tag ${x.level === 'refer' ? 'danger' : 'warn'}">${x.level === 'refer' ? 'Medical input' : 'Caution'}</span></summary>
+          <summary><strong>${esc(x.label)}</strong> <span class="tag ${x.level === 'refer' || x.clinical ? 'danger' : 'warn'}">${x.clinical ? 'Outside Level 3 scope' : x.level === 'refer' ? 'Medical input' : 'Caution'}</span></summary>
+          ${x.clinical ? `<p class="small muted">Background for awareness only. Train them to the plan agreed with their healthcare team${c.health?.values?.teamGuidance ? `: <em>${esc(c.health.values.teamGuidance)}</em>` : ' (record it on the health page)'}.</p>` : ''}
           ${x.avoid.length ? `<h4>Avoid</h4>${bullets(x.avoid)}` : ''}
           ${x.modify.length ? `<h4>Modify</h4>${bullets(x.modify)}` : ''}
           ${x.monitor.length ? `<h4>Monitor</h4>${bullets(x.monitor)}` : ''}
@@ -670,7 +673,7 @@ function renderTraining(ctx, c) {
           ${w.cbm ? `<p class="small muted" style="margin:6px 0 0">Plus ${esc(Object.entries(w.cbm).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', '))}, chosen when the session is planned.</p>` : ''}
           <div class="btn-row" style="margin-top:8px"><a class="btn sm ${i === nextI ? 'primary' : ''}" href="#/clients/${c.id}/sessions/new/programme/${i}">Plan this workout</a></div>
         </details>`).join('')}</div>`
-        : `<p class="muted" style="margin:0">${c.goal?.primary ? 'No programme.' : 'Set a goal and a programme is built automatically.'}</p>`}
+        : `${holdNote(c)}<p class="muted" style="margin:0">${c.goal?.primary ? 'No programme.' : 'Set a goal and a programme is built automatically.'}</p>`}
       <div class="btn-row" style="margin-top:10px">
         ${p && !p.auto && c.goal?.primary ? '<button type="button" class="btn sm primary" data-auto-prog>Use the automatic plan</button>' : ''}
         <a class="btn sm" href="#/routines/for/${c.id}">${p ? 'Choose from library instead' : 'Choose from library'}</a>

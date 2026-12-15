@@ -1,6 +1,8 @@
 // Special populations and conditions: what each means for training.
 // Used by the client "Special considerations" form and the warnings in a client's file.
 // Guidance follows the Level 3 syllabus and UK good practice; it is not medical advice.
+// `clinical: true` conditions are outside Level 3 scope: their notes are background for awareness only. Training is
+// planned by the trainer once medical clearance and the healthcare team's guidance are recorded.
 // Fields: id, label, group, level ('refer' = needs medical clearance/specialist input, 'caution'),
 //   avoid[], modify[], monitor[], refer (text), avoidEx[] / cautionEx[] (exercise-bank ids).
 
@@ -58,7 +60,7 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: ['wall-sit', 'plank', 'side-plank', 'leg-press', 'deadlift', 'back-squat', 'ohp', 'bench-press', 'inchworm', 'windmills', 'burpee'],
   },
   {
-    id: 'heart', label: 'Heart condition / cardiac history', group: 'Cardiovascular & metabolic', level: 'refer',
+    id: 'heart', label: 'Heart condition / cardiac history', group: 'Cardiovascular & metabolic', level: 'refer', clinical: true,
     avoid: ['High-intensity or maximal exercise until cleared', 'Breath-holding and heavy isometric work'],
     modify: ['Low-to-moderate intensity guided by RPE; long warm-up and cool-down', 'Specialist (Level 4 cardiac rehabilitation) instructor may be required'],
     monitor: ['STOP: chest pain, unusual breathlessness, palpitations, dizziness'],
@@ -66,7 +68,7 @@ export const CONDITIONS = [
     avoidEx: ['burpee', 'squat-jump'], cautionEx: ['mountain-climber', 'rower-intervals', 'deadlift', 'back-squat', 'wall-sit'],
   },
   {
-    id: 'diabetes1', label: 'Type 1 diabetes', group: 'Cardiovascular & metabolic', level: 'caution',
+    id: 'diabetes1', label: 'Type 1 diabetes', group: 'Cardiovascular & metabolic', level: 'caution', clinical: true,
     avoid: ['Exercising when unwell, or with very high glucose and ketones present'],
     modify: ['Client checks blood glucose before, during (long sessions) and after', 'Fast-acting sugar always to hand'],
     monitor: ['Hypoglycaemia: shaky, sweaty, hungry, confused, pale. Stop, give fast sugar, recheck in 10–15 min', 'Hypos can occur hours later, including overnight', 'Feet: blisters and sores'],
@@ -182,7 +184,7 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: ['pull-up', 'hanging-knee-raise', 'ohp', 'back-squat', 'bench-press'],
   },
   {
-    id: 'ms', label: 'Multiple sclerosis (MS)', group: 'Neurological', level: 'refer',
+    id: 'ms', label: 'Multiple sclerosis (MS)', group: 'Neurological', level: 'refer', clinical: true,
     avoid: ['Overheating (worsens symptoms)', 'Training to exhaustion'],
     modify: ['Cool environment; plan rests; short bouts', 'Strength, balance and aerobic work at moderate intensity'],
     monitor: ['Fatigue, balance, spasticity, symptom flare-ups'],
@@ -190,7 +192,7 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: [...IMPACT, 'walking-lunge'],
   },
   {
-    id: 'parkinsons', label: 'Parkinson\'s disease', group: 'Neurological', level: 'refer',
+    id: 'parkinsons', label: 'Parkinson\'s disease', group: 'Neurological', level: 'refer', clinical: true,
     avoid: ['Unsupported balance challenges where a fall is likely'],
     modify: ['Large, rhythmic movements; balance, strength and gait work with support', 'Exercise when medication is working best'],
     monitor: ['Freezing, falls, postural hypotension'],
@@ -198,7 +200,7 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: [...IMPACT, 'walking-lunge', 'single-leg-rdl', 'bulgarian-split-squat'],
   },
   {
-    id: 'stroke', label: 'Stroke', group: 'Neurological', level: 'refer',
+    id: 'stroke', label: 'Stroke', group: 'Neurological', level: 'refer', clinical: true,
     avoid: ['High-intensity or heavy straining until cleared (blood pressure)'],
     modify: ['Supported balance and functional strength; work both sides', 'Follow the rehabilitation team\'s guidance'],
     monitor: ['Blood pressure, one-sided weakness, fatigue, falls risk'],
@@ -232,7 +234,7 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: [],
   },
   {
-    id: 'wheelchair', label: 'Wheelchair user / spinal cord injury', group: 'Disability & sensory', level: 'refer',
+    id: 'wheelchair', label: 'Wheelchair user / spinal cord injury', group: 'Disability & sensory', level: 'refer', clinical: true,
     avoid: ['Prolonged pressure on the same areas (pressure sores)', 'Overuse of the shoulders (lots of pushing)'],
     modify: ['Balance pushing with pulling to protect the shoulders', 'Safe transfers; accessible equipment', 'Temperature control may be impaired: keep cool/warm'],
     monitor: ['Skin and pressure areas; temperature', 'AUTONOMIC DYSREFLEXIA (injury at T6 or above): sudden pounding headache, sweating, flushing above the injury. Medical emergency: sit upright, remove the trigger (e.g. full bladder, tight strap), call 999'],
@@ -266,7 +268,7 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: [],
   },
   {
-    id: 'eating', label: 'Eating disorder (current or history)', group: 'Other', level: 'refer',
+    id: 'eating', label: 'Eating disorder (current or history)', group: 'Other', level: 'refer', clinical: true,
     avoid: ['Weight-loss goals, calorie targets, weighing in sessions', 'Excessive exercise volume'],
     modify: ['Focus on strength, enjoyment and wellbeing'],
     monitor: ['Weight loss, fatigue, dizziness, obsessive exercise'],
@@ -274,27 +276,27 @@ export const CONDITIONS = [
     avoidEx: [], cautionEx: ['burpee', 'rower-intervals'],
   },
   {
-    id: 'cancer', label: 'Cancer (during or after treatment)', group: 'Other', level: 'refer',
+    id: 'cancer', label: 'Cancer (during or after treatment)', group: 'Other', level: 'refer', clinical: true,
     avoid: ['Heavy loading of a limb at risk of lymphoedema before a slow build-up', 'Training through treatment-related fever, very low blood counts or severe fatigue', 'Contact or heavy loading over known bone metastases (refer)'],
-    modify: ['Start low and slow: 1–2 sets of 10–15 at a light load, adding the smallest increment only after 2 weeks with no arm or leg symptoms', 'Wear a compression sleeve if one has been prescribed', 'Shorter sessions on bad days; rate effort with RPE'],
-    monitor: ['Swelling, heaviness or tightness in the at-risk limb (stop and refer)', 'Fatigue, nausea, neuropathy (numb hands or feet affect grip and balance)', 'Infection risk during chemotherapy: clean equipment'],
+    modify: ['Follow the plan agreed with their oncology team (a Level 4 cancer rehabilitation instructor may be needed)', 'Wear a compression sleeve if one has been prescribed'],
+    monitor: ['New swelling, heaviness or tightness in a limb: stop and refer back', 'Fatigue, nausea, numb hands or feet', 'Infection risk during chemotherapy: clean equipment'],
     refer: 'Agree the plan with the oncology team; ask about treatment phase, bone involvement and lymphoedema risk.',
     avoidEx: [], cautionEx: ['bench-press', 'ohp', 'bent-over-row', 'deadlift', 'pull-up', 'farmer-carry', 'suitcase-carry', 'kb-swing'],
   },
   {
-    id: 'longcovid', label: 'Long COVID / post-viral fatigue', group: 'Cardiovascular & metabolic', level: 'refer',
+    id: 'longcovid', label: 'Long COVID / post-viral fatigue', group: 'Cardiovascular & metabolic', level: 'refer', clinical: true,
     avoid: ['Intervals and graded exertion if symptoms get worse after activity (post-exertional malaise)', 'Pushing through breathlessness, palpitations or dizziness'],
-    modify: ['Pace by symptoms: stay 1–2 points below the level that brings symptoms on', 'Short bouts with plenty of rest; strength work before conditioning', 'Increase only after a week with no symptom flare'],
-    monitor: ['Symptoms 24–48 h after a session (a crash means do less next time)', 'Heart rate jump on standing, chest pain, oxygen saturation if a pulse oximeter is used (stop below 92%)'],
-    refer: 'GP or long COVID clinic clearance; screen for post-exertional malaise before any conditioning.',
+    modify: ['Follow the guidance of their GP or long COVID service', 'Ask whether symptoms get worse a day or two after activity (post-exertional malaise) and tell their healthcare team'],
+    monitor: ['STOP: chest pain, palpitations, dizziness or breathlessness out of proportion', 'How they feel in the days after a session'],
+    refer: 'GP or long COVID service clearance and guidance before planning training.',
     avoidEx: ['burpee', 'squat-jump', 'rower-intervals', 'mountain-climber'], cautionEx: ['jumping-jack', 'kb-swing'],
   },
   {
-    id: 'copd', label: 'COPD / chronic lung disease', group: 'Cardiovascular & metabolic', level: 'refer',
+    id: 'copd', label: 'COPD / chronic lung disease', group: 'Cardiovascular & metabolic', level: 'refer', clinical: true,
     avoid: ['Breath-holding and heavy straining', 'Very high-intensity intervals without medical guidance', 'Exercising when unwell or during a flare'],
-    modify: ['Breathlessness scale (Borg 0–10): aim for 3–4, stop above 5', 'Pursed-lip breathing; longer rests', 'Upper-body work with the arms lower (overhead work is more breathless)', 'Reliever inhaler to hand'],
-    monitor: ['Oxygen saturation if a pulse oximeter is used (stop below 88%)', 'Coughing, chest tightness, colour of lips'],
-    refer: 'GP or pulmonary rehab clearance; ask about home oxygen and exacerbation plan.',
+    modify: ['Follow the guidance of their GP or pulmonary rehabilitation team (often a Level 4 or exercise-referral setting)', 'Reliever inhaler to hand'],
+    monitor: ['STOP: breathlessness much worse than usual, chest pain, blue or grey lips, dizziness', 'Coughing, chest tightness'],
+    refer: 'GP or pulmonary rehab clearance and guidance; ask about home oxygen and their flare-up plan.',
     avoidEx: ['burpee', 'squat-jump', 'rower-intervals'], cautionEx: ['ohp', 'mountain-climber', 'jumping-jack', 'kb-swing'],
   },
   {

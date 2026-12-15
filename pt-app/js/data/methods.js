@@ -123,13 +123,6 @@ export function goalPlan(client, level) {
     top = null; style = 'standard'; if (['explosive', 'intent', 'eccentric'].includes(accStyle)) accStyle = 'standard';
     notes.push('Neurological condition: controlled reps at moderate loads, no fast or maximal efforts.');
   }
-  // Cancer (lymphoedema risk or treatment in the last year): start low and slow.
-  if (risk?.cancer && (risk.lymph || client.health?.values?.treatment !== 'Finished over a year ago')) {
-    main = { sets: '2', reps: '10–15', rest: '90 s' }; acc = { sets: '1–2', reps: '12–15', rest: '60 s' }; top = null; style = 'standard'; accStyle = 'standard';
-    notes.push('Cancer: start at 1–2 sets of 10–15 at a light load; add the smallest increment only after 2 weeks with no swelling or symptoms.');
-  }
-  // Breathing problems or post-viral fatigue: no intervals or finishers; pace by symptoms.
-  if (risk?.respiratory) { finisher = null; if (['fitness', 'fatloss'].includes(primary)) { main = { sets: '2', reps: '10–12', rest: '90 s' }; acc = { sets: '2', reps: '10–12', rest: '90 s' }; } notes.push('Breathing / post-viral fatigue: longer rests, no intervals or finishers; stop if breathlessness passes 4/10.'); }
   if (risk?.noFatLoss) finisher = null;
 
   const sideMethods = side.flatMap(g => GOAL_RX[g].methods.slice(0, 2));

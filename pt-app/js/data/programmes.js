@@ -3,7 +3,7 @@
 // assessment results. It is rebuilt whenever any of those change, unless
 // the trainer has picked a routine from the library instead.
 import { EXERCISES } from './exercises.js';
-import { screening, latestAssessment, riskProfile } from './screening.js';
+import { screening, latestAssessment, riskProfile, planHold } from './screening.js';
 import { clientLevel, goalPlan, heavyEligible } from './methods.js';
 import { itemMinutes } from './timing.js';
 import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
@@ -254,15 +254,14 @@ export function buildProgramme(client) {
   if (ptWhere !== 'Gym' && pt) why.push(`Sessions with you at ${ptWhere === 'Their home' ? 'their home' : ptWhere.toLowerCase()}: exercises use the kit you can bring (dumbbells, kettlebell, bands).`);
 
   // 4. Cardio days (the days left over) and finishers on strength days.
-  const cardioHow = R.pem || R.respiratory ? 'Steady and symptom-led: stay 1–2 points below where symptoms start (RPE 3–4); no intervals. Stop if breathlessness, dizziness or fatigue builds'
-    : seated ? 'Arm crank or wheelchair pushing: steady, able to talk (RPE 4–6)'
+  const cardioHow = seated ? 'Arm crank or wheelchair pushing: steady, able to talk (RPE 4–6)'
     : move || gentle || R.noFatLoss ? 'Brisk walk, bike or cross-trainer: comfortably breathless, able to talk (RPE 4–6)'
     : R.bmi != null && R.bmi >= 40 ? 'Low impact and steady: bike, cross-trainer, pool or walking (RPE 4–6); build the minutes before adding intervals'
     : goal === 'fatloss' || goal === 'fitness' ? 'Alternate steady (RPE 5–6) and intervals (e.g. 30 s hard, 90 s easy)'
     : 'Steady (zone 2): able to talk in short sentences, RPE 5–6';
   const F = frame(L, gentle, hyper);
-  const finisherMins = R.pem ? 10 : L <= 30 ? 10 : L <= 45 ? 15 : 20;
-  const cardioDayMins = Math.min(R.pem ? 15 : 30, L - F.warm - F.cool);
+  const finisherMins = L <= 30 ? 10 : L <= 45 ? 15 : 20;
+  const cardioDayMins = Math.min(30, L - F.warm - F.cool);
   const cardioDays = Math.min(extra, cardioN);
   let wantFinishers = Math.max(0, cardioN - extra);
 
@@ -441,7 +440,8 @@ export function buildProgramme(client) {
   if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to fit ${L} minutes`);
   if (move) why.push('Also aim for a daily walk: about 150 minutes of moderate activity a week in total.');
   if (hyper) why.push('Hypermobility: mobility work replaced by control through the range (slow lowering, end-range holds, balance); no static stretching.');
-  if (R.pem) why.push('Post-exertional malaise possible: short, steady cardio only; check how they felt 24–48 hours after each session before progressing.');
+  // Conditions outside Level 3 scope: built only after clearance, and checked against their healthcare team's guidance.
+  if (R.referral.length) why.unshift(`Cleared for ${R.referral.join(', ')}${client.health?.values?.clearance === 'Obtained with restrictions' ? ' with restrictions' : ''}. This is a general starting plan, not a clinical one: check every exercise and dose against their healthcare team's guidance${client.health?.values?.teamGuidance ? ` ("${client.health.values.teamGuidance.trim()}")` : ' (record it on the Health page)'} and change anything that doesn't fit.`);
   if (own && !youngAge && mode === 'pl') why.push('On their own: the competition lifts stay on the barbell; train with a spotter or safety bars set, and leave the heaviest singles for sessions with you.');
   else if (own && !youngAge && !(mode && sp.plays)) why.push(`On their own: ${kit ? `${I.where.toLowerCase()} versions` : 'machines and dumbbells rather than barbell lifts'}${level === 'advanced' ? '' : ' so they can train safely without you'}.`);
   const over = out.filter(w => w.est > L + 3);
@@ -471,6 +471,8 @@ export function refreshProgramme(client) {
   const p = client.programme;
   if (p && !p.auto) return null;
   if (!client.goal?.primary) return null;
+  // On hold until screening and clearance are in place: remove an automatic plan if one was built.
+  if (planHold(client).length) return p ? { clear: true } : null;
   const r = buildProgramme(client), key = sig(r);
   if (p && p.key === key) return null;
   const now = new Date().toISOString();

@@ -27,14 +27,17 @@ export function riskProfile(client) {
   const fallsRisk = falls > 0 || (aid && !nonAmbulant) || (tug != null && tug > 13.5) || (balMin != null && balMin < 5) || (has('older') && has('osteoporosis')) || has('parkinsons');
   const weeks = has('pregnant') ? num(v.weeks) : null;
   const gentle = [
+    (has('copd') || has('longcovid') || has('cancer')) && 'medical condition (follow their healthcare team)',
     has('older') && 'aged 65+', fallsRisk && 'falls risk', ...neuro.map(x => x === 'cerebralpalsy' ? 'cerebral palsy' : x === 'ms' ? 'MS' : x === 'parkinsons' ? "Parkinson's" : 'stroke'),
     (has('heart') || has('betablockers')) && 'heart condition / beta blockers', has('pregnant') && 'pregnancy', nonAmbulant && 'wheelchair user',
-    (has('copd') || has('longcovid')) && 'breathing / post-viral fatigue', has('cancer') && v.treatment === 'In treatment' && 'in cancer treatment',
   ].filter(Boolean);
   return {
     ids, gentle, fallsRisk: !!fallsRisk, falls, aid, balMin, tug, bmi, neuro, nonAmbulant: !!nonAmbulant, sciHigh: nonAmbulant && v.sciLevel === 'T6 or above',
-    pregnantWeeks: weeks, pgp: has('pregnant') && v.pgp === 'Yes', cancer: has('cancer'), lymph: has('cancer') && v.lymph && v.lymph !== 'None' ? v.lymph : null,
-    pem: has('longcovid') && v.pem !== 'No', respiratory: has('copd') || has('longcovid'),
+    pregnantWeeks: weeks, pgp: has('pregnant') && v.pgp === 'Yes',
+    // Conditions outside Level 3 scope (need clearance and the healthcare team's guidance), and whether that is recorded.
+    // (A wheelchair user without a spinal cord injury is not a clinical referral.)
+    referral: ids.map(id => CONDITION_BY_ID[id]).filter(c => c?.clinical && !(c.id === 'wheelchair' && v.sciLevel === 'Not a spinal injury')).map(c => c.label),
+    cleared: ['Obtained', 'Obtained with restrictions'].includes(v.clearance),
     // Hard to get down to and up from the floor: walking aid, 2+ falls, a slow up-and-go, or 85+ with a falls risk.
     floorHard: !nonAmbulant && (!!aid || falls >= 2 || (tug != null && tug > 15) || (has('older') && fallsRisk && (num(a.chair) ?? 99) < 8)),
     // Postnatal: 12+ weeks, check cleared and no pelvic floor symptoms → back towards their usual training.
@@ -109,8 +112,9 @@ export function screening(client) {
   if (conds.includes('pregnant') && +v.weeks >= 16) alerts.push({ level: 'caution', text: `${v.weeks} weeks pregnant: avoid lying flat on the back for long.` });
 
   const conditions = conditionIds(client).map(id => CONDITION_BY_ID[id]);
-  for (const c of conditions) if (c.level === 'refer' && !['Obtained', 'Obtained with restrictions'].includes(v.clearance)) {
-    alerts.push({ level: 'caution', text: `${c.label}: ${c.refer || 'specialist or medical guidance recommended.'}` });
+  for (const c of conditions) if ((c.clinical || c.level === 'refer') && !['Obtained', 'Obtained with restrictions'].includes(v.clearance)) {
+    alerts.push(c.clinical ? { level: 'refer', text: `${c.label}: outside Level 3 scope. Get medical clearance and their healthcare team's guidance before planning training. ${c.refer || ''}`.trim() }
+      : { level: 'caution', text: `${c.label}: ${c.refer || 'specialist or medical guidance recommended.'}` });
   }
 
   const avoid = new Map(), caution = new Map();
@@ -134,23 +138,19 @@ export function screening(client) {
   }
   if (P.fallsRisk || (P.balMin != null && P.balMin < 10) || P.pregnantWeeks >= 20) rule(['quad-stretch', 'leg-swings-front', 'leg-swings-side'], P.pregnantWeeks >= 20 && !P.fallsRisk ? 'Later pregnancy: balance changes, standing on one leg' : 'Poor single-leg balance: standing on one leg', caution);
   if (P.floorHard) rule(FLOOR, 'Getting down to and up from the floor is hard or risky', caution);
-  if (P.lymph && /arm/i.test(P.lymph)) rule(['farmer-carry', 'suitcase-carry', 'bench-press', 'ohp', 'pull-up', 'bent-over-row'], `Lymphoedema risk (${P.lymph.toLowerCase()}): build up slowly`, caution);
 
   // Alerts from the safety profile.
   if (P.sciHigh) alerts.push({ level: 'refer', text: 'Spinal injury at T6 or above: autonomic dysreflexia risk. If a pounding headache, sweating or flushing starts: sit upright, loosen straps, empty the bladder bag, call 999.' });
   if (P.noFatLoss && client.goal?.primary === 'fatloss') alerts.push({ level: 'refer', text: `${P.underweight ? `BMI ${P.bmi.toFixed(1)} (underweight)` : 'Eating disorder'}: a fat-loss goal is not appropriate. The plan is built for health and strength instead; agree goals with their healthcare team.` });
   else if (P.underweight) alerts.push({ level: 'caution', text: `BMI ${P.bmi.toFixed(1)}: underweight. No weight-loss work; check for an eating disorder or medical cause.` });
   if (P.fallsRisk) alerts.push({ level: 'caution', text: `Falls risk${P.falls ? ` (${P.falls >= 2 ? '2+ falls' : '1 fall'} in the last year)` : ''}${P.aid ? `, uses a ${P.aid.toLowerCase()}` : ''}${P.tug > 13.5 ? `, timed up and go ${P.tug} s` : ''}: balance work with support, clear the floor, stay within reach.` });
-  if (P.lymph) alerts.push({ level: 'caution', text: `Lymphoedema risk (${P.lymph.toLowerCase()}): start that limb at 1–2 × 10–15, light; check for swelling, heaviness or tightness every session.` });
-  if (P.pem) alerts.push({ level: 'caution', text: 'Possible post-exertional malaise: no intervals; pace by symptoms and check how they felt 24–48 h after each session.' });
   if (P.pgp) alerts.push({ level: 'caution', text: 'Pelvic girdle pain: keep the legs symmetrical and the stance narrow.' });
   // Under 18: guardian consent, and never alone with the young person.
   const age = ageFrom(client.dob);
   if (age != null && age < 18 && !client.consent?.guardian) alerts.push({ level: 'refer', text: 'Under 18: parent or guardian consent is needed (Consent step). Sessions with another adult present or in view.' });
   if (age != null && age < 16) alerts.push({ level: 'caution', text: 'Under 16: no unsupervised gym sessions; own days are active play or sport.' });
-  // Diabetes on insulin (or hypo-causing medicine): check glucose around every session.
-  if ((conds.includes('diabetes1') || (conds.includes('diabetes2') && v.insulin === 'Yes'))) alerts.push({ level: 'caution', text: 'Diabetes on insulin: check blood glucose before the session (don\'t start under 5.6 mmol/L without a snack, or over 15 with ketones), keep fast-acting sugar to hand, recheck afterwards.' });
-  else if (conds.includes('diabetes2')) alerts.push({ level: 'caution', text: 'Type 2 diabetes: ask about hypo symptoms; keep fast-acting sugar to hand.' });
+  // Diabetes: the client manages their own glucose; the trainer knows the signs of a hypo and keeps sugar to hand.
+  if (conds.includes('diabetes1') || conds.includes('diabetes2')) alerts.push({ level: 'caution', text: `${conds.includes('diabetes1') ? 'Type 1' : 'Type 2'} diabetes: ask how they manage it around exercise, follow their diabetes team's advice, and keep fast-acting sugar to hand.` });
   // Raised blood pressure (stage 1): recheck at the start of the session.
   if ((s >= 140 && s < 160) || (d >= 90 && d < 100)) alerts.push({ level: 'caution', text: `Last blood pressure ${s}/${d} (stage 1 high): recheck at the start of each session; signpost to the GP.` });
   if (P.bmi != null && P.bmi >= 40) alerts.push({ level: 'caution', text: `BMI ${P.bmi.toFixed(1)}: start with low-impact, seated or supported options; check joints, breathlessness and that equipment takes their weight.` });
@@ -166,6 +166,22 @@ export function screening(client) {
 
   for (const id of avoid.keys()) caution.delete(id); // "avoid" wins
   return { alerts, conditions, avoid, caution };
+}
+
+/**
+ * Reasons the automatic programme is on hold: screening not done, a PAR-Q "Yes" or high blood pressure
+ * without clearance, or a condition outside Level 3 scope without clearance recorded.
+ * The trainer can still plan sessions or choose a library routine themselves.
+ */
+export function planHold(client) {
+  const v = client.health?.values, out = [];
+  if (!v || !parqAnswered(v)) out.push('PAR-Q not completed');
+  else if (parqAnyYes(v) && !parqCleared(v)) out.push('PAR-Q "Yes" answer without medical clearance');
+  const a = latestAssessment(client)?.values || {}, s = +a.bpSys, d = +a.bpDia;
+  if ((s >= 160 || d >= 100) && !['Obtained', 'Obtained with restrictions'].includes(v?.clearance)) out.push(`blood pressure ${s}/${d} without GP clearance`);
+  const R = riskProfile(client);
+  if (R.referral.length && !R.cleared) out.push(`${R.referral.join(', ')}: needs medical clearance and guidance from their healthcare team`);
+  return out;
 }
 
 /** Which intake steps are complete. */
