@@ -32,7 +32,7 @@ export function riskProfile(client) {
     (has('heart') || has('betablockers')) && 'heart condition / beta blockers', has('pregnant') && 'pregnancy', nonAmbulant && 'wheelchair user',
   ].filter(Boolean);
   return {
-    ids, gentle, fallsRisk: !!fallsRisk, falls, aid, balMin, tug, bmi, neuro, nonAmbulant: !!nonAmbulant, sciHigh: nonAmbulant && v.sciLevel === 'T6 or above',
+    ids, gentle, fallsRisk: !!fallsRisk, falls, aid, balMin, tug, bmi, neuro, nonAmbulant: !!nonAmbulant,
     pregnantWeeks: weeks, pgp: has('pregnant') && v.pgp === 'Yes',
     // Conditions outside Level 3 scope (need clearance and the healthcare team's guidance), and whether that is recorded.
     // (A wheelchair user without a spinal cord injury is not a clinical referral.)
@@ -140,7 +140,6 @@ export function screening(client) {
   if (P.floorHard) rule(FLOOR, 'Getting down to and up from the floor is hard or risky', caution);
 
   // Alerts from the safety profile.
-  if (P.sciHigh) alerts.push({ level: 'refer', text: 'Spinal injury at T6 or above: autonomic dysreflexia risk. If a pounding headache, sweating or flushing starts: sit upright, loosen straps, empty the bladder bag, call 999.' });
   if (P.noFatLoss && client.goal?.primary === 'fatloss') alerts.push({ level: 'refer', text: `${P.underweight ? `BMI ${P.bmi.toFixed(1)} (underweight)` : 'Eating disorder'}: a fat-loss goal is not appropriate. The plan is built for health and strength instead; agree goals with their healthcare team.` });
   else if (P.underweight) alerts.push({ level: 'caution', text: `BMI ${P.bmi.toFixed(1)}: underweight. No weight-loss work; check for an eating disorder or medical cause.` });
   if (P.fallsRisk) alerts.push({ level: 'caution', text: `Falls risk${P.falls ? ` (${P.falls >= 2 ? '2+ falls' : '1 fall'} in the last year)` : ''}${P.aid ? `, uses a ${P.aid.toLowerCase()}` : ''}${P.tug > 13.5 ? `, timed up and go ${P.tug} s` : ''}: balance work with support, clear the floor, stay within reach.` });

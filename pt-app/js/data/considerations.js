@@ -237,7 +237,7 @@ export const CONDITIONS = [
     id: 'wheelchair', label: 'Wheelchair user / spinal cord injury', group: 'Disability & sensory', level: 'refer', clinical: true,
     avoid: ['Prolonged pressure on the same areas (pressure sores)', 'Overuse of the shoulders (lots of pushing)'],
     modify: ['Balance pushing with pulling to protect the shoulders', 'Safe transfers; accessible equipment', 'Temperature control may be impaired: keep cool/warm'],
-    monitor: ['Skin and pressure areas; temperature', 'AUTONOMIC DYSREFLEXIA (injury at T6 or above): sudden pounding headache, sweating, flushing above the injury. Medical emergency: sit upright, remove the trigger (e.g. full bladder, tight strap), call 999'],
+    monitor: ['Skin and pressure areas; temperature'],
     refer: 'Specialist input recommended; ask the client what works for them.',
     avoidEx: [], cautionEx: ['bench-dip', 'ohp', 'dead-bug', 'glute-bridge', 'plank', 'side-plank', 'bird-dog', 'cat-cow', 'childs-pose', 'knees-to-chest', 'hamstring-stretch', 'glute-stretch'],
   },
