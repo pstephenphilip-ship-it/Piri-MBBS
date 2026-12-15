@@ -11,6 +11,7 @@
 // the official PAR-Q+ and have consent reviewed for your jurisdiction and insurer.
 import { CONDITIONS, GROUPS } from './considerations.js';
 import { ageFrom } from '../ui.js';
+import { SPORTS, SEASONS, WEEKDAYS, isEnduranceSport } from './sport.js';
 
 export const STEPS = [
   { id: 'details', title: 'Details', blurb: 'Who they are and who to call in an emergency.' },
@@ -92,6 +93,15 @@ export const SCHEMAS = {
       { id: 'where', type: 'select', label: 'Training outside sessions', options: ['Gym', 'Home with equipment', 'Home, no equipment', 'Outdoors', 'Only in PT sessions'] },
       { id: 'barriers', type: 'chips', label: 'What has stopped them before', options: ['Time', 'Cost', 'Motivation', 'Confidence', 'Family', 'Work', 'Injury / pain', 'Boredom', 'Bad experience'] },
       { id: 'confidence', type: 'number', label: 'Confidence they will stick with it (1–10)', min: 1, max: 10 },
+      { id: 'h4', type: 'heading', label: 'Sport or event' },
+      { id: 'sport', type: 'select', label: 'Main sport or event', options: Object.keys(SPORTS), hint: 'Leave blank if none. Shapes the plan around their sport: season, match days, power and injury-prevention work, and not adding cardio on top of their own training.' },
+      { id: 'position', type: 'text', label: 'Position, event or class', placeholder: 'e.g. centre back, marathon, 83 kg', showIf: v => !!v.sport },
+      { id: 'season', type: 'select', label: 'Where they are in the season', options: SEASONS, showIf: v => !!v.sport && !isEnduranceSport(v.sport) && v.sport !== 'Powerlifting' },
+      { id: 'matchDays', type: 'chips', label: 'Match or competition days', options: WEEKDAYS, showIf: v => !!v.sport && !isEnduranceSport(v.sport) && v.sport !== 'Powerlifting' },
+      { id: 'teamDays', type: 'chips', label: 'Team, club or sport training days', options: WEEKDAYS, showIf: v => !!v.sport && v.sport !== 'Powerlifting' },
+      { id: 'sportHours', type: 'number', label: 'Hours of sport training a week', min: 0, max: 40, step: 0.5, showIf: v => !!v.sport && v.sport !== 'Powerlifting' },
+      { id: 'sportKm', type: 'number', label: 'Distance a week (km)', min: 0, showIf: v => isEnduranceSport(v.sport) && v.sport !== 'Hyrox / functional fitness' },
+      { id: 'eventDate', type: 'date', label: 'Next competition, race or meet', hint: 'Powerlifting: loads build to the meet and taper in the last week.', showIf: v => !!v.sport },
     ],
   },
   health: {

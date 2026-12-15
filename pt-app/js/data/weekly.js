@@ -7,6 +7,7 @@ const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 
 /* ---------- muscle groups ---------- */
 export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core'];
+import { POWER } from './sport.js';
 const MATCH = [
   ['Chest', /pectoralis/i],
   ['Back', /latissimus|\blats\b|rhomboid|trapezius|traps|teres|upper back|erector/i],
@@ -24,7 +25,7 @@ const groupOf = name => MATCH.find(([, re]) => re.test(name))?.[0];
 /** Map group → 1 (prime mover) or 0.5 (assisting) for one exercise. */
 export function muscleWeights(exId) {
   const e = EX[exId], out = new Map();
-  if (!e || e.kind === 'stretch' || e.pattern === 'Mobility' || e.pattern === 'Balance') return out;   // not hard sets
+  if (!e || e.kind === 'stretch' || e.pattern === 'Mobility' || e.pattern === 'Balance' || e.plyo || POWER.has(exId)) return out;   // not hard sets
   for (const n of e.secondary || []) { const g = groupOf(n); if (g) out.set(g, 0.5); }
   for (const n of e.primary || []) { const g = groupOf(n); if (g) out.set(g, 1); }
   return out;

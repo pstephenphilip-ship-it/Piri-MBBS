@@ -664,6 +664,7 @@ function renderTraining(ctx, c) {
         <div class="stack prog-days">${p.routine.workouts.map((w, i) => `<details class="prog-day" ${i === nextI ? 'open' : ''}>
           <summary><span class="grow"><strong>${esc(w.name)}</strong>${i === nextI ? ' <span class="muted small">· next</span>' : ''}</span>
             ${w.cardio && !w.cardioDay ? `<span class="tag">+${esc(w.cardio.mins)} min cardio</span>` : ''}${p.auto || w.solo ? `<span class="tag ${w.solo ? '' : 'ok'}">${w.solo ? 'On their own' : 'With you'}</span>` : ''}</summary>
+          ${w.note ? `<p class="small muted" style="margin:0 0 6px">${esc(w.note)}</p>` : ''}
           ${w.groups.length ? `<ul class="rows">${w.groups.flatMap(g => g.items.filter(it => !it.optional)).map(exLine).join('')}</ul>` : ''}
           ${w.cardio ? `<p class="small" style="margin:6px 0 0"><strong>Cardio ${esc(w.cardio.mins)} min:</strong> ${esc(w.cardio.how)}</p>` : ''}
           ${w.cbm ? `<p class="small muted" style="margin:6px 0 0">Plus ${esc(Object.entries(w.cbm).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', '))}, chosen when the session is planned.</p>` : ''}

@@ -19,7 +19,7 @@ import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
-import { planLoads, progressionAdvice } from '../data/loading.js';
+import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -144,7 +144,9 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 /** Plan a programme session already deloaded in a deload week or when recovery signals are present (the banner has Undo). */
 function autoDeload(client, s) {
   planLoads(s.workout, client, s.date);
-  if (blockInfo(client, s.date).deload || deloadSignals(client, s.date).length) applyDeload(s.workout);
+  // A powerlifting meet build-up has its own taper instead of block deloads.
+  const meet = !!weekPhase(client, s.date).meet;
+  if ((!meet && blockInfo(client, s.date).deload) || deloadSignals(client, s.date).length) applyDeload(s.workout);
 }
 
 function create(client, kind, extra = {}) {

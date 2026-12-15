@@ -5,6 +5,7 @@ import { EXERCISES } from './exercises.js';
 import { conditionIds, screening, riskProfile } from './screening.js';
 import { ageFrom } from '../ui.js';
 import { strengthStandard } from './strength.js';
+import { POWER, athleticDose, sportProfile } from './sport.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 
@@ -137,10 +138,13 @@ export function goalPlan(client, level) {
   // Heavy goals: lifts after the first two big ones, and single-leg lifts, get a moderate dose.
   const heavyGoal = /^[1-6]–/.test(main.reps);
   const second = heavyGoal ? { sets: '3', reps: '6–10', rest: '90 s–2 min' } : primary === 'muscle' ? { sets: '3', reps: '10–12', rest: '90 s' } : main;
+  const sp = client ? sportProfile(client) : null;
   const styleFor = (e, st) => st === 'explosive' && !BALLISTIC.has(e.id) ? 'intent' : st;
   const forItem = (m, i) => {
     const e = EX[m.ex]; if (!e) return null;
     const compound = COMPOUND.has(e.pattern);
+    // Jumps, throws, sprints and Olympic-lift derivatives for athletes: low reps, fast, full rest.
+    if ((POWER.has(e.id) && (sp || ['sport', 'strength'].includes(primary))) || ATH_ONLY.has(e.id)) { const a = athleticDose(e.id); if (a) return { role: 'power', sets: a.sets, reps: a.reps, rest: a.rest, style: a.style, note: a.note }; }
     // Face pulls, reverse flys and pullovers are small-muscle work: accessory dose.
     if (ACC_PULL.has(e.id)) return { role: 'acc', sets: '2–3', reps: '12–20', rest: '45–60 s', style: 'standard' };
     if (compound && i === 0 && top && heavyEligible(e.id)) return { role: 'main', top: true, sets: top.sets, reps: top.reps, rest: top.rest, style: styleFor(e, top.style), note: `Heavy lift for ${GOAL_NAME[top.goal]}` };
@@ -174,8 +178,10 @@ export function prescribeGoal(list, plan) {
 const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
 // Pull-pattern exercises for small muscles: dosed as accessories.
 const ACC_PULL = new Set(['face-pull', 'reverse-fly', 'db-pullover']);
+// Injury-prevention exercises that always get their own dose.
+const ATH_ONLY = new Set(['nordic-curl', 'copenhagen-short', 'neck-isometric']);
 // Exercises meant to be moved fast (jumps, swings, throws): the only ones given an "explosive" style.
-const BALLISTIC = new Set(['squat-jump', 'kb-swing', 'med-ball-rotational-throw', 'med-ball-slam', 'box-jump', 'lateral-hop-stick', 'jump-squat', 'broad-jump', 'push-press', 'power-clean', 'hang-clean']);
+const BALLISTIC = new Set([...POWER, 'squat-jump', 'kb-swing', 'med-ball-rotational-throw', 'med-ball-slam', 'box-jump', 'lateral-hop-stick', 'jump-squat', 'broad-jump', 'push-press', 'power-clean', 'hang-clean']);
 /** A stable, two-footed lift that can take a heavy main-lift dose (not single-leg, not bodyweight hip work, not small pulls). */
 export function heavyEligible(id) {
   const e = EX[id]; if (!e || !COMPOUND.has(e.pattern) || ACC_PULL.has(id)) return false;
@@ -296,6 +302,9 @@ export function autoTechniques(list, client, plan, ctx = {}) {
   if (NO_AUTO_TECH.has(ctx.method || '')) return [];
   const { level } = clientLevel(client);
   if (level === 'beginner') return [];
+  // Powerlifting, in-season and endurance athletes: their loading is set by the season, not by extra intensity.
+  const sp = sportProfile(client);
+  if (sp && (sp.kind === 'powerlifting' || sp.inSeason || sp.endurance)) return [];
   const ok = techAdvice(client, ctx.avoid);
   const added = [];
   const lifts = list.filter(isLoaded);
@@ -694,6 +703,12 @@ export function recommendMethods(client) {
       adv.forEach(([id, r]) => add(id, r));
     } else byGoal.forEach(([id, r]) => add(id, r));
     add('straight', 'Always a safe default');
+  }
+  const sp = sportProfile(client);
+  if (sp && (sp.inSeason || sp.kind === 'powerlifting' || sp.endurance)) {
+    // Athletes: straight sets so the season's loading (or the meet build-up) is clear; no complexes in season.
+    const r = sp.kind === 'powerlifting' ? 'Powerlifting: straight sets at set percentages, building to the meet' : sp.endurance ? `${sp.sport}: short, heavy straight sets that don't add fatigue to their training` : 'In season: low-volume straight sets that keep strength without match-day soreness';
+    const list = [...recs].filter(([k]) => k !== 'straight' && !(sp.inSeason && k === 'complex')); recs.clear(); add('straight', r); list.forEach(([k, v]) => add(k, v));
   }
   if (ids.some(id => ['knee', 'osteoarthritis', 'hipreplacement', 'kneereplacement'].includes(id))) {
     // Sore joints: controlled straight sets in a pain-free range, not pre-exhaust.

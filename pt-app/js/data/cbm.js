@@ -41,8 +41,8 @@ export function ladderOf(exId) {
 }
 
 /* ---------- doses ---------- */
-const HOLD = new Set(['plank', 'side-plank', 'hollow-hold', 'bear-plank', 'copenhagen-plank', 'tandem-stance', 'single-leg-stand', 'couch-stretch', 'deep-squat-hold', 'wall-sit']);
-const EACH = new Set(['side-plank', 'copenhagen-plank', 'side-crunch-box', 'cable-woodchop', 'med-ball-rotational-throw', 'landmine-rotation', 'pallof-press', 'tandem-stance', 'single-leg-stand', 'couch-stretch', 'bird-dog', 'dead-bug']);
+const HOLD = new Set(['copenhagen-short', 'neck-isometric', 'plank', 'side-plank', 'hollow-hold', 'bear-plank', 'copenhagen-plank', 'tandem-stance', 'single-leg-stand', 'couch-stretch', 'deep-squat-hold', 'wall-sit']);
+const EACH = new Set(['copenhagen-short', 'side-plank', 'copenhagen-plank', 'side-crunch-box', 'cable-woodchop', 'med-ball-rotational-throw', 'landmine-rotation', 'pallof-press', 'tandem-stance', 'single-leg-stand', 'couch-stretch', 'bird-dog', 'dead-bug']);
 const SPECIAL = {
   'suitcase-carry': { reps: '20–30 m each hand', rest: '60 s' }, 'farmer-carry': { reps: '20–30 m', rest: '60 s' },
   'plank-shoulder-tap': { reps: '10–16 taps' }, 'heel-to-toe-walk': { reps: '10–15 steps' }, 'star-reach': { reps: '9 reaches each leg' },

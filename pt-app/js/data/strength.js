@@ -16,6 +16,7 @@ export function loadStep(exId) {
 const LOADED = new Set(['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell']);
 export const isLoadable = exId => LOADED.has(EX[exId]?.equipment) && !['Mobility', 'Balance'].includes(EX[exId]?.pattern);
 
+const VARIANT = { 'pause-squat': ['back-squat', 0.9], 'pause-bench': ['bench-press', 0.93] };
 // Assessment rep-max tests → exercises they estimate.
 const ASSESS = { 'back-squat': ['sqKg', 'sqReps'], 'bench-press': ['bpKg', 'bpReps'], 'bent-over-row': ['rowKg', 'rowReps'], deadlift: ['dlKg', 'dlReps'] };
 
@@ -26,7 +27,10 @@ export function bestE1rm(client, exId, date) {
   const fromLog = Math.max(0, ...recent.map(h => h.e1rm || 0));
   if (fromLog) return { kg: fromLog, from: 'recent sessions' };
   const k = ASSESS[exId], a = latestAssessment(client)?.values || {};
-  if (k && num(a[k[0]]) && num(a[k[1]])) return { kg: e1rm(num(a[k[0]]), num(a[k[1]])), from: 'the assessment' };
+  // A 1-rep test is the max itself.
+  if (k && num(a[k[0]]) && num(a[k[1]])) return { kg: num(a[k[1]]) === 1 ? num(a[k[0]]) : e1rm(num(a[k[0]]), num(a[k[1]])), from: 'the assessment' };
+  // Paused variations: about 90% of the competition lift.
+  if (VARIANT[exId]) { const b = bestE1rm(client, VARIANT[exId][0], date); if (b) return { kg: Math.round(b.kg * VARIANT[exId][1] * 10) / 10, from: `${b.from} (${EX[VARIANT[exId][0]].name.toLowerCase()} × ${VARIANT[exId][1]})` }; }
   return null;
 }
 

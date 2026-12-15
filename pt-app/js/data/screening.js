@@ -53,7 +53,7 @@ const SUPINE_LONG = ['dead-bug', 'crunch', 'reverse-crunch', 'glute-bridge', 'be
 const SPLIT_STANCE = ['bulgarian-split-squat', 'split-squat', 'forward-lunge', 'reverse-lunge', 'walking-lunge', 'lateral-lunge', 'step-up', 'single-leg-rdl', 'cossack-squat', 'adductor-stretch', 'step-down', 'star-reach', 'single-leg-ball-catch', 'lateral-hop-stick', 'copenhagen-plank'];
 const REACTIVE = ['single-leg-ball-catch', 'lateral-hop-stick', 'squat-jump', 'burpee', 'jumping-jack', 'kb-swing', 'walking-lunge', 'mountain-climber'];
 // Recent injury: exercises to avoid / take care with, by area.
-const JUMPS = ['squat-jump', 'lateral-hop-stick', 'single-leg-ball-catch', 'burpee', 'jumping-jack', 'mountain-climber', 'kb-swing'];
+const JUMPS = ['squat-jump', 'lateral-hop-stick', 'drop-landing', 'pogo-hop', 'box-jump', 'broad-jump', 'depth-jump', 'acceleration-sprint', 'cod-drill', 'hang-high-pull', 'single-leg-ball-catch', 'burpee', 'jumping-jack', 'mountain-climber', 'kb-swing'];
 const INJURY = {
   'Ankle / foot': { avoid: JUMPS, caution: [...byPattern('Lunge'), 'calf-raise', 'single-leg-stand', 'star-reach', 'step-down', 'single-leg-rdl', 'cossack-squat', 'deep-squat-hold', 'farmer-carry'] },
   Knee: { avoid: JUMPS, caution: [...byPattern('Lunge'), 'back-squat', 'leg-extension', 'step-down', 'cossack-squat', 'deep-squat-hold', 'wall-sit'] },
