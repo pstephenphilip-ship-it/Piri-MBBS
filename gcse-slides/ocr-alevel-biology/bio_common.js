@@ -72,7 +72,43 @@ function draw(D) {
     D.notes(s, note || 'Section order and paper details from memory of the H420 specification: check against the OCR PDF. Paper weightings: 37%, 37%, 26%.');
     return s;
   }
-  return { ball, whereFits };
+  // ---------- cell-diagram helpers ----------
+  function ellipse(s, cx, cy, rx, ry, fill, edge, lw = 1.25, o = {}) {
+    s.addShape(SH.OVAL, { x: cx - rx, y: cy - ry, w: 2 * rx, h: 2 * ry, rotate: o.rot || 0, fill: fill ? { color: fill } : { type: 'none' }, line: { color: edge || fill, width: lw, dashType: o.dash } });
+  }
+  function arcPts(s, cx, cy, rx, ry, a0, a1, col, lw = 1.25, step = 8) {
+    let prev = null;
+    for (let a = a0; a <= a1 + 0.01; a += step) { const t = a * Math.PI / 180, p = [cx + rx * Math.cos(t), cy + ry * Math.sin(t)]; if (prev) line(s, prev[0], prev[1], p[0], p[1], col, lw); prev = p; }
+  }
+  // sine-wave membrane from (x1,y) to (x2,y)
+  function wave(s, x1, y, x2, amp, waves, col, lw = 1.25, dots) {
+    const n = waves * 8; let prev = null;
+    for (let k = 0; k <= n; k++) { const x = x1 + (x2 - x1) * k / n, yy = y + amp * Math.sin(2 * Math.PI * waves * k / n), p = [x, yy]; if (prev) line(s, prev[0], prev[1], x, yy, col, lw); prev = p; if (dots && k % 4 === 2) ball(s, x, yy - amp * 0.9 * Math.sign(Math.sin(2 * Math.PI * waves * k / n) || 1), 0.025, dots, dots); }
+  }
+  // mitochondrion: double membrane with folded cristae
+  function mito(s, cx, cy, rx, ry, o = {}) {
+    ellipse(s, cx, cy, rx, ry, o.fill || 'FFE0B2', 'E65100', 1.5);
+    ellipse(s, cx, cy, rx * 0.88, ry * 0.8, null, 'EF6C00', 0.75);
+    const n = o.cristae || 4;
+    for (let k = 1; k <= n; k++) { const x = cx - rx * 0.8 + 1.6 * rx * k / (n + 1), up = k % 2; line(s, x, cy + (up ? -1 : 1) * ry * 0.78, x, cy + (up ? 1 : -1) * ry * 0.15, 'EF6C00', 1); }
+  }
+  // chloroplast: double membrane, grana stacks and stroma
+  function chloroplast(s, cx, cy, rx, ry, o = {}) {
+    ellipse(s, cx, cy, rx, ry, o.fill || 'C8E6C9', '2E7D32', 1.5);
+    ellipse(s, cx, cy, rx * 0.9, ry * 0.82, null, '388E3C', 0.75);
+    const g = o.grana || 3;
+    for (let k = 0; k < g; k++) {
+      const gx = cx - rx * 0.55 + 1.1 * rx * k / Math.max(1, g - 1) - 0.07;
+      for (let j = 0; j < 4; j++) box(s, gx, cy - ry * 0.35 + j * ry * 0.18, 0.14, ry * 0.12, '2E7D32', null);
+      if (k < g - 1) line(s, gx + 0.14, cy, gx + 1.1 * rx / Math.max(1, g - 1), cy, '2E7D32', 0.75);
+    }
+  }
+  // labels in a column on the right with leader lines: items [[x, y, text]]
+  function labelsRight(s, items, o = {}) {
+    const x0 = o.x || 4.35, y0 = o.y || 1.7, dy = o.dy || 0.4, w = o.w || 1.8;
+    items.forEach(([x, y, t], i) => { const ly = y0 + i * dy; line(s, x, y, x0 - 0.05, ly + 0.12, o.lineCol || '757575', 0.75); label(s, x0, ly, w, t, { size: o.size || 10, h: 0.25, align: 'left', color: o.color || C.ink }); });
+  }
+  return { ball, whereFits, ellipse, arcPts, wave, mito, chloroplast, labelsRight };
 }
 
 // self-checks
