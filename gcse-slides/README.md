@@ -113,3 +113,11 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 | 6.3.1 | Chromatography and qualitative analysis: stationary/mobile phases, TLC plate drawn from Rf values, GC retention times, peak-area percentages, least-squares calibration curve, functional group tests with a computed minimum test set |
 | 6.3.2 A | Spectroscopy A, NMR and carbon-13: TMS and CDCl₃, ¹³C shift ranges, counting environments by symmetry (checked routine), simulated ¹³C spectra, isomers (dimethylbenzenes, C₄H₁₀O alcohols), elemental analysis + M⁺ + ¹³C |
 | 6.3.2 B | Spectroscopy B, proton NMR: environments and peak-area ratios, ¹H shift ranges, n+1 splitting (Pascal patterns), simulated spectra, D₂O exchange, distinguishing C₄H₈O₂ isomers, combined EA + MS + IR + NMR problems |
+
+## OCR A Level Biology A (H420)
+
+`ocr-alevel-biology/` holds the A Level Biology decks, one per specification section, in the same house style. The template `ocr_bio_template.js` is a rebranded copy of the chemistry template. `bio_common.js` adds unit conversion and magnification checks and the H420 "where this fits" ladder; later decks add statistics, genetics and drawing helpers. The deck plan is in `briefs/OCR_ALEVEL_BIO_PLAN.md`. Build and render one deck with `ocr-alevel-biology/render_<code>.sh`.
+
+| Section | Deck |
+|---|---|
+| 2.1.1 A | Cell structure A, microscopy: light, TEM, SEM and confocal microscopes, magnification vs resolution, I = A × M with units, scale bars, eyepiece graticule calibration, slides, staining, scientific drawings (PAG 1) |

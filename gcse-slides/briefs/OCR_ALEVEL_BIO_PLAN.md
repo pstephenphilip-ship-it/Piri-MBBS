@@ -1,6 +1,6 @@
-# OCR A Level Biology A (H420): deck plan (DRAFT for the teacher to agree)
+# OCR A Level Biology A (H420): deck plan
 
-Proposed, following the chemistry plan:
+Agreed with the teacher on 15 Dec 2026 (following the chemistry plan; diagrams drawn as schematics in code):
 - Specification: **OCR A Level Biology A (H420)**.
 - Size: **one deck per specification section** (e.g. 2.1.4). The large sections are split into A and B.
 - Order: **Module 2 onwards, in specification order**. Module 1 (practical skills) and the PAGs are built into the decks where they belong. There is no separate Module 1 deck.
