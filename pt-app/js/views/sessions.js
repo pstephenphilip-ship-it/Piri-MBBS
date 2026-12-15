@@ -13,7 +13,7 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment, riskProfile } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, autoRamp, adaptRampItem } from '../data/warmups.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
@@ -58,11 +58,12 @@ export function workoutFromRoutine(routine, index, avoid = new Map(), client = n
   const fin = routine.finish || {};
   w.main = day.groups.flatMap(gr => gr.items.filter(i => !i.optional).map(i => ({
     type: 'ex', ex: i.ex, sets: i.sets, reps: i.reps, load: '', rest: i.rest || '', ...(i.style ? { style: i.style } : {}),
-    notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'volume' ? 'Volume' : '', i.note].filter(Boolean).join(' · '),
+    notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'main' ? 'Same weight each set; stop with 2–3 reps in reserve' : '', i.note].filter(Boolean).join(' · '),
   })));
   if (day.cardio) w.main.push({ type: 'cardio', machine: '', mins: day.cardio.mins, level: day.cardio.how });
   else if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, level: 'Steady, RPE 5–6' });
-  if (routine.auto && client) { const have = new Set(w.main.map(m => m.ex)); w.main.push(...planCbm(client, { counts: day.cbm, skip: have }).items); }
+  if (routine.auto && client) { const have = new Set(w.main.map(m => m.ex)); w.main.push(...planCbm(client, { counts: day.cbm, skip: have, slot: index }).items); }
+  if (routine.warmup?.mins) w.ramp.mins = routine.warmup.mins;
   w.cooldown.mins = fin.cooldown ?? 5;
   w.statics = Array.from({ length: fin.statics ?? 3 }, () => ({ ex: '', hold: '15 s' }));
   suggestStretches(w, 'statics', avoid, client ? screening(client).caution : new Map());
@@ -139,6 +140,11 @@ const upsert = (cid, s) => {
 };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+/** Plan a programme session already deloaded in a deload week or when recovery signals are present (the banner has Undo). */
+function autoDeload(client, s) {
+  if (blockInfo(client, s.date).deload || deloadSignals(client, s.date).length) applyDeload(s.workout);
+}
+
 function create(client, kind, extra = {}) {
   const s = { id: newId(), kind, date: ymd(new Date()), start: '', title: '', status: 'Planned', created: new Date().toISOString(), report: {}, ...extra };
   if (kind === 'workout') { s.duration = defaultLength(client, extra.eventId && store.listEvents().find(e => e.id === extra.eventId)); s.workout = blankWorkout(); if (!extra.programme) { s.workout.method = recommendMethods(client).default; s.workout.main = planCbm(client, { date: s.date }).items; } } else s.catchup = { goals: {} };
@@ -152,7 +158,7 @@ export function renderSessions(ctx, client, params) {
     const p = client.programme, idx = params[2] != null ? +params[2] : nextProgrammeIndex(client);
     const day = p.routine.workouts[idx];
     const s = create(client, 'workout', { title: day.name, programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } });
-    s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); upsert(client.id, s);
+    s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); autoDeload(client, s); upsert(client.id, s);
     location.replace(`#/clients/${client.id}/sessions/${s.id}`); return;
   }
   if (a === 'new' && KIND[b]) { const s = create(client, b); location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
@@ -164,7 +170,7 @@ export function renderSessions(ctx, client, params) {
       const idx = prog ? nextProgrammeIndex(client) : null;
       s = create(client, ev.type === 'checkup' ? 'catchup' : 'workout', { eventId: ev.id, date: ev.date, start: ev.start, title: ev.focus || (prog ? p.routine.workouts[idx].name : ''),
         ...(prog ? { programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } } : {}) });
-      if (prog) { s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); upsert(client.id, s); }
+      if (prog) { s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); autoDeload(client, s); upsert(client.id, s); }
     }
     if (s) { location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
   }
@@ -689,8 +695,8 @@ function renderEditor(ctx, client, s) {
   // Dose one newly added exercise from the client's goal plan (no method chosen).
   function doseNew(m) {
     const plan = recommendMethods(store.getClient(client.id)).plan;
-    const compounds = s.workout.main.filter(x => x !== m && x.ex && ['Squat', 'Lunge', 'Hinge', 'Push', 'Pull'].includes(EX[x.ex]?.pattern)).length;
-    const d = plan.forItem(m, compounds);
+    const compounds = s.workout.main.filter(x => x !== m && x.ex && heavyEligible(x.ex)).length;
+    const d = plan.forItem(m, heavyEligible(m.ex) ? compounds : -1);
     if (d) Object.assign(m, { sets: d.sets, reps: d.reps, rest: d.rest, style: d.style });
     if (s.workout.deload) applyDeload(s.workout);   // only the new exercise is unmarked
   }

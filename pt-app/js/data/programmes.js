@@ -4,7 +4,9 @@
 // the trainer has picked a routine from the library instead.
 import { EXERCISES } from './exercises.js';
 import { screening, latestAssessment, riskProfile } from './screening.js';
-import { clientLevel, goalPlan } from './methods.js';
+import { clientLevel, goalPlan, heavyEligible } from './methods.js';
+import { itemMinutes } from './timing.js';
+import { muscleWeights, weeklyTarget, GROUPS } from './weekly.js';
 import { ageFrom } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -16,17 +18,17 @@ const GOAL_WORD = { strength: 'strength', muscle: 'muscle gain', fatloss: 'fat l
 const SLOT = {
   squat: ['back-squat', 'goblet-squat', 'leg-press', 'bodyweight-squat'],
   squat2: ['leg-press', 'goblet-squat', 'bodyweight-squat'],
-  hinge: ['deadlift', 'rdl', 'hip-thrust', 'single-leg-rdl', 'glute-bridge'],
-  hinge2: ['rdl', 'hip-thrust', 'single-leg-rdl', 'glute-bridge'],
+  hinge: ['deadlift', 'rdl', 'raised-kb-deadlift', 'hip-thrust', 'single-leg-rdl', 'glute-bridge'],
+  hinge2: ['rdl', 'raised-kb-deadlift', 'hip-thrust', 'single-leg-rdl', 'glute-bridge'],
   glute: ['hip-thrust', 'glute-bridge'],
   lunge: ['bulgarian-split-squat', 'reverse-lunge', 'split-squat', 'step-up'],
   lunge2: ['walking-lunge', 'step-up', 'reverse-lunge', 'split-squat'],
   hpush: ['bench-press', 'db-bench', 'chest-press-machine', 'push-up'],
   ipush: ['incline-db-press', 'smith-incline-press', 'db-bench', 'push-up'],
   vpush: ['ohp', 'db-shoulder-press', 'machine-shoulder-press', 'push-up'],
-  hpull: ['bent-over-row', 'row-db', 'seated-cable-row', 'inverted-row'],
-  hpull2: ['seated-cable-row', 'row-db', 'inverted-row'],
-  vpull: ['pull-up', 'lat-pulldown', 'inverted-row'],
+  hpull: ['bent-over-row', 'row-db', 'seated-cable-row', 'inverted-row', 'doorway-row'],
+  hpull2: ['seated-cable-row', 'row-db', 'inverted-row', 'doorway-row'],
+  vpull: ['pull-up', 'lat-pulldown', 'inverted-row', 'doorway-row'],
   fly: ['cable-fly'], lateral: ['lateral-raise'], rear: ['face-pull', 'reverse-fly'],
   curl: ['biceps-curl', 'cable-curl', 'ez-bar-curl'], curl2: ['hammer-curl', 'incline-db-curl', 'biceps-curl'],
   tri: ['triceps-pushdown', 'overhead-triceps-extension', 'bench-dip'], tri2: ['overhead-triceps-extension', 'triceps-pushdown', 'bench-dip'],
@@ -47,15 +49,16 @@ const SLOT = {
 };
 // Day templates: [group name, slot] pairs.
 const DAYS = {
-  'Upper A': [['Chest', 'hpush'], ['Back', 'hpull'], ['Shoulders', 'vpush'], ['Back', 'vpull'], ['Arms', 'curl'], ['Arms', 'tri']],
-  'Upper B': [['Back', 'vpull'], ['Chest', 'ipush'], ['Back', 'hpull2'], ['Shoulders', 'lateral'], ['Rear delts', 'rear'], ['Arms', 'curl2'], ['Arms', 'tri2']],
-  'Lower A': [['Quads', 'squat'], ['Hamstrings', 'hinge2'], ['Single leg', 'lunge'], ['Hamstrings', 'hamIso'], ['Calves', 'calf']],
-  'Lower B': [['Hamstrings', 'hinge'], ['Quads', 'squat2'], ['Single leg', 'lunge2'], ['Quads', 'quadIso'], ['Calves', 'calf']],
-  'Full Body A': [['Legs', 'squat'], ['Push', 'hpush'], ['Pull', 'hpull'], ['Hips', 'hinge2'], ['Shoulders', 'lateral']],
-  'Full Body B': [['Hips', 'hinge'], ['Push', 'vpush'], ['Pull', 'vpull'], ['Single leg', 'lunge'], ['Arms', 'curl']],
-  'Full Body C': [['Legs', 'squat2'], ['Push', 'ipush'], ['Pull', 'hpull2'], ['Hips', 'glute'], ['Arms', 'tri']],
-  Push: [['Chest', 'hpush'], ['Chest', 'ipush'], ['Shoulders', 'vpush'], ['Shoulders', 'lateral'], ['Chest', 'fly'], ['Triceps', 'tri']],
-  Pull: [['Back', 'hpull'], ['Back', 'vpull'], ['Back', 'hpull2'], ['Rear delts', 'rear'], ['Biceps', 'curl'], ['Biceps', 'curl2']],
+  // Priority order: the first exercises always go in; the last ones only if the session has time.
+  'Upper A': [['Chest', 'hpush'], ['Back', 'hpull'], ['Shoulders', 'vpush'], ['Back', 'vpull'], ['Chest', 'fly'], ['Arms', 'curl'], ['Arms', 'tri']],
+  'Upper B': [['Back', 'vpull'], ['Chest', 'ipush'], ['Back', 'hpull2'], ['Shoulders', 'lateral'], ['Arms', 'curl2'], ['Arms', 'tri2'], ['Rear delts', 'rear']],
+  'Lower A': [['Quads', 'squat'], ['Hamstrings', 'hinge2'], ['Single leg', 'lunge'], ['Hamstrings', 'hamIso'], ['Calves', 'calf'], ['Quads', 'quadIso']],
+  'Lower B': [['Hamstrings', 'hinge'], ['Quads', 'squat2'], ['Single leg', 'lunge2'], ['Quads', 'quadIso'], ['Calves', 'calf'], ['Hamstrings', 'hamIso']],
+  'Full Body A': [['Legs', 'squat'], ['Push', 'hpush'], ['Pull', 'hpull'], ['Hips', 'hinge2'], ['Shoulders', 'lateral'], ['Calves', 'calf'], ['Arms', 'curl']],
+  'Full Body B': [['Hips', 'hinge'], ['Push', 'vpush'], ['Pull', 'vpull'], ['Single leg', 'lunge'], ['Chest', 'fly'], ['Arms', 'curl'], ['Calves', 'calf']],
+  'Full Body C': [['Legs', 'squat2'], ['Push', 'ipush'], ['Pull', 'hpull2'], ['Hips', 'glute'], ['Arms', 'tri'], ['Calves', 'calf'], ['Shoulders', 'lateral']],
+  Push: [['Chest', 'hpush'], ['Chest', 'ipush'], ['Shoulders', 'vpush'], ['Chest', 'fly'], ['Triceps', 'tri'], ['Shoulders', 'lateral']],
+  Pull: [['Back', 'vpull'], ['Back', 'hpull'], ['Biceps', 'curl'], ['Back', 'hpull2'], ['Biceps', 'curl2'], ['Rear delts', 'rear']],
   Legs: [['Quads', 'squat'], ['Hamstrings', 'hinge2'], ['Single leg', 'lunge'], ['Hamstrings', 'hamIso'], ['Quads', 'quadIso'], ['Calves', 'calf']],
   'Strength & Balance A': [['Legs', 'legsEasy'], ['Push', 'pushEasy'], ['Pull', 'pullEasy'], ['Hips', 'hingeEasy'], ['Carry', 'carry']],
   'Strength & Balance B': [['Legs', 'stepEasy'], ['Pull', 'vpull'], ['Push', 'vpushEasy'], ['Hips', 'hingeEasy'], ['Calves', 'calf']],
@@ -69,6 +72,7 @@ const SPLITS = {
   2: { name: 'Full body A/B', days: ['Full Body A', 'Full Body B'] },
   '3fb': { name: 'Full body A/B/C', days: ['Full Body A', 'Full Body B', 'Full Body C'] },
   '3ppl': { name: 'Push / pull / legs', days: ['Push', 'Pull', 'Legs'] },
+  '3ulf': { name: 'Upper / lower / full body', days: ['Upper A', 'Lower A', 'Full Body B'] },
   4: { name: 'Upper / lower', days: ['Upper A', 'Lower A', 'Upper B', 'Lower B'] },
   5: { name: 'Upper / lower + push / pull / legs', days: ['Upper A', 'Lower A', 'Push', 'Pull', 'Legs'] },
   6: { name: 'Push / pull / legs × 2', days: ['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs'] },
@@ -77,6 +81,10 @@ const SPLITS = {
 };
 const MOVE_CONDS = { osteoarthritis: 'osteoarthritis', hipreplacement: 'hip replacement', kneereplacement: 'knee replacement', parkinsons: "Parkinson's", ms: 'MS', stroke: 'after a stroke', osteoporosis: 'osteoporosis', cerebralpalsy: 'cerebral palsy', visual: 'visual impairment' };
 const HOME_KIT = { 'Home with equipment': ['Dumbbell', 'Bodyweight', 'Kettlebell', 'Band', 'Medicine ball', 'Foam roller'], 'Home, no equipment': ['Bodyweight'], Outdoors: ['Bodyweight'] };
+// Where sessions with the trainer happen → the kit available (null = a full gym). The trainer brings dumbbells, bands and a kettlebell to a home or park.
+const PT_KIT = { Gym: null, 'Their home': HOME_KIT['Home with equipment'], Outdoors: ['Bodyweight', 'Band', 'Kettlebell', 'Dumbbell'], Online: null };
+// Bodyweight exercises that still need a bar or rack.
+const NEEDS_BAR = new Set(['pull-up', 'inverted-row', 'hanging-knee-raise', 'hanging-leg-raise']);
 
 /** Movement problems from health and the latest assessment. */
 export function movementIssues(client, ids = clientLevel(client).conditions) {
@@ -103,14 +111,38 @@ export function programmeInputs(client) {
 
 const fitsLevel = (id, level) => EXLV.indexOf(EX[id].level) <= LV.indexOf(level);
 
-/** Choose an exercise for a slot on a day with or without the trainer. */
-function pick(slot, { level, avoid, caution, used, withYou, kit }) {
+/** Choose an exercise for a slot. offset 1 picks the second-best option (variety on repeated days). */
+function pick(slot, { level, avoid, caution, used, withYou, kit, offset = 0 }) {
   const list = SLOT[slot] || [];
   const ok = (id, strict) => EX[id] && !avoid.has(id) && !used.has(id)
     && fitsLevel(id, level)
-    && (!kit || kit.includes(EX[id].equipment))
+    && (!kit || (kit.includes(EX[id].equipment) && !NEEDS_BAR.has(id)))
     && (!strict || !caution.has(id)) && (!strict || withYou || level === 'advanced' || EX[id].equipment !== 'Barbell');
-  return list.find(id => ok(id, true)) || list.find(id => ok(id, false)) || null;
+  let c = list.filter(id => ok(id, true));
+  // Every option has a caution: try a two-footed / supported alternative before using one.
+  if (!c.length && FALLBACK[slot]) c = FALLBACK[slot].filter(id => ok(id, true));
+  const l = c.length ? c : list.filter(id => ok(id, false));
+  return l[Math.min(offset, l.length - 1)] ?? null;
+}
+const FALLBACK = { lunge: ['leg-press', 'goblet-squat', 'hip-thrust'], lunge2: ['leg-press', 'goblet-squat', 'hip-thrust'], stepEasy: ['leg-press', 'sit-to-stand'], hinge: ['leg-curl', 'glute-bridge'], hinge2: ['leg-curl', 'glute-bridge'], vpush: ['chest-press-machine', 'incline-db-press'], vpull: ['seated-cable-row', 'row-db'] };
+
+// Exercises that add sets to a muscle group that is short of its weekly target.
+const TOP_UP = {
+  Chest: ['cable-fly', 'push-up', 'db-bench', 'chest-press-machine'], Back: ['seated-cable-row', 'lat-pulldown', 'row-db', 'doorway-row'], Shoulders: ['lateral-raise', 'db-shoulder-press'],
+  Biceps: ['biceps-curl', 'hammer-curl', 'cable-curl'], Triceps: ['triceps-pushdown', 'overhead-triceps-extension', 'bench-dip'], Quads: ['leg-extension', 'goblet-squat', 'split-squat'],
+  Hamstrings: ['leg-curl', 'rdl', 'raised-kb-deadlift'], Glutes: ['hip-thrust', 'glute-bridge'], Calves: ['calf-raise'],
+};
+const UPPER_G = new Set(['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']);
+const topSets = x => { const ns = String(x ?? '').match(/\d+/g); return ns ? Math.max(...ns.map(Number)) : 3; };
+const lowSets = x => { const ns = String(x ?? '').match(/\d+/g); return ns ? Math.min(...ns.map(Number)) : 3; };
+// Time a single core, balance or mobility item takes (about 3 sets of 30 s with short rests).
+const CBM_MIN = 3;
+
+/** Warm-up, cool-down and stretches for the session length. */
+function frame(L, gentle, hyper) {
+  const warm = L <= 30 ? 5 : L <= 45 ? (gentle ? 7 : 6) : gentle ? 8 : 7;
+  const cooldown = L <= 30 ? 3 : L <= 45 ? 4 : 5, statics = hyper ? 0 : L <= 45 ? 2 : 3;
+  return { warm, cooldown, statics, cool: cooldown + statics * 0.75 };
 }
 
 /** Build the automatic programme for a client. */
@@ -118,101 +150,220 @@ export function buildProgramme(client) {
   const I = programmeInputs(client);
   const R = riskProfile(client);
   let { goal, side, days, level } = I;
+  const why = [], fitNotes = [];
+  // At most 6 training days: the 7th is rest or a walk.
+  if (days > 6) { days = 6; why.push('7 days asked for: planned as 6 with one full rest day (an easy walk is fine). Muscles grow and recover on rest days.'); }
   // Eating disorder or underweight: no fat-loss or fitness push, at most 3 days.
   if (R.noFatLoss) { if (goal === 'fatloss') goal = 'health'; side = side.filter(g => !['fatloss', 'fitness'].includes(g)); days = Math.min(days, 3); }
-  const pt = Math.min(I.pt, days), own = days - pt;
+  const youngAge = I.age != null && I.age < 16;
+  let pt = Math.min(I.pt, days);
   const { avoid, caution } = screening(client);
   const plan = goalPlan(client, level);
   const all = [goal, ...side];
-  const why = [];
+  const L = parseInt(I.length) || 60;
+  const hyper = I.ids.includes('hypermobility');
 
-  // 1. Which kind of plan.
+  // 1. Which kind of plan: by goal first; the strength, balance & mobility plan only for older or
+  //    neurological clients with a measured functional problem (or a falls risk), or when asked for.
+  const a = latestAssessment(client)?.values || {}, chair = num(a.chair);
+  const deficit = R.fallsRisk || (R.tug != null && R.tug > 12) || (R.balMin != null && R.balMin < 10) || (chair != null && chair < 12);
   const seated = R.nonAmbulant;
-  const move = !seated && (['ageing', 'mobility'].includes(goal) || (I.older && I.issues.length > 0) || I.issues.length >= 2 || R.fallsRisk || R.neuro.length > 0);
+  const move = !seated && (client.training?.template === 'move' || ['ageing', 'mobility'].includes(goal) || R.fallsRisk || (deficit && (I.older || R.neuro.length > 0)));
   const gentle = R.gentle.length > 0;
   const lifting = ['strength', 'muscle', 'sport'].includes(goal);
-  // 2. Cardio: how many sessions a week, and how long.
+  // Equipment: own days from where they train; with-you days from where you meet them.
+  const kit = I.where in HOME_KIT ? HOME_KIT[I.where] : null;
+  const ptWhere = client.lifestyle?.values?.ptWhere || (/^Home/.test(I.where) ? 'Their home' : I.where === 'Outdoors' ? 'Outdoors' : 'Gym');
+  const ptKit = PT_KIT[ptWhere] ?? null;
+  const bwOnly = kit && kit.length === 1 && days - pt > 0;
+  // 2. Cardio: how many sessions a week.
   const cardioN = goal === 'fatloss' || goal === 'fitness' ? 3 : move || goal === 'health' ? 2 : all.some(g => ['health', 'fitness', 'fatloss'].includes(g)) ? 2 : 0;
-  const shortSession = /30|45/.test(I.length);
-  const cardioMins = R.pem ? 10 : shortSession ? 15 : 25;
   // 3. Strength days.
   let S;
   if (move || seated) S = Math.min(days, 3);
   else if (lifting) S = Math.min(days, level === 'beginner' ? 4 : level === 'intermediate' ? 5 : 6);
   else if (goal === 'fatloss') S = Math.min(days, level === 'beginner' ? 3 : 4);
   else S = Math.min(days, 3);
+  if (bwOnly && S > 3 && pt < S / 2) { S = 3; why.push('Most sessions are at home with no equipment: 3 full-body days with bodyweight progressions (slower tempo, pauses, single-leg, close to failure). A long resistance band and a door anchor would open up far more exercises.'); }
+  // Under 16: every strength session supervised; the other days are active play or sport.
+  if (youngAge) { S = Math.min(S, pt || 1); pt = S; }
   const extra = days - S;
 
   let split;
   if (seated) split = { ...SPLITS.seated, days: SPLITS.seated.days.slice(0, Math.max(1, S)) };
   else if (move) split = { ...SPLITS.move, days: SPLITS.move.days.slice(0, Math.max(1, S)) };
-  else if (S === 3) split = goal === 'muscle' && level !== 'beginner' ? SPLITS['3ppl'] : SPLITS['3fb'];
+  else if (S === 3) split = goal === 'muscle' && level !== 'beginner' && !bwOnly ? SPLITS['3ulf'] : SPLITS['3fb'];
   else split = SPLITS[S];
+  const own = days - pt;
 
   // Explain the choice.
-  why.push(`${days} day${days === 1 ? '' : 's'} a week${own ? `: ${pt} with you, ${own} on their own` : ''}; main goal ${GOAL_WORD[goal] || goal}${side.length ? `, also ${side.map(g => GOAL_WORD[g] || g).join(', ')}` : ''}; ${level} level.`);
+  why.unshift(`${days} day${days === 1 ? '' : 's'} a week${own ? `: ${pt} with you, ${own} on their own` : ''}; main goal ${GOAL_WORD[goal] || goal}${side.length ? `, also ${side.map(g => GOAL_WORD[g] || g).join(', ')}` : ''}; ${level} level; ${L}-minute sessions.`);
   if (R.noFatLoss && I.goal === 'fatloss') why.push(`Fat loss is not appropriate (${R.underweight ? 'underweight' : 'eating disorder'}): planned for health and strength instead, at most 3 days, steady cardio only. Agree goals with their healthcare team.`);
   if (seated) why.push('Wheelchair user: seated upper-body days, pulling more than pushing to balance the shoulders after wheeling, rotator cuff work every week, arm-crank cardio.');
-  else if (move) why.push(`Strength, balance and mobility plan: ${[goal === 'ageing' ? 'healthy ageing goal' : goal === 'mobility' ? 'moving-better goal' : '', ...I.issues, R.fallsRisk && !I.issues.length ? 'falls risk' : ''].filter(Boolean).join(', ')}. Every session has balance and mobility work, gentle leg strength and cardio for heart health.`);
+  else if (move) why.push(`Strength, balance and mobility plan: ${[goal === 'ageing' ? 'healthy ageing goal' : goal === 'mobility' ? 'moving-better goal' : '', client.training?.template === 'move' ? 'chosen by you' : '', ...I.issues, R.fallsRisk && !I.issues.length ? 'falls risk' : ''].filter(Boolean).join(', ')}. Every session has balance and mobility work, gentle leg strength and cardio for heart health.`);
   else if (S === 4) why.push('4 strength days: upper / lower, so every muscle is trained twice a week with a day to recover.');
-  else if (S === 3 && split === SPLITS['3ppl']) why.push('3 strength days at intermediate level or above: push / pull / legs.');
+  else if (split === SPLITS['3ulf']) why.push('3 strength days for muscle gain: upper, lower, then full body, so every muscle is trained twice a week (push / pull / legs would train each only once).');
   else if (S >= 5) why.push(`${S} strength days: a higher-volume split for an experienced lifter.`);
   else why.push(`${S} strength day${S === 1 ? '' : 's'}: full body each time so every muscle is trained ${S >= 2 ? 'at least twice' : 'once'} a week.`);
+  if (!move && !seated && I.issues.length) why.push(`Health and movement notes (${I.issues.join(', ')}) are handled through exercise choice and doses, not a different plan.`);
   if (lifting && level === 'beginner' && days > 4) why.push('Beginner: capped at 4 strength days; the other days are cardio.');
+  if (youngAge) why.push('Under 16: every strength session is supervised by you; the other days are active play or their sport.');
+  if (ptWhere !== 'Gym' && pt) why.push(`Sessions with you at ${ptWhere === 'Their home' ? 'their home' : ptWhere.toLowerCase()}: exercises use the kit you can bring (dumbbells, kettlebell, bands).`);
 
-  // 4. Build the strength workouts.
-  const kit = I.where in HOME_KIT ? HOME_KIT[I.where] : null;
-  const workouts = split.days.map((name, k) => {
-    const withYou = k < pt;
-    const used = new Set(), items = [];
-    let ci = 0;
-    for (const [gname, slot] of DAYS[name]) {
-      const id = pick(slot, { level, avoid, caution, used, withYou, kit: withYou ? null : kit });
-      if (!id) continue;
-      used.add(id);
-      const compound = ['Squat', 'Hinge', 'Lunge', 'Push', 'Pull'].includes(EX[id].pattern);
-      const d = plan.forItem({ ex: id }, compound ? ci++ : -1) || {};
-      items.push({ ex: id, group: gname, sets: d.sets, reps: d.reps, rest: d.rest, style: d.style, role: d.role === 'main' ? 'strength' : 'volume' });
-    }
-    const groups = [];
-    for (const it of items) { const g = groups.at(-1)?.name === it.group ? groups.at(-1) : (groups.push({ name: it.group, items: [] }), groups.at(-1)); const { group, ...rest } = it; g.items.push(rest); }
-    const nm = split.days.filter(d => d === name).length > 1 ? `${name} ${split.days.slice(0, k + 1).filter(d => d === name).length === 1 ? '1' : '2'}` : name;
-    return { name: nm, groups, withYou, solo: !withYou, cbm: move ? { core: 1, balance: 2, mobility: 2 } : seated ? { core: 1, balance: 0, mobility: 1 } : undefined };
-  });
-
-  // 5. Cardio: dedicated days first (the days left over), then finishers on strength days.
-  let left = cardioN;
+  // 4. Cardio days (the days left over) and finishers on strength days.
   const cardioHow = R.pem || R.respiratory ? 'Steady and symptom-led: stay 1–2 points below where symptoms start (RPE 3–4); no intervals. Stop if breathlessness, dizziness or fatigue builds'
     : seated ? 'Arm crank or wheelchair pushing: steady, able to talk (RPE 4–6)'
     : move || gentle || R.noFatLoss ? 'Brisk walk, bike or cross-trainer: comfortably breathless, able to talk (RPE 4–6)'
-    : move ? 'Brisk walk, bike or cross-trainer: comfortably breathless, able to talk (RPE 4–6)'
+    : R.bmi != null && R.bmi >= 40 ? 'Low impact and steady: bike, cross-trainer, pool or walking (RPE 4–6); build the minutes before adding intervals'
     : goal === 'fatloss' || goal === 'fitness' ? 'Alternate steady (RPE 5–6) and intervals (e.g. 30 s hard, 90 s easy)'
     : 'Steady (zone 2): able to talk in short sentences, RPE 5–6';
+  const F = frame(L, gentle, hyper);
+  const finisherMins = R.pem ? 10 : L <= 30 ? 10 : L <= 45 ? 15 : 20;
+  const cardioDayMins = Math.min(R.pem ? 15 : 30, L - F.warm - F.cool);
+  const cardioDays = Math.min(extra, cardioN);
+  let wantFinishers = Math.max(0, cardioN - extra);
+
+  // 5. Build each strength day to fit the session: warm-up, cool-down, core/balance/mobility and any
+  //    cardio finisher come off first; then exercises are added in priority order (main lifts first).
+  const count = new Map();
+  const finisherOrder = split.days.map((n, k) => k).sort((x, y) => (/Upper|Push|Pull|Seated/.test(split.days[y]) - /Upper|Push|Pull|Seated/.test(split.days[x])) || x - y);
+  const finisherAt = new Set(finisherOrder.slice(0, wantFinishers));
+  let movedCardio = 0;
+  const workouts = split.days.map((name, k) => {
+    const withYou = k < pt;
+    const nth = (count.get(name) || 0) + 1; count.set(name, nth);
+    const repeat = split.days.filter(d => d === name).length > 1;
+    // Repeated days (push / pull / legs × 2): a heavy day and a lighter day with different exercises.
+    const zone = repeat && goal === 'muscle' ? (nth === 1 ? 'heavy' : 'light') : null;
+    const dayKit = withYou ? ptKit : kit;
+    let cbm = move ? { core: 1, balance: 2, mobility: 2 } : seated ? { core: 1, balance: 0, mobility: 1 } : { core: L <= 30 || (lifting && L < 75) ? 1 : 2, balance: 0, mobility: 0 };
+    if (hyper) cbm = { ...cbm, mobility: 0, balance: Math.max(cbm.balance, 1) };
+    let cardio = finisherAt.has(k) ? finisherMins : 0;
+    // Candidate items in priority order with their doses.
+    const used = new Set(), cands = [];
+    let hi = 0;
+    for (const [gname, slot] of DAYS[name]) {
+      const id = pick(slot, { level, avoid, caution, used, withYou, kit: dayKit, offset: nth - 1 });
+      if (!id) continue;
+      used.add(id);
+      const d = { ...(plan.forItem({ ex: id }, heavyEligible(id) ? hi++ : -1) || {}) };
+      if (zone && d.role === 'main') Object.assign(d, zone === 'heavy' ? { reps: '6–8', rest: '2–3 min' } : { reps: '10–15', rest: '90 s' });
+      if (zone === 'light' && d.role === 'acc') Object.assign(d, { reps: '12–20' });
+      cands.push({ ex: id, group: gname, sets: d.sets, reps: d.reps, rest: d.rest, style: d.style, role: d.top ? 'strength' : d.role === 'main' ? 'main' : 'volume' });
+    }
+    const mins = it => itemMinutes({ ex: it.ex, sets: it.sets, reps: it.reps, rest: it.rest, style: it.style });
+    const minN = Math.min(cands.length, move || seated || L <= 30 ? 3 : 4);
+    const avail = () => L - F.warm - F.cool - (cbm.core + cbm.balance + cbm.mobility) * CBM_MIN - cardio;
+    const need = cands.slice(0, minN).reduce((t, it) => t + mins(it), 0);
+    // Too tight: move the cardio finisher to another day, then trim core/balance/mobility.
+    if (avail() < need && cardio) { cardio = 0; movedCardio++; }
+    const floor = move ? { core: 0, balance: 1, mobility: 1 } : { core: 1, balance: 0, mobility: 0 };
+    for (const b of ['mobility', 'core', 'balance']) while (avail() < need && cbm[b] > floor[b]) cbm[b]--;
+    // Add exercises while they fit (at least the minimum), then use the low end of set ranges if still over.
+    const items = []; let t = 0;
+    for (const it of cands) { const m = mins(it); if (items.length < minN || t + m <= avail()) { items.push(it); t += m; } }
+    if (t > avail()) { for (const it of items) if (/–/.test(String(it.sets))) it.sets = String(lowSets(it.sets)); t = items.reduce((x, it) => x + mins(it), 0); }
+    const nm = repeat ? `${name} ${nth}` : name;
+    return { name: nm, base: name, items, withYou, solo: !withYou, zone, cbm, cardioMins: cardio, budget: avail(), used: t, kit: dayKit };
+  });
+
+  // 6. Weekly sets per muscle: top up groups below the target and trim groups far above it.
+  if (!move && !seated) {
+    const tgt = weeklyTarget(client), lo = tgt.lo, cap = Math.round(tgt.hi * 1.5);
+    const vol = () => { const v = Object.fromEntries(GROUPS.map(g => [g, 0])); for (const w of workouts) for (const it of w.items) for (const [g, x] of muscleWeights(it.ex)) v[g] += topSets(it.sets) * x; return v; };
+    const fitsDay = (w, g) => UPPER_G.has(g) ? /Upper|Push|Pull|Full/.test(w.base) : /Lower|Legs|Full/.test(w.base);
+    const added = [], trimmed = [];
+    const stuck = new Set();
+    for (let pass = 0; pass < 24; pass++) {
+      const v = vol();
+      const short = GROUPS.filter(g => g !== 'Core' && TOP_UP[g] && v[g] < lo && !stuck.has(g)).sort((x, y) => v[x] - v[y])[0];
+      if (!short) break;
+      let done = false;
+      // Swap an accessory for a muscle already above target for one that trains the short muscle.
+      const overG = new Set(GROUPS.filter(g => v[g] > tgt.hi));
+      for (const w of workouts.filter(x => fitsDay(x, short))) {
+        const k = w.items.findIndex(x => x.role === 'volume' && !x.swapped && [...muscleWeights(x.ex)].filter(([, wt]) => wt === 1).every(([g]) => overG.has(g)) && muscleWeights(x.ex).size);
+        if (k < 0) continue;
+        const usedIds = new Set(w.items.map(x => x.ex));
+        const id = (TOP_UP[short] || []).find(x => EX[x] && !usedIds.has(x) && !avoid.has(x) && !caution.has(x) && fitsLevel(x, level) && (!w.kit || (w.kit.includes(EX[x].equipment) && !NEEDS_BAR.has(x))));
+        if (!id) continue;
+        const old = w.items[k], d = plan.forItem({ ex: id }, -1) || {};
+        const it = { ex: id, group: short, sets: old.sets, reps: d.reps, rest: d.rest, style: d.style, role: 'volume', swapped: true };
+        w.used += itemMinutes(it) - itemMinutes(old); w.items[k] = it;
+        added.push(`${EX[id].name} for ${short.toLowerCase()} in place of ${EX[old.ex].name}`); done = true; break;
+      }
+      // An extra set on an accessory that already trains it, on a day with time to spare.
+      if (!done) for (const w of workouts) {
+        const spare = w.budget - w.used;
+        const it = w.items.find(x => x.role === 'volume' && muscleWeights(x.ex).get(short) === 1 && topSets(x.sets) < 4);
+        if (it && spare >= 2) { const before = itemMinutes(it); it.sets = String(topSets(it.sets) + 1); w.used += itemMinutes(it) - before; done = true; break; }
+      }
+      // Or a new exercise for it.
+      if (!done) for (const w of workouts.filter(x => fitsDay(x, short)).sort((x, y) => (y.budget - y.used) - (x.budget - x.used))) {
+        const used = new Set(w.items.map(x => x.ex));
+        const id = (TOP_UP[short] || []).find(x => EX[x] && !used.has(x) && !avoid.has(x) && !caution.has(x) && fitsLevel(x, level) && (!w.kit || (w.kit.includes(EX[x].equipment) && !NEEDS_BAR.has(x))));
+        if (!id) continue;
+        const d = plan.forItem({ ex: id }, -1) || {};
+        const it = { ex: id, group: short, sets: d.sets, reps: d.reps, rest: d.rest, style: d.style, role: 'volume', swapped: true };
+        if (w.budget - w.used < itemMinutes(it)) continue;
+        w.items.push(it); w.used += itemMinutes(it); added.push(`${EX[id].name} (${short.toLowerCase()})`); done = true; break;
+      }
+      // Or move a set across: one fewer on an accessory for a muscle above target, one more for the short muscle.
+      if (!done) for (const w of workouts) {
+        const to = w.items.find(x => muscleWeights(x.ex).get(short) === 1 && x.role === 'volume' && topSets(x.sets) < 4);
+        const from = w.items.find(x => x !== to && x.role === 'volume' && topSets(x.sets) > 2 && [...muscleWeights(x.ex)].filter(([, wt]) => wt === 1).every(([g]) => v[g] > tgt.hi) && muscleWeights(x.ex).size);
+        if (!to || !from) continue;
+        from.sets = String(topSets(from.sets) - 1); to.sets = String(topSets(to.sets) + 1); trimmed.push(`${[...muscleWeights(from.ex)].find(([, wt]) => wt === 1)[0].toLowerCase()}`); done = true; break;
+      }
+      if (!done) stuck.add(short);
+    }
+    for (let pass = 0; pass < 20; pass++) {
+      const v = vol(), over = GROUPS.find(g => v[g] > cap);
+      if (!over) break;
+      const hits = x => muscleWeights(x.ex).get(over) === 1;
+      const it = workouts.flatMap(w => w.items.filter(x => hits(x) && x.role === 'volume' && topSets(x.sets) > 2).map(x => ({ w, x })))[0]
+        || workouts.flatMap(w => w.items.filter(x => hits(x) && x.role === 'main' && topSets(x.sets) > 3).map(x => ({ w, x })))[0];
+      if (!it) break;
+      it.x.sets = String(topSets(it.x.sets) - 1); trimmed.push(over.toLowerCase());
+    }
+    const v = vol();
+    const low = GROUPS.filter(g => g !== 'Core' && TOP_UP[g] && v[g] < lo);
+    why.push(`Weekly sets per muscle aimed at ${lo}–${tgt.hi}${added.length ? `; added ${added.join(', ')}` : ''}${trimmed.length ? `; fewer sets for ${[...new Set(trimmed)].join(', ')}` : ''}${low.length ? `; still short for ${low.map(g => g.toLowerCase()).join(', ')} in ${L}-minute sessions` : ''}.`);
+  }
+
+  // 7. Group the items, and add the cardio days.
+  const out = workouts.map(w => {
+    const groups = [];
+    for (const it of w.items) { const g = groups.at(-1)?.name === it.group ? groups.at(-1) : (groups.push({ name: it.group, items: [] }), groups.at(-1)); const { group, swapped, ...rest } = it; g.items.push(rest); }
+    return { name: w.name, groups, withYou: w.withYou, solo: w.solo, cbm: w.cbm, ...(w.zone ? { zone: w.zone, note: w.zone === 'heavy' ? 'Heavier day: 6–8 reps on main lifts' : 'Lighter day: 10–15 reps, different exercises' } : {}), ...(w.cardioMins ? { cardio: { mins: w.cardioMins, how: cardioHow } } : {}), est: Math.round(F.warm + F.cool + w.used + (w.cbm.core + w.cbm.balance + w.cbm.mobility) * CBM_MIN + w.cardioMins) };
+  });
   for (let k = 0; k < extra; k++) {
     const withYou = S + k < pt;
-    workouts.push({ name: extra > 1 ? `Cardio ${k + 1}` : 'Cardio', groups: [], cardioDay: true, withYou, solo: !withYou,
-      cardio: { mins: R.pem ? 15 : 30, how: cardioHow }, cbm: { core: 1, balance: move ? 1 : 0, mobility: seated ? 1 : 2 } });
-    left--;
+    if (youngAge) { out.push({ name: extra > 1 ? `Active play ${k + 1}` : 'Active play', groups: [], cardioDay: true, withYou: false, solo: true, cardio: { mins: 45, how: 'Their sport, a game or active play: running, jumping, throwing and catching' }, cbm: { core: 0, balance: 0, mobility: 0 } }); continue; }
+    const isCardio = k < cardioDays;
+    out.push({ name: isCardio ? (cardioDays > 1 ? `Cardio ${k + 1}` : 'Cardio') : (extra - cardioDays > 1 ? `Active recovery ${k - cardioDays + 1}` : 'Active recovery'), groups: [], cardioDay: true, withYou, solo: !withYou,
+      cardio: { mins: isCardio ? cardioDayMins : 20, how: isCardio ? cardioHow : 'Easy walk, swim or bike, plus mobility (RPE 3–4)' }, cbm: { core: 1, balance: move ? 1 : 0, mobility: seated || hyper ? (hyper ? 0 : 1) : 2 } });
   }
-  if (left > 0) {
-    // Finishers go on upper-body / push days first so legs stay fresh.
-    const order = workouts.map((w, i) => i).filter(i => !workouts[i].cardioDay)
-      .sort((a, b) => (/Upper|Push|Pull/.test(workouts[b].name) - /Upper|Push|Pull/.test(workouts[a].name)) || a - b);
-    for (const i of order.slice(0, left)) { workouts[i].cardio = { mins: cardioMins, how: cardioHow }; if (!move && !seated) workouts[i].cbm = { core: 1 }; }
-  }
-  if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${extra ? `${Math.min(extra, cardioN)} cardio day${Math.min(extra, cardioN) === 1 ? '' : 's'}` : ''}${extra && cardioN > extra ? ' and ' : ''}${cardioN > extra ? `${cardioN - Math.max(0, extra)} × ${cardioMins} min after strength` : ''}.`);
+  // Cardio actually scheduled, and the rest as walks on other days.
+  const finishers = out.filter(w => !w.cardioDay && w.cardio).length;
+  const scheduled = cardioDays + finishers, short = cardioN - scheduled;
+  if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${[cardioDays ? `${cardioDays} cardio day${cardioDays === 1 ? '' : 's'} (${cardioDayMins} min)` : '', finishers ? `${finishers} × ${finisherMins} min after strength` : '', short > 0 ? `plus ${short} × 20–30 min brisk walk${short === 1 ? '' : 's'} on other days` : ''].filter(Boolean).join(', ')}.`);
+  if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to fit ${L} minutes`);
   if (move) why.push('Also aim for a daily walk: about 150 minutes of moderate activity a week in total.');
+  if (hyper) why.push('Hypermobility: mobility work replaced by control through the range (slow lowering, end-range holds, balance); no static stretching.');
   if (R.pem) why.push('Post-exertional malaise possible: short, steady cardio only; check how they felt 24–48 hours after each session before progressing.');
-  if (own) why.push(`On their own: ${kit ? `${I.where.toLowerCase()} versions` : 'machines and dumbbells rather than barbell lifts'}${level === 'advanced' ? '' : ' so they can train safely without you'}.`);
+  if (own && !youngAge) why.push(`On their own: ${kit ? `${I.where.toLowerCase()} versions` : 'machines and dumbbells rather than barbell lifts'}${level === 'advanced' ? '' : ' so they can train safely without you'}.`);
+  const over = out.filter(w => w.est > L + 3);
+  why.push(`Each session is built to fit ${L} minutes (${F.warm} min warm-up, ${Math.round(F.cool)} min cool-down${fitNotes.length ? '; ' + fitNotes.join('; ') : ''})${over.length ? `; ${over.map(w => w.name).join(', ')} still run${over.length === 1 ? 's' : ''} about ${Math.max(...over.map(w => w.est))} min` : ''}.`);
 
   const name = `${split.name}${cardioN ? ' + cardio' : ''}`;
   return {
     id: 'auto', auto: true, template: seated ? 'seated' : move ? 'move' : `s${S}-${split.days[0]}`, name, by: 'PT Coach (automatic)', level: LV.includes(level) ? level[0].toUpperCase() + level.slice(1) : level,
     goal: GOAL_WORD[goal] || goal, frequency: `${days} days a week`, split: split.name, why, inputs: I,
     description: why.join(' '),
-    warmup: { mins: move || gentle ? 8 : 5, dynamic: 3, note: seated ? 'Seated warm-up: arm crank or wheeling, shoulder circles, band pull-aparts' : move || gentle ? 'Gentle RAMP warm-up: longer raise, supported, no jumping' : 'RAMP warm-up matched to the day' },
-    finish: { cooldown: 5, statics: 3, note: '5 min cool-down, 3 static stretches' },
-    workouts,
+    warmup: { mins: F.warm, dynamic: 3, note: seated ? 'Seated warm-up: arm crank or wheeling, shoulder circles, band pull-aparts' : move || gentle ? 'Gentle RAMP warm-up: longer raise, supported, no jumping' : 'RAMP warm-up matched to the day' },
+    finish: { cooldown: F.cooldown, statics: F.statics, note: `${F.cooldown} min cool-down${F.statics ? `, ${F.statics} static stretches` : ', no static stretching'}` },
+    workouts: out,
   };
 }
 

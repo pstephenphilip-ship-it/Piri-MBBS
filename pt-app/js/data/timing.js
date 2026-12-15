@@ -32,7 +32,8 @@ function workSecs(m, j) {
   return reps * (PER_REP[m.style] || 3.5);
 }
 
-const setsOf = m => Math.max(1, parseInt(m.sets) || 3);
+// Plan for the top of a set range ("3–4" → 4) so estimates aren't optimistic.
+const setsOf = m => { const ns = String(m.sets ?? '').match(/\d+/g); return ns ? Math.max(1, ...ns.map(Number)) : 3; };
 
 /** Minutes for one main-workout item (sets × (work + rest) − last rest + setup). */
 export function itemMinutes(m) {
@@ -48,7 +49,7 @@ export function itemMinutes(m) {
 
 /** {warm, main, cool, total} in minutes. */
 export function estimate(w, minutes) {
-  const warm = minutes && minutes <= 30 ? 7 : 10;   // a shorter RAMP for short sessions
+  const warm = +w.ramp?.mins || (minutes && minutes <= 30 ? 7 : 10);   // the programme's warm-up, else a shorter RAMP for short sessions
   const main = (w.main || []).reduce((t, m) => t + itemMinutes(m), 0);
   const cool = (+w.cooldown?.mins || 0) + (w.statics || []).length * 0.75;
   return { warm, main, cool, total: Math.round(warm + main + cool) };

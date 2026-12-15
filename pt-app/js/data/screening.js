@@ -49,6 +49,18 @@ const FLOOR = ['glute-bridge', 'hip-thrust', 'dead-bug', 'plank', 'side-plank', 
 const SUPINE_LONG = ['dead-bug', 'crunch', 'reverse-crunch', 'glute-bridge', 'bench-press', 'db-bench', 'hollow-hold', 'db-pullover', 'decline-sit-up', 'hamstring-stretch', 'glute-stretch', 'knees-to-chest', 'foam-roller-t-spine'];
 const SPLIT_STANCE = ['bulgarian-split-squat', 'split-squat', 'forward-lunge', 'reverse-lunge', 'walking-lunge', 'lateral-lunge', 'step-up', 'single-leg-rdl', 'cossack-squat', 'adductor-stretch', 'step-down', 'star-reach', 'single-leg-ball-catch', 'lateral-hop-stick', 'copenhagen-plank'];
 const REACTIVE = ['single-leg-ball-catch', 'lateral-hop-stick', 'squat-jump', 'burpee', 'jumping-jack', 'kb-swing', 'walking-lunge', 'mountain-climber'];
+// Recent injury: exercises to avoid / take care with, by area.
+const JUMPS = ['squat-jump', 'lateral-hop-stick', 'single-leg-ball-catch', 'burpee', 'jumping-jack', 'mountain-climber', 'kb-swing'];
+const INJURY = {
+  'Ankle / foot': { avoid: JUMPS, caution: [...byPattern('Lunge'), 'calf-raise', 'single-leg-stand', 'star-reach', 'step-down', 'single-leg-rdl', 'cossack-squat', 'deep-squat-hold', 'farmer-carry'] },
+  Knee: { avoid: JUMPS, caution: [...byPattern('Lunge'), 'back-squat', 'leg-extension', 'step-down', 'cossack-squat', 'deep-squat-hold', 'wall-sit'] },
+  'Hip / groin': { avoid: ['copenhagen-plank', 'lateral-hop-stick'], caution: [...byPattern('Lunge'), 'cossack-squat', 'deep-squat-hold', 'adductor-stretch', 'hip-openers', 'ninety-ninety-switch', 'couch-stretch'] },
+  'Lower back': { avoid: ['deadlift', 'kb-swing'], caution: ['rdl', 'back-squat', 'bent-over-row', 'good-morning', 'hip-thrust', 'back-extension', 'single-leg-rdl', 'farmer-carry', 'suitcase-carry', 'ab-wheel-rollout'] },
+  Shoulder: { avoid: ['bench-dip', 'pull-up'], caution: ['ohp', 'db-shoulder-press', 'machine-shoulder-press', 'bench-press', 'push-up', 'inverted-row', 'lat-pulldown', 'band-pass-through', 'hanging-knee-raise', 'hanging-leg-raise'] },
+  'Elbow / wrist / hand': { avoid: ['bench-dip'], caution: ['push-up', 'plank', 'biceps-curl', 'ez-bar-curl', 'hammer-curl', 'triceps-pushdown', 'overhead-triceps-extension', 'farmer-carry', 'pull-up'] },
+  Neck: { avoid: [], caution: ['back-squat', 'ohp', 'shrug', 'pull-up', 'hollow-hold', 'crunch'] },
+};
+const today = () => new Date().toISOString().slice(0, 10);
 const KEYWORDS = [[/covid|post-?viral|chronic fatigue|\bme\/cfs\b/i, 'longcovid', 'Long COVID / post-viral fatigue'], [/copd|emphysema|bronchiectasis|pulmonary fibrosis|lung disease/i, 'copd', 'COPD / chronic lung disease'],
   [/cancer|chemo|radiotherapy|lymph|tumou?r|oncolog/i, 'cancer', 'Cancer'], [/autis|asperger|sensory/i, 'autism', 'Autism / sensory sensitivity']];
 
@@ -129,6 +141,23 @@ export function screening(client) {
   if (P.lymph) alerts.push({ level: 'caution', text: `Lymphoedema risk (${P.lymph.toLowerCase()}): start that limb at 1–2 × 10–15, light; check for swelling, heaviness or tightness every session.` });
   if (P.pem) alerts.push({ level: 'caution', text: 'Possible post-exertional malaise: no intervals; pace by symptoms and check how they felt 24–48 h after each session.' });
   if (P.pgp) alerts.push({ level: 'caution', text: 'Pelvic girdle pain: keep the legs symmetrical and the stance narrow.' });
+  // Under 18: guardian consent, and never alone with the young person.
+  const age = ageFrom(client.dob);
+  if (age != null && age < 18 && !client.consent?.guardian) alerts.push({ level: 'refer', text: 'Under 18: parent or guardian consent is needed (Consent step). Sessions with another adult present or in view.' });
+  if (age != null && age < 16) alerts.push({ level: 'caution', text: 'Under 16: no unsupervised gym sessions; own days are active play or sport.' });
+  // Diabetes on insulin (or hypo-causing medicine): check glucose around every session.
+  if ((conds.includes('diabetes1') || (conds.includes('diabetes2') && v.insulin === 'Yes'))) alerts.push({ level: 'caution', text: 'Diabetes on insulin: check blood glucose before the session (don\'t start under 5.6 mmol/L without a snack, or over 15 with ketones), keep fast-acting sugar to hand, recheck afterwards.' });
+  else if (conds.includes('diabetes2')) alerts.push({ level: 'caution', text: 'Type 2 diabetes: ask about hypo symptoms; keep fast-acting sugar to hand.' });
+  // Raised blood pressure (stage 1): recheck at the start of the session.
+  if ((s >= 140 && s < 160) || (d >= 90 && d < 100)) alerts.push({ level: 'caution', text: `Last blood pressure ${s}/${d} (stage 1 high): recheck at the start of each session; signpost to the GP.` });
+  if (P.bmi != null && P.bmi >= 40) alerts.push({ level: 'caution', text: `BMI ${P.bmi.toFixed(1)}: start with low-impact, seated or supported options; check joints, breathlessness and that equipment takes their weight.` });
+  // Recent injury: flag exercises for the area, and prompt a review.
+  if (conds.includes('recentinjury')) {
+    const area = INJURY[v.injuryArea];
+    if (area) { const lab = `Recent injury (${v.injuryArea.toLowerCase()}${v.injurySide && v.injurySide !== 'Both / central' ? ', ' + v.injurySide.toLowerCase() : ''})`; rule(area.avoid, lab); rule(area.caution, lab, caution); }
+    else alerts.push({ level: 'caution', text: 'Recent injury: record the injured area in Health so the exercises that load it are flagged.' });
+    if (v.injuryReview && v.injuryReview <= today()) alerts.push({ level: 'caution', text: `Injury review due (${v.injuryReview}): check progress with the client or physio and update or remove the restrictions.` });
+  }
   const ticked = new Set(conds);
   for (const [re, id, label] of KEYWORDS) if (!ticked.has(id) && re.test(`${v.condDetails || ''} ${v.meds || ''} ${(client.notes || []).map(n => n.text).join(' ')}`)) alerts.push({ level: 'caution', text: `The health details mention ${label.toLowerCase()}, but it isn't ticked: tick it on the health page so the plan allows for it.` });
 

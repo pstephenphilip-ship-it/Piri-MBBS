@@ -204,7 +204,7 @@ function ladderStart(client, list, startIdx, level, g, before) {
  * The core, balance and mobility exercises for a new session.
  * Returns { items: [{ex, block, why, ...dose}], summary, findings }.
  */
-export function planCbm(client, { date, exclude, counts, skip } = {}) {
+export function planCbm(client, { date, exclude, counts, skip, slot } = {}) {
   const { level, conditions: ids } = clientLevel(client);
   const g = guard(client), avoid = g.avoid;
   const goal = COUNTS[client.goal?.primary] ? client.goal.primary : 'health';
@@ -224,6 +224,7 @@ export function planCbm(client, { date, exclude, counts, skip } = {}) {
 
   const findings = FINDINGS.filter(([, test]) => test(a));
   if (findings.length) { want.mobility = Math.max(want.mobility, Math.min(2, findings.length)); notes.push(`Mobility from the assessment: ${findings.map(f => f[2].toLowerCase()).join('; ')}.`); }
+  if (ids.includes('hypermobility') && !counts) { want.mobility = 0; want.balance = Math.max(want.balance, 1); notes.push('Hypermobility: balance and control instead of mobility drills.'); }
   if (counts) Object.assign(want, counts);   // set by the programme for this day
   const plank = num(a.plank);
   const coreLevel = plank != null ? (plank < 30 ? 'beginner' : plank < 60 ? 'intermediate' : 'advanced') : level;
@@ -235,7 +236,10 @@ export function planCbm(client, { date, exclude, counts, skip } = {}) {
   const usedFns = recent.flatMap(s => (s.workout?.main || []).filter(m => m.block === 'core').map(m => ladderOf(m.ex)?.key)).filter(Boolean);
   // Seated clients: core work that can be done from the chair.
   let order = g.seated ? ['Anti-rotation', 'Rotation'] : [...CORE_ORDER[goal]];
-  if (usedFns.length) order = [...order.filter(f => !usedFns.includes(f)), ...order.filter(f => usedFns.includes(f))];
+  // Programme days keep the same core functions all block (day A, B, C each start at a different one),
+  // so the same exercise comes back each week and its ladder can progress.
+  if (slot != null) { const k = slot % order.length; order = [...order.slice(k), ...order.slice(0, k)]; }
+  else if (usedFns.length) order = [...order.filter(f => !usedFns.includes(f)), ...order.filter(f => usedFns.includes(f))];
 
   const items = [], used = new Set();
   const add = (id, block, why) => {
@@ -271,7 +275,7 @@ export function planCbm(client, { date, exclude, counts, skip } = {}) {
   if (want.mobility) {
     const pool = [...findings.flatMap(f => f[3].map(id => [id, f[2]])), ...MOBILITY_DEFAULT.map(id => [id, 'General mobility'])];
     const lastMob = new Set(recent.flatMap(s => (s.workout?.main || []).filter(m => m.block === 'mobility').map(m => m.ex)));
-    const ranked = [...pool.filter(([id]) => !lastMob.has(id)), ...pool.filter(([id]) => lastMob.has(id))];
+    const ranked = slot != null ? [...pool.slice(slot % pool.length), ...pool.slice(0, slot % pool.length)] : [...pool.filter(([id]) => !lastMob.has(id)), ...pool.filter(([id]) => lastMob.has(id))];
     for (const [id, why] of ranked) {
       if (items.filter(x => x.block === 'mobility').length >= want.mobility) break;
       if (!fits(id, level, g)) continue;

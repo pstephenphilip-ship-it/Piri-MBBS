@@ -593,6 +593,22 @@ const ADAPTIVE = [
     dose: '2–3 sets of 8–12, 60–90 s rest.',
     avoidFor: [], cautionFor: ['backpain'],
   },
+  {
+    id: 'doorway-row', name: 'Doorway Row', pattern: 'Pull', equipment: 'Bodyweight', level: 'Beginner', categories: ['Back'],
+    primary: ['Latissimus dorsi', 'Rhomboids', 'Middle trapezius'], secondary: ['Biceps brachii', 'Posterior deltoid'],
+    setup: ['Stand in a sturdy door frame, feet close to the frame', 'Grip both sides of the frame (or a towel looped round a closed door handle) at chest height', 'Lean back with straight arms, body in a line from head to heels'],
+    execution: ['Pull the chest towards the frame by squeezing the shoulder blades together', 'Elbows stay close to the body', 'Lower back slowly to straight arms'],
+    breathing: EXHALE,
+    stability: ['Body stays in one straight line: no bending at the hips', 'Shoulders stay down, away from the ears'],
+    joints: [['Shoulder', 'Extension', 'Sagittal'], ['Elbow', 'Flexion', 'Sagittal']],
+    cues: ['"Chest to the door"', '"Squeeze a pencil between the shoulder blades"', '"Slow on the way back"'],
+    mistakes: ['Pulling with the arms only', 'Sagging hips', 'Using a door or handle that is not secure'],
+    safety: ['Check the frame or door is solid and the door is closed and locked if using the handle', 'Feet further forward makes it harder'],
+    regressions: ['Stand more upright', 'One arm at a time with the other hand on the frame'],
+    progressions: ['Walk the feet further in', 'Pause for 2 s at the top', 'Inverted row under a sturdy table'],
+    dose: '2–3 sets of 8–15, 60 s rest.',
+    avoidFor: [], cautionFor: ['shoulder'],
+  },
 ];
 
 export const CBM_EXERCISES = [...CORE, ...BALANCE, ...MOBILITY, ...ADAPTIVE];

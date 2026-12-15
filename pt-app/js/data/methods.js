@@ -108,7 +108,9 @@ export function goalPlan(client, level) {
     if (top?.style === 'explosive') top.style = 'rise';
   }
   if (has(['knee', 'osteoarthritis', 'backpain'])) notes.push('Sore joints: use a controlled tempo and a pain-free range; isometric holds are a good option on bad days.');
-  if (has(['young'])) { for (const d of [main, top].filter(Boolean)) if (/^[1-7]–/.test(d.reps)) d.reps = '8–12'; notes.push('Under 18: technique first, 8–12 reps, no maximal lifts.'); }
+  if (has(['young'])) { for (const d of [main, top].filter(Boolean)) { if (/^[1-7]–/.test(d.reps)) d.reps = '8–12'; d.sets = '2–3'; d.rest = '90 s–2 min'; } if (/^[1-7]–/.test(acc.reps)) acc = { ...acc, reps: '10–15' }; top = null; if (style === 'explosive') style = 'standard'; notes.push('Under 18: technique first, 2–3 × 8–12 at a weight they control, no maximal lifts; jumping and landing skills in the warm-up.'); }
+  // Hypermobility: control through the range rather than more range.
+  if (has(['hypermobility'])) { if (style === 'slow') style = 'eccentric'; if (accStyle === 'slow') accStyle = 'standard'; notes.push('Hypermobility: strength and control through the range, slow lowering, stop just short of lockout; no stretching for more range.'); }
 
   // Neurological conditions: slow, controlled reps at moderate loads (fast or heavy efforts can trigger spasticity or freezing).
   if (has(['cerebralpalsy', 'ms', 'parkinsons', 'stroke'])) {
@@ -128,12 +130,24 @@ export function goalPlan(client, level) {
   const sideMethods = side.flatMap(g => GOAL_RX[g].methods.slice(0, 2));
   const methods = [...new Set([...P.methods, ...sideMethods])];
 
+  // Heavy goals: lifts after the first two big ones, and single-leg lifts, get a moderate dose.
+  const heavyGoal = /^[1-6]–/.test(main.reps);
+  const second = heavyGoal ? { sets: '3', reps: '6–10', rest: '90 s–2 min' } : primary === 'muscle' ? { sets: '3', reps: '10–12', rest: '90 s' } : main;
+  const styleFor = (e, st) => st === 'explosive' && !BALLISTIC.has(e.id) ? 'intent' : st;
   const forItem = (m, i) => {
     const e = EX[m.ex]; if (!e) return null;
     const compound = COMPOUND.has(e.pattern);
-    if (compound && i === 0 && top) return { role: 'main', sets: top.sets, reps: top.reps, rest: top.rest, style: top.style, note: `Heavy lift for ${GOAL_NAME[top.goal]}` };
-    if (compound) return { role: 'main', ...main, style };
+    // Face pulls, reverse flys and pullovers are small-muscle work: accessory dose.
+    if (ACC_PULL.has(e.id)) return { role: 'acc', sets: '2–3', reps: '12–20', rest: '45–60 s', style: 'standard' };
+    if (compound && i === 0 && top && heavyEligible(e.id)) return { role: 'main', top: true, sets: top.sets, reps: top.reps, rest: top.rest, style: styleFor(e, top.style), note: `Heavy lift for ${GOAL_NAME[top.goal]}` };
+    // Back pain: no heavy hinges; moderate reps, controlled.
+    if (compound && e.pattern === 'Hinge' && has(['backpain']) && heavyGoal) return { role: 'main', ...second, style: 'standard' };
+    if (compound && heavyEligible(e.id) && i >= 0 && i < 2) return { role: 'main', top: i === 0 && ['strength', 'sport'].includes(primary) && level !== 'beginner', ...main, style: styleFor(e, style) };
+    // Single-leg, bodyweight hip and later compound lifts: moderate reps, controlled.
+    if (compound) return { role: 'main', ...second, style: heavyGoal ? 'standard' : styleFor(e, style) };
     const d = { role: 'acc', ...acc, style: accStyle };
+    // Heavy goals: small-muscle isolation work stays at 8–12 (low reps there add joint stress, not strength).
+    if (heavyGoal && e.pattern === 'Isolation' && /^[1-7]–/.test(d.reps)) Object.assign(d, { reps: '8–12', rest: '60–90 s', style: 'standard' });
     if (e.pattern === 'Balance') return { role: 'acc', sets: '2–3', reps: '20–30 s each side', rest: '30 s', style: 'standard' };
     if (e.pattern === 'Mobility') return { role: 'acc', sets: '2', reps: '8–10 slow reps', rest: '30 s', style: 'slow' };
     if (TIMED[e.pattern]) { d.reps = TIMED[e.pattern]; if (e.pattern !== 'Core') d.style = 'steady'; else if (d.style === 'explosive' || d.style === 'eccentric') d.style = 'standard'; }
@@ -147,13 +161,24 @@ export function prescribeGoal(list, plan) {
   let ci = 0;
   for (const m of list) {
     if (m.block) continue;
-    const d = isLift(m) ? plan.forItem(m, COMPOUND.has(EX[m.ex].pattern) ? ci++ : -1) : null;
+    const d = isLift(m) ? plan.forItem(m, heavyEligible(m.ex) ? ci++ : -1) : null;
     if (d) Object.assign(m, { sets: d.sets, reps: d.reps, rest: d.rest, style: d.style });
   }
 }
 
 /* ---------- exercise helpers ---------- */
 const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
+// Pull-pattern exercises for small muscles: dosed as accessories.
+const ACC_PULL = new Set(['face-pull', 'reverse-fly', 'db-pullover']);
+// Exercises meant to be moved fast (jumps, swings, throws): the only ones given an "explosive" style.
+const BALLISTIC = new Set(['squat-jump', 'kb-swing', 'med-ball-rotational-throw', 'med-ball-slam', 'box-jump', 'lateral-hop-stick', 'jump-squat', 'broad-jump', 'push-press', 'power-clean', 'hang-clean']);
+/** A stable, two-footed lift that can take a heavy main-lift dose (not single-leg, not bodyweight hip work, not small pulls). */
+export function heavyEligible(id) {
+  const e = EX[id]; if (!e || !COMPOUND.has(e.pattern) || ACC_PULL.has(id)) return false;
+  if (e.pattern === 'Lunge' || /single-leg|step-up|split-squat|pistol/.test(id)) return false;
+  if (e.equipment === 'Bodyweight' || ['goblet-squat', 'raised-kb-deadlift', 'row-db'].includes(id)) return false;   // load limited by a dumbbell or body weight
+  return !BALLISTIC.has(id);
+}
 const isLift = m => m.type !== 'cardio' && EX[m.ex];
 const isCompound = m => isLift(m) && COMPOUND.has(EX[m.ex].pattern);
 const isIsolation = m => isLift(m) && EX[m.ex].pattern === 'Isolation';
