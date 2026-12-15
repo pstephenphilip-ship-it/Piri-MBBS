@@ -525,7 +525,77 @@ const MOBILITY = [
   },
 ];
 
-export const CBM_EXERCISES = [...CORE, ...BALANCE, ...MOBILITY];
+/* ================================================================ */
+/*            ADAPTIVE: seated, supported and shoulder-care          */
+/* ================================================================ */
+const ADAPTIVE = [
+  {
+    id: 'cable-external-rotation', name: 'Cable External Rotation', pattern: 'Isolation', equipment: 'Cable', level: 'Beginner', categories: ['Shoulders'],
+    primary: ['Infraspinatus', 'Teres minor'], secondary: ['Posterior deltoid', 'Middle trapezius'],
+    setup: ['Set a cable or band at elbow height; stand or sit side-on to it', 'Hold the handle in the hand furthest from the machine', 'Elbow bent to 90°, tucked into the side, with a rolled towel between elbow and ribs', 'Forearm starts across the stomach; shoulders down and back'],
+    execution: ['Rotate the forearm out, away from the body, keeping the elbow pinned to the towel', 'Stop when the forearm points forwards or slightly beyond, without the shoulder rolling back', 'Pause for a second', 'Return slowly over 2–3 seconds; complete the reps, then switch sides'],
+    breathing: EXHALE,
+    stability: ['Elbow stays against the side: the towel must not drop', 'Trunk stays still: no twisting to help the arm', 'Shoulder blade stays set, not shrugged'],
+    joints: [['Shoulder', 'External rotation', 'Transverse']],
+    cues: ['"Squeeze the towel"', '"Rotate like a door on a hinge"', '"Slow on the way back"'],
+    mistakes: ['Letting the elbow drift away from the side', 'Using too much weight and twisting the trunk', 'Shrugging the shoulder up'],
+    safety: ['Very light loads: these are small muscles', 'Sore shoulder: stay in a pain-free range', 'Suits wheelchair users and swimmers who push or press a lot'],
+    regressions: ['Side-lying external rotation with no weight', 'Light resistance band'],
+    progressions: ['External rotation with the arm out to 90° (90/90)', 'Slow 3-second lowering'],
+    dose: '2–3 sets of 12–15 each side, 45–60 s rest.',
+    avoidFor: [], cautionFor: ['recentinjury'],
+  },
+  {
+    id: 'wall-push-up', name: 'Wall Push-up', pattern: 'Push', equipment: 'Bodyweight', level: 'Beginner', categories: ['Chest'],
+    primary: ['Pectoralis major', 'Triceps brachii'], secondary: ['Anterior deltoid', 'Serratus anterior'],
+    setup: ['Stand an arm\'s length from a wall, feet hip-width apart', 'Hands on the wall at shoulder height, slightly wider than the shoulders', 'Body in a straight line from head to heels; light brace'],
+    execution: ['Bend the elbows and lower the chest towards the wall', 'Elbows at about 45° from the body', 'Push back to straight arms, keeping the body in line'],
+    breathing: EXHALE,
+    stability: ['Hips stay in line: no sagging or piking', 'Heels stay down', 'Neck long, eyes on the wall'],
+    joints: [['Shoulder', 'Horizontal flexion', 'Transverse'], ['Elbow', 'Extension', 'Sagittal']],
+    cues: ['"Plank against the wall"', '"Nose to the wall, then push it away"'],
+    mistakes: ['Hips sagging towards the wall', 'Flaring the elbows out to 90°', 'Feet too close: too easy'],
+    safety: ['Good for older or frail clients: no getting down to the floor', 'Step the feet back to make it harder'],
+    regressions: ['Stand closer to the wall', 'Smaller range'],
+    progressions: ['Feet further from the wall', 'Push-up from a bench or kitchen worktop', 'Push-up from the knees'],
+    dose: '2–3 sets of 8–15, 60 s rest.',
+    avoidFor: [], cautionFor: ['shoulder'],
+  },
+  {
+    id: 'seated-cable-rotation', name: 'Seated Cable Rotation', pattern: 'Core', equipment: 'Cable', level: 'Beginner', fn: 'Rotation', categories: ABS,
+    primary: ['Obliques'], secondary: ['Transversus abdominis', 'Rectus abdominis'],
+    setup: ['Sit side-on to a cable at chest height, on a bench or in a wheelchair with brakes on', 'Hold the handle with both hands, arms straight in front of the chest', 'Sit tall; feet flat or on the footplates'],
+    execution: ['Breathe out and rotate the shoulders away from the machine, arms staying in front of the chest', 'Turn through the ribs, not the arms', 'Pause, then return slowly against the cable', 'Complete the reps, then switch sides'],
+    breathing: EXHALE,
+    stability: ['Hips stay still on the seat', 'Arms stay straight and in front of the chest: the trunk does the turning', 'Head turns with the shoulders'],
+    joints: [['Trunk', 'Rotation', 'Transverse']],
+    cues: ['"Turn the chest, not the arms"', '"Tall spine"', '"Slow back to the start"'],
+    mistakes: ['Pulling with the arms', 'Slumping', 'Going too heavy and losing control on the return'],
+    safety: ['Suits wheelchair users and clients who cannot stand or get to the floor', 'Back pain: keep the range small and pain-free', 'Osteoporosis: light load, small range'],
+    regressions: ['No cable: rotate holding a light ball', 'Smaller range'],
+    progressions: ['Hold for 2 s at the end of the turn', 'Seated Pallof press (resist the turn instead)'],
+    dose: '2–3 sets of 10–12 each side, 45 s rest.',
+    avoidFor: [], cautionFor: ['osteoporosis', 'backpain'],
+  },
+  {
+    id: 'raised-kb-deadlift', name: 'Raised Kettlebell Deadlift', pattern: 'Hinge', equipment: 'Kettlebell', level: 'Beginner', categories: ['Hamstrings'],
+    primary: ['Gluteus maximus', 'Hamstrings'], secondary: ['Erector spinae', 'Quadriceps', 'Forearm flexors'],
+    setup: ['Stand the kettlebell on a step or low box between the feet', 'Feet hip-width apart, toes slightly out', 'A chair or rail within reach if balance is poor'],
+    execution: ['Push the hips back and bend the knees a little to reach the handle, back long', 'Grip with both hands, pull the shoulders down', 'Breathe out and stand up tall by pushing the floor away and squeezing the glutes', 'Lower it back to the box under control, hips back first'],
+    breathing: EXHALE,
+    stability: ['Back stays long: no rounding to reach the bell', 'Weight through the whole foot', 'Bell stays close to the legs'],
+    joints: [['Hip', 'Extension', 'Sagittal'], ['Knee', 'Extension', 'Sagittal']],
+    cues: ['"Hips back, like closing a car door with your bum"', '"Stand tall and squeeze"', '"Long back"'],
+    mistakes: ['Squatting down instead of hinging', 'Rounding the back to reach the bell', 'Leaning back at the top'],
+    safety: ['A standing hip exercise for clients who should not get down to the floor', 'Raise the bell higher if the back rounds', 'Osteoporosis: keep the back long and the load moderate'],
+    regressions: ['Higher box', 'Hip hinge to touch a wall behind with the hips, no weight'],
+    progressions: ['Lower the box', 'Heavier bell', 'Kettlebell deadlift from the floor'],
+    dose: '2–3 sets of 8–12, 60–90 s rest.',
+    avoidFor: [], cautionFor: ['backpain'],
+  },
+];
+
+export const CBM_EXERCISES = [...CORE, ...BALANCE, ...MOBILITY, ...ADAPTIVE];
 
 /** Existing exercises that also train these qualities (body area and function). */
 export const EXTRA_CATEGORIES = { 'single-leg-rdl': 'Balance', 'step-up': 'Balance', 'bird-dog': 'Balance', 'bulgarian-split-squat': 'Balance' };

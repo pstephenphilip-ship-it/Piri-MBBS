@@ -2,7 +2,7 @@
 // that picks the right ones for a client from their experience, goal,
 // schedule and health screen.
 import { EXERCISES } from './exercises.js';
-import { conditionIds, screening } from './screening.js';
+import { conditionIds, screening, riskProfile } from './screening.js';
 import { ageFrom } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -68,10 +68,13 @@ const GOAL_NAME = { strength: 'strength', muscle: 'muscle gain', fatloss: 'fat l
  */
 export function goalPlan(client, level) {
   const ids = conditionIds(client);
-  const primary = GOAL_RX[client?.goal?.primary] ? client.goal.primary : 'health';
-  const side = (client?.goal?.secondary || []).filter(g => GOAL_RX[g] && g !== primary);
-  const P = GOAL_RX[primary];
+  const risk = client ? riskProfile(client) : null;
   const notes = [];
+  let primary = GOAL_RX[client?.goal?.primary] ? client.goal.primary : 'health';
+  // No weight-loss work with an eating disorder or a BMI under 18.5.
+  if (risk?.noFatLoss && primary === 'fatloss') { primary = 'health'; notes.push('Fat-loss goal set aside (eating disorder or underweight): built for health and strength, no conditioning finishers.'); }
+  const side = (client?.goal?.secondary || []).filter(g => GOAL_RX[g] && g !== primary && !(risk?.noFatLoss && ['fatloss', 'fitness'].includes(g)));
+  const P = GOAL_RX[primary];
   let main = { ...P.main }, acc = { ...P.acc }, style = P.style, accStyle = P.accStyle, top = null, finisher = null;
 
   // A strength / power side goal: first main lift is a heavy one.
@@ -106,6 +109,21 @@ export function goalPlan(client, level) {
   }
   if (has(['knee', 'osteoarthritis', 'backpain'])) notes.push('Sore joints: use a controlled tempo and a pain-free range; isometric holds are a good option on bad days.');
   if (has(['young'])) { for (const d of [main, top].filter(Boolean)) if (/^[1-7]–/.test(d.reps)) d.reps = '8–12'; notes.push('Under 18: technique first, 8–12 reps, no maximal lifts.'); }
+
+  // Neurological conditions: slow, controlled reps at moderate loads (fast or heavy efforts can trigger spasticity or freezing).
+  if (has(['cerebralpalsy', 'ms', 'parkinsons', 'stroke'])) {
+    for (const d of [main, top].filter(Boolean)) if (/^[1-5]–/.test(d.reps)) { d.reps = '6–12'; d.sets = '2–3'; d.rest = '2 min'; }
+    top = null; style = 'standard'; if (['explosive', 'intent', 'eccentric'].includes(accStyle)) accStyle = 'standard';
+    notes.push('Neurological condition: controlled reps at moderate loads, no fast or maximal efforts.');
+  }
+  // Cancer (lymphoedema risk or treatment in the last year): start low and slow.
+  if (risk?.cancer && (risk.lymph || client.health?.values?.treatment !== 'Finished over a year ago')) {
+    main = { sets: '2', reps: '10–15', rest: '90 s' }; acc = { sets: '1–2', reps: '12–15', rest: '60 s' }; top = null; style = 'standard'; accStyle = 'standard';
+    notes.push('Cancer: start at 1–2 sets of 10–15 at a light load; add the smallest increment only after 2 weeks with no swelling or symptoms.');
+  }
+  // Breathing problems or post-viral fatigue: no intervals or finishers; pace by symptoms.
+  if (risk?.respiratory) { finisher = null; if (['fitness', 'fatloss'].includes(primary)) { main = { sets: '2', reps: '10–12', rest: '90 s' }; acc = { sets: '2', reps: '10–12', rest: '90 s' }; } notes.push('Breathing / post-viral fatigue: longer rests, no intervals or finishers; stop if breathlessness passes 4/10.'); }
+  if (risk?.noFatLoss) finisher = null;
 
   const sideMethods = side.flatMap(g => GOAL_RX[g].methods.slice(0, 2));
   const methods = [...new Set([...P.methods, ...sideMethods])];
@@ -335,9 +353,10 @@ export const METHODS = [
     what: 'Several exercises back to back with little rest, rotating body parts. Rest after each round.',
     bestFor: 'General fitness, fat loss, short sessions and groups. Alternating upper and lower body keeps it beginner-friendly.',
     apply(list, b) {
-      const lifts = list.filter(isLift), up = lifts.filter(m => half(m) === 'upper'), lo = lifts.filter(m => half(m) !== 'upper');
+      // Carries, balance and mobility keep their own dose and stay out of the circuit.
+      const lifts = list.filter(m => isLift(m) && !m.block && !['Carry', 'Balance', 'Mobility'].includes(EX[m.ex].pattern)), up = lifts.filter(m => half(m) === 'upper'), lo = lifts.filter(m => half(m) !== 'upper');
       const order = []; while (up.length || lo.length) { if (lo.length) order.push(lo.shift()); if (up.length) order.push(up.shift()); }
-      const rest = list.filter(m => !isLift(m));
+      const rest = list.filter(m => !lifts.includes(m));
       list.splice(0, list.length, ...order, ...rest);
       order.forEach((m, j) => dose(m, { style: 'steady', sets: /^4/.test(b.sets) ? '3' : b.sets, reps: '12–15 or 40 s', rest: j < order.length - 1 ? '0–15 s' : '60–90 s', group: `C${j + 1}` }));
       if (order.length) order[0].scheme = `Circuit: go straight to the next exercise; rest 60–90 s after each round. ${order[0].sets} rounds.`;

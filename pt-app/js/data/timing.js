@@ -1,6 +1,7 @@
 // How long a planned workout takes, and how to restructure it to fit the
 // session length (supersets, circuits, drop sets… as the client allows).
 import { EXERCISES } from './exercises.js';
+import { riskProfile } from './screening.js';
 import { METHOD_BY_ID, TECHNIQUES, applyMethod, recommendMethods, prescribeGoal, addTechniques } from './methods.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -93,7 +94,9 @@ export function fitToTime(w, client, minutes) {
     ageing: ['superset-ant', 'circuit'],
     mobility: ['superset-ant', 'circuit'],
   }[goal] || ['superset-ant', 'circuit'];
-  const cands = level === 'beginner' ? ['circuit'] : PREF;
+  // Frail, neurological, cardiac, pregnant and similar clients keep straight sets
+  // with full rests: trim the session instead of grouping exercises.
+  const cands = riskProfile(client).gentle.length ? [] : level === 'beginner' ? ['circuit'] : PREF;
 
   const trimmed = (c, steps) => {
     const t = () => estimate(c, minutes).total;

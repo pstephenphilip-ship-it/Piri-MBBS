@@ -7,12 +7,12 @@
 //   #/clients/:id/sessions/new/catchup     new catch-up
 //   #/clients/:id/sessions/event/:eventId  open (or create) the report for a calendar booking
 //   #/clients/:id/sessions/:sid            open a session
-import { planCbm, cbmDose, ladderHint, nextStep, prevStep, BLOCK_LABEL } from '../data/cbm.js';
+import { planCbm, cbmDose, ladderHint, nextStep, prevStep, BLOCK_LABEL, guard, safetyNote } from '../data/cbm.js';
 import { blockInfo, deloadSignals, applyDeload, clearDeloadMarks, DELOAD_RULES } from '../data/weekly.js';
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
-import { screening, latestAssessment } from '../data/screening.js';
-import { RAMPS, RAMP_TYPES, PHASES, detectRamp } from '../data/warmups.js';
+import { screening, latestAssessment, riskProfile } from '../data/screening.js';
+import { RAMPS, RAMP_TYPES, PHASES, autoRamp, adaptRampItem } from '../data/warmups.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
@@ -21,7 +21,7 @@ import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, progressionHint, fmtSets } from '../data/performance.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
-export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Outdoor walk / jog'];
+export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
 const KIND = { workout: 'Workout', catchup: 'Catch-up' };
 const FEEL = ['Great', 'Good', 'OK', 'Tired', 'Unwell / in pain'];
 const PROGRESS = ['On track', 'Ahead', 'Behind', 'Achieved', 'Needs revising'];
@@ -40,13 +40,14 @@ const blankWorkout = () => ({
 });
 
 /** Fill empty stretch slots with stretches for the muscles in the main block. */
-export function suggestStretches(w, list, avoid = new Map()) {
+export function suggestStretches(w, list, avoid = new Map(), caution = new Map()) {
   const muscles = new Set(w.main.flatMap(m => EX[m.ex]?.primary || []));
   const pattern = list === 'dynamic' ? 'Dynamic stretch' : 'Static stretch';
   const taken = new Set(w[list].map(x => x.ex).filter(Boolean));
   const pool = EXERCISES.filter(e => e.pattern === pattern && !taken.has(e.id) && !avoid.has(e.id))
     .map(e => ({ e, score: e.primary.filter(p => [...muscles].some(m => m.toLowerCase().includes(p.toLowerCase().split(' ')[0]) || p.toLowerCase().includes(m.toLowerCase().split(' ')[0]))).length }))
-    .sort((a, b) => b.score - a.score);
+    // Stretches with a caution for this client go last: used only if nothing else is left.
+    .sort((a, b) => (caution.has(a.e.id) - caution.has(b.e.id)) || b.score - a.score);
   for (const slot of w[list]) if (!slot.ex && pool.length) slot.ex = pool.shift().e.id;
 }
 
@@ -64,7 +65,7 @@ export function workoutFromRoutine(routine, index, avoid = new Map(), client = n
   if (routine.auto && client) { const have = new Set(w.main.map(m => m.ex)); w.main.push(...planCbm(client, { counts: day.cbm, skip: have }).items); }
   w.cooldown.mins = fin.cooldown ?? 5;
   w.statics = Array.from({ length: fin.statics ?? 3 }, () => ({ ex: '', hold: '15 s' }));
-  suggestStretches(w, 'statics', avoid);
+  suggestStretches(w, 'statics', avoid, client ? screening(client).caution : new Map());
   return w;
 }
 
@@ -387,9 +388,11 @@ function renderEditor(ctx, client, s) {
     const moveBtns = i => { const g = w.main.filter(x => !!x.block === !!w.main[i].block), k = g.indexOf(w.main[i]); return `<span class="mi-btns"><button type="button" class="icon-btn sm" data-up="${i}" aria-label="Move up" ${k > 0 ? '' : 'disabled'}>↑</button><button type="button" class="icon-btn sm" data-down="${i}" aria-label="Move down" ${k < g.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon-btn sm" data-rm="main.${i}" aria-label="Remove">✕</button></span>`; };
     const rampHtml = () => {
       if (!w.ramp) w.ramp = { type: '', checked: {}, notes: '' };
-      const auto = detectRamp(s.title, w.main.map(m => EX[m.ex]));
+      const P = riskProfile(store.getClient(client.id));
+      const auto = autoRamp(s.title, w.main.map(m => EX[m.ex]), P);
       const type = RAMPS[w.ramp.type] ? w.ramp.type : auto, R = RAMPS[type];
       const jumpRisk = ['squat-jump', 'burpee', 'jumping-jack'].map(id => sc.avoid.get(id) || sc.caution.get(id)).find(Boolean);
+      const rules = { avoid: sc.avoid, caution: sc.caution, noJump: !!jumpRisk || P.gentle.length > 0 || P.fallsRisk, noFloor: P.floorHard || P.nonAmbulant };
       const first = w.main.find(m => m.ex && EX[m.ex]);
       const count = PHASES.reduce((n, [ph]) => n + R[ph].length, 0);
       const ticked = PHASES.reduce((n, [ph]) => n + R[ph].filter((_, j) => w.ramp.checked[`${type}_${ph}_${j}`]).length, 0);
@@ -402,10 +405,11 @@ function renderEditor(ctx, client, s) {
         ${PHASES.map(([ph, label, aim]) => `<div class="ramp-phase">
           <div class="ramp-head"><span class="ramp-letter">${label[0]}</span><div><strong>${label}</strong><div class="muted small">${aim}</div></div></div>
           <ul class="ramp-items">${R[ph].map((it, j) => {
-            const key = `${type}_${ph}_${j}`;
-            return `<li><label class="check ${w.ramp.checked[key] ? 'is-done' : ''}"><input type="checkbox" data-k="workout.ramp.checked.${key}" ${w.ramp.checked[key] ? 'checked' : ''}><span>${esc(it.text)}${it.rampUp && first ? ` <em class="muted">(today: ${esc(EX[first.ex].name)})</em>` : ''}</span></label>
-              ${it.impact && jumpRisk ? `<span class="tag warn" title="${esc(jumpRisk.join(', '))}">No jumping: use a low-impact option</span>` : ''}
-              ${it.ex && EX[it.ex] ? `<a class="ex-open" href="#/exercises/${it.ex}" aria-label="How to do it">ⓘ</a>` : ''}</li>`;
+            const key = `${type}_${ph}_${j}`, a = adaptRampItem(it, rules);
+            return `<li><label class="check ${w.ramp.checked[key] ? 'is-done' : ''}"><input type="checkbox" data-k="workout.ramp.checked.${key}" ${w.ramp.checked[key] ? 'checked' : ''}><span>${esc(a.text)}${it.rampUp && first ? ` <em class="muted">(today: ${esc(EX[first.ex].name)})</em>` : ''}</span></label>
+              ${a.swapped ? `<span class="tag" title="Instead of: ${esc(it.text)}">Adapted</span>` : ''}
+              ${a.flag ? `<span class="tag warn">${esc(a.flag)}</span>` : ''}
+              ${!a.swapped && it.ex && EX[it.ex] ? `<a class="ex-open" href="#/exercises/${it.ex}" aria-label="How to do it">ⓘ</a>` : ''}</li>`;
           }).join('')}</ul></div>`).join('')}
         ${inp('workout.ramp.notes', 'placeholder="Changes for today (e.g. bike instead of rower, skip the jumps)…"')}
       </section>`;
@@ -635,13 +639,13 @@ function renderEditor(ctx, client, s) {
       persist(); draw(); return toast(plan.summary ? `Suggested: ${plan.summary}` : 'Nothing to add for this client');
     }
     if (t.dataset.regress) {
-      const m = w.main[+t.dataset.regress], c = store.getClient(client.id), dn = prevStep(m.ex, c, sc.avoid);
-      if (dn) { m.ex = dn.id; Object.assign(m, cbmDose(dn.id, recommendMethods(c).level)); m.log = []; persist(); draw(); toast(`Stepped down to ${dn.name}`); }
+      const m = w.main[+t.dataset.regress], c = store.getClient(client.id), dn = prevStep(m.ex, c);
+      if (dn) { m.ex = dn.id; Object.assign(m, cbmDose(dn.id, recommendMethods(c).level)); m.notes = safetyNote(dn.id, guard(c)); m.log = []; persist(); draw(); toast(`Stepped down to ${dn.name}`); }
       return;
     }
     if (t.dataset.progress) {
-      const m = w.main[+t.dataset.progress], c = store.getClient(client.id), nx = nextStep(m.ex, c, sc.avoid);
-      if (nx) { m.ex = nx.id; Object.assign(m, cbmDose(nx.id, recommendMethods(c).level)); m.log = []; persist(); draw(); toast(`Moved up to ${nx.name}`); }
+      const m = w.main[+t.dataset.progress], c = store.getClient(client.id), nx = nextStep(m.ex, c);
+      if (nx) { m.ex = nx.id; Object.assign(m, cbmDose(nx.id, recommendMethods(c).level)); m.notes = safetyNote(nx.id, guard(c)); m.log = []; persist(); draw(); toast(`Moved up to ${nx.name}`); }
       return;
     }
     if (t.dataset.toggleItem) { const m = w.main[+t.dataset.toggleItem]; if (openItems.has(m)) openItems.delete(m); else openItems.add(m); return draw(); }
@@ -681,7 +685,7 @@ function renderEditor(ctx, client, s) {
     if (t.hasAttribute('data-reopen')) { s.status = 'Planned'; persist(); return draw(); }
   });
 
-  const suggest = list => suggestStretches(s.workout, list, sc.avoid);
+  const suggest = list => suggestStretches(s.workout, list, sc.avoid, sc.caution);
   // Dose one newly added exercise from the client's goal plan (no method chosen).
   function doseNew(m) {
     const plan = recommendMethods(store.getClient(client.id)).plan;

@@ -3,6 +3,54 @@
 import { CONDITION_BY_ID } from './considerations.js';
 import { STEPS, parqAnyYes, parqAnswered, parqCleared } from './intake.js';
 import { ageFrom } from '../ui.js';
+import { EXERCISES } from './exercises.js';
+
+const EXB = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const NEURO = ['parkinsons', 'ms', 'stroke', 'cerebralpalsy'];
+
+/**
+ * Safety profile used by every planner: who needs the gentle, supported version of things.
+ * gentle: [reasons] (empty = no special handling).
+ */
+export function riskProfile(client) {
+  const ids = conditionIds(client), v = client.health?.values || {};
+  const a = latestAssessment(client)?.values || {};
+  const has = id => ids.includes(id);
+  const bal = [num(a.balL), num(a.balR)].filter(x => x != null);
+  const balMin = bal.length ? Math.min(...bal) : null, tug = num(a.tug);
+  const h = num(a.height), w = num(a.weight), bmi = h && w ? w / ((h / 100) ** 2) : null;
+  const aid = v.aid && v.aid !== 'None' ? v.aid : null;
+  const falls = v.falls === '2 or more falls' ? 2 : v.falls === '1 fall' ? 1 : 0;
+  const nonAmbulant = has('wheelchair') && v.sciLevel !== 'Not a spinal injury' || /^Wheelchair/.test(aid || '') && has('wheelchair');
+  const neuro = ids.filter(x => NEURO.includes(x));
+  const fallsRisk = falls > 0 || (aid && !nonAmbulant) || (tug != null && tug > 13.5) || (balMin != null && balMin < 5) || (has('older') && has('osteoporosis')) || has('parkinsons');
+  const weeks = has('pregnant') ? num(v.weeks) : null;
+  const gentle = [
+    has('older') && 'aged 65+', fallsRisk && 'falls risk', ...neuro.map(x => x === 'cerebralpalsy' ? 'cerebral palsy' : x === 'ms' ? 'MS' : x === 'parkinsons' ? "Parkinson's" : 'stroke'),
+    (has('heart') || has('betablockers')) && 'heart condition / beta blockers', has('pregnant') && 'pregnancy', nonAmbulant && 'wheelchair user',
+    (has('copd') || has('longcovid')) && 'breathing / post-viral fatigue', has('cancer') && v.treatment === 'In treatment' && 'in cancer treatment',
+  ].filter(Boolean);
+  return {
+    ids, gentle, fallsRisk: !!fallsRisk, falls, aid, balMin, tug, bmi, neuro, nonAmbulant: !!nonAmbulant, sciHigh: nonAmbulant && v.sciLevel === 'T6 or above',
+    pregnantWeeks: weeks, pgp: has('pregnant') && v.pgp === 'Yes', cancer: has('cancer'), lymph: has('cancer') && v.lymph && v.lymph !== 'None' ? v.lymph : null,
+    pem: has('longcovid') && v.pem !== 'No', respiratory: has('copd') || has('longcovid'),
+    // Hard to get down to and up from the floor: walking aid, 2+ falls, a slow up-and-go, or 85+ with a falls risk.
+    floorHard: !nonAmbulant && (!!aid || falls >= 2 || (tug != null && tug > 15) || (has('older') && fallsRisk && (num(a.chair) ?? 99) < 8)),
+    underweight: bmi != null && bmi < 18.5, noFatLoss: has('eating') || (bmi != null && bmi < 18.5),
+  };
+}
+
+// Rule-based exercise lists (beyond the per-condition lists).
+const byPattern = (...ps) => EXERCISES.filter(e => ps.includes(e.pattern)).map(e => e.id);
+const STANDING_STRETCH = ['quad-stretch', 'hip-flexor-stretch', 'calf-stretch', 'soleus-stretch', 'standing-hamstring-stretch', 'leg-swings-front', 'leg-swings-side', 'lunge-with-twist', 'inchworm', 'adductor-stretch', 'hip-openers', 'windmills'];
+// Done lying or kneeling on the floor.
+const FLOOR = ['glute-bridge', 'hip-thrust', 'dead-bug', 'plank', 'side-plank', 'bear-plank', 'bird-dog', 'hollow-hold', 'plank-shoulder-tap', 'crunch', 'reverse-crunch', 'copenhagen-plank', 'side-crunch-box', 'thread-the-needle', 'cat-cow', 'childs-pose', 'knees-to-chest', 'hamstring-stretch', 'glute-stretch', 'ninety-ninety-switch', 'foam-roller-t-spine', 'push-up', 'mountain-climber', 'ab-wheel-rollout'];
+const SUPINE_LONG = ['dead-bug', 'crunch', 'reverse-crunch', 'glute-bridge', 'bench-press', 'db-bench', 'hollow-hold', 'db-pullover', 'decline-sit-up', 'hamstring-stretch', 'glute-stretch', 'knees-to-chest', 'foam-roller-t-spine'];
+const SPLIT_STANCE = ['bulgarian-split-squat', 'split-squat', 'forward-lunge', 'reverse-lunge', 'walking-lunge', 'lateral-lunge', 'step-up', 'single-leg-rdl', 'cossack-squat', 'adductor-stretch', 'step-down', 'star-reach', 'single-leg-ball-catch', 'lateral-hop-stick', 'copenhagen-plank'];
+const REACTIVE = ['single-leg-ball-catch', 'lateral-hop-stick', 'squat-jump', 'burpee', 'jumping-jack', 'kb-swing', 'walking-lunge', 'mountain-climber'];
+const KEYWORDS = [[/covid|post-?viral|chronic fatigue|\bme\/cfs\b/i, 'longcovid', 'Long COVID / post-viral fatigue'], [/copd|emphysema|bronchiectasis|pulmonary fibrosis|lung disease/i, 'copd', 'COPD / chronic lung disease'],
+  [/cancer|chemo|radiotherapy|lymph|tumou?r|oncolog/i, 'cancer', 'Cancer'], [/autis|asperger|sensory/i, 'autism', 'Autism / sensory sensitivity']];
 
 /** Most recent assessment record, or null. */
 export function latestAssessment(client) {
@@ -56,6 +104,34 @@ export function screening(client) {
     c.avoidEx.forEach(id => add(avoid, id, c.label));
     c.cautionEx.forEach(id => add(caution, id, c.label));
   }
+  // Rules from the safety profile.
+  const P = riskProfile(client);
+  const rule = (list, label, m = avoid) => list.forEach(id => EXB[id] && add(m, id, label));
+  if (P.nonAmbulant) {
+    rule([...byPattern('Squat', 'Lunge', 'Hinge', 'Carry', 'Balance', 'Conditioning'), 'calf-raise', ...STANDING_STRETCH, 'ankle-knee-to-wall', 'deep-squat-hold', 'cossack-squat', 'couch-stretch', 'hip-cars', 'ninety-ninety-switch', 'rower-intervals', 'leg-press', 'leg-extension', 'leg-curl', 'hanging-knee-raise', 'hanging-leg-raise', 'pull-up', 'wall-push-up', 'push-up', 'bench-dip', 'inverted-row', 'row-db', 'back-extension', 'hollow-hold', 'ab-wheel-rollout', 'bear-plank', 'plank-shoulder-tap', 'crunch', 'reverse-crunch', 'cable-crunch', 'copenhagen-plank', 'side-crunch-box', 'thread-the-needle', 'foam-roller-t-spine'], 'Wheelchair user: standing, floor or lower-body exercise');
+  }
+  if (P.pregnantWeeks >= 16) rule(SUPINE_LONG, `${P.pregnantWeeks} weeks pregnant: lying on the back`);
+  if (P.pregnantWeeks >= 13) rule(['bent-over-row', 'deadlift'], 'Pregnant: bent-over position; use a chest-supported or seated row');
+  if (P.pgp) rule(SPLIT_STANCE, 'Pelvic girdle pain: split-stance, single-leg or wide-stance');
+  if (P.fallsRisk) {
+    rule(REACTIVE, 'Falls risk: reactive, jumping or fast stepping');
+    if (P.aid) rule(['farmer-carry', 'suitcase-carry'], `Uses a ${P.aid.toLowerCase()}: hands must stay free`);
+  }
+  if (P.fallsRisk || (P.balMin != null && P.balMin < 10) || P.pregnantWeeks >= 20) rule(['quad-stretch', 'leg-swings-front', 'leg-swings-side'], P.pregnantWeeks >= 20 && !P.fallsRisk ? 'Later pregnancy: balance changes, standing on one leg' : 'Poor single-leg balance: standing on one leg', caution);
+  if (P.floorHard) rule(FLOOR, 'Getting down to and up from the floor is hard or risky', caution);
+  if (P.lymph && /arm/i.test(P.lymph)) rule(['farmer-carry', 'suitcase-carry', 'bench-press', 'ohp', 'pull-up', 'bent-over-row'], `Lymphoedema risk (${P.lymph.toLowerCase()}): build up slowly`, caution);
+
+  // Alerts from the safety profile.
+  if (P.sciHigh) alerts.push({ level: 'refer', text: 'Spinal injury at T6 or above: autonomic dysreflexia risk. If a pounding headache, sweating or flushing starts: sit upright, loosen straps, empty the bladder bag, call 999.' });
+  if (P.noFatLoss && client.goal?.primary === 'fatloss') alerts.push({ level: 'refer', text: `${P.underweight ? `BMI ${P.bmi.toFixed(1)} (underweight)` : 'Eating disorder'}: a fat-loss goal is not appropriate. The plan is built for health and strength instead; agree goals with their healthcare team.` });
+  else if (P.underweight) alerts.push({ level: 'caution', text: `BMI ${P.bmi.toFixed(1)}: underweight. No weight-loss work; check for an eating disorder or medical cause.` });
+  if (P.fallsRisk) alerts.push({ level: 'caution', text: `Falls risk${P.falls ? ` (${P.falls >= 2 ? '2+ falls' : '1 fall'} in the last year)` : ''}${P.aid ? `, uses a ${P.aid.toLowerCase()}` : ''}${P.tug > 13.5 ? `, timed up and go ${P.tug} s` : ''}: balance work with support, clear the floor, stay within reach.` });
+  if (P.lymph) alerts.push({ level: 'caution', text: `Lymphoedema risk (${P.lymph.toLowerCase()}): start that limb at 1–2 × 10–15, light; check for swelling, heaviness or tightness every session.` });
+  if (P.pem) alerts.push({ level: 'caution', text: 'Possible post-exertional malaise: no intervals; pace by symptoms and check how they felt 24–48 h after each session.' });
+  if (P.pgp) alerts.push({ level: 'caution', text: 'Pelvic girdle pain: keep the legs symmetrical and the stance narrow.' });
+  const ticked = new Set(conds);
+  for (const [re, id, label] of KEYWORDS) if (!ticked.has(id) && re.test(`${v.condDetails || ''} ${v.meds || ''} ${(client.notes || []).map(n => n.text).join(' ')}`)) alerts.push({ level: 'caution', text: `The health details mention ${label.toLowerCase()}, but it isn't ticked: tick it on the health page so the plan allows for it.` });
+
   for (const id of avoid.keys()) caution.delete(id); // "avoid" wins
   return { alerts, conditions, avoid, caution };
 }

@@ -237,7 +237,7 @@ export const CONDITIONS = [
     modify: ['Balance pushing with pulling to protect the shoulders', 'Safe transfers; accessible equipment', 'Temperature control may be impaired: keep cool/warm'],
     monitor: ['Skin and pressure areas; temperature', 'AUTONOMIC DYSREFLEXIA (injury at T6 or above): sudden pounding headache, sweating, flushing above the injury. Medical emergency: sit upright, remove the trigger (e.g. full bladder, tight strap), call 999'],
     refer: 'Specialist input recommended; ask the client what works for them.',
-    avoidEx: [], cautionEx: ['bench-dip', 'ohp'],
+    avoidEx: [], cautionEx: ['bench-dip', 'ohp', 'dead-bug', 'glute-bridge', 'plank', 'side-plank', 'bird-dog', 'cat-cow', 'childs-pose', 'knees-to-chest', 'hamstring-stretch', 'glute-stretch'],
   },
   {
     id: 'learning', label: 'Learning disability', group: 'Disability & sensory', level: 'caution',
@@ -272,6 +272,38 @@ export const CONDITIONS = [
     monitor: ['Weight loss, fatigue, dizziness, obsessive exercise'],
     refer: 'Work alongside the client\'s healthcare team; signpost to Beat (UK).',
     avoidEx: [], cautionEx: ['burpee', 'rower-intervals'],
+  },
+  {
+    id: 'cancer', label: 'Cancer (during or after treatment)', group: 'Other', level: 'refer',
+    avoid: ['Heavy loading of a limb at risk of lymphoedema before a slow build-up', 'Training through treatment-related fever, very low blood counts or severe fatigue', 'Contact or heavy loading over known bone metastases (refer)'],
+    modify: ['Start low and slow: 1–2 sets of 10–15 at a light load, adding the smallest increment only after 2 weeks with no arm or leg symptoms', 'Wear a compression sleeve if one has been prescribed', 'Shorter sessions on bad days; rate effort with RPE'],
+    monitor: ['Swelling, heaviness or tightness in the at-risk limb (stop and refer)', 'Fatigue, nausea, neuropathy (numb hands or feet affect grip and balance)', 'Infection risk during chemotherapy: clean equipment'],
+    refer: 'Agree the plan with the oncology team; ask about treatment phase, bone involvement and lymphoedema risk.',
+    avoidEx: [], cautionEx: ['bench-press', 'ohp', 'bent-over-row', 'deadlift', 'pull-up', 'farmer-carry', 'suitcase-carry', 'kb-swing'],
+  },
+  {
+    id: 'longcovid', label: 'Long COVID / post-viral fatigue', group: 'Cardiovascular & metabolic', level: 'refer',
+    avoid: ['Intervals and graded exertion if symptoms get worse after activity (post-exertional malaise)', 'Pushing through breathlessness, palpitations or dizziness'],
+    modify: ['Pace by symptoms: stay 1–2 points below the level that brings symptoms on', 'Short bouts with plenty of rest; strength work before conditioning', 'Increase only after a week with no symptom flare'],
+    monitor: ['Symptoms 24–48 h after a session (a crash means do less next time)', 'Heart rate jump on standing, chest pain, oxygen saturation if a pulse oximeter is used (stop below 92%)'],
+    refer: 'GP or long COVID clinic clearance; screen for post-exertional malaise before any conditioning.',
+    avoidEx: ['burpee', 'squat-jump', 'rower-intervals', 'mountain-climber'], cautionEx: ['jumping-jack', 'kb-swing'],
+  },
+  {
+    id: 'copd', label: 'COPD / chronic lung disease', group: 'Cardiovascular & metabolic', level: 'refer',
+    avoid: ['Breath-holding and heavy straining', 'Very high-intensity intervals without medical guidance', 'Exercising when unwell or during a flare'],
+    modify: ['Breathlessness scale (Borg 0–10): aim for 3–4, stop above 5', 'Pursed-lip breathing; longer rests', 'Upper-body work with the arms lower (overhead work is more breathless)', 'Reliever inhaler to hand'],
+    monitor: ['Oxygen saturation if a pulse oximeter is used (stop below 88%)', 'Coughing, chest tightness, colour of lips'],
+    refer: 'GP or pulmonary rehab clearance; ask about home oxygen and exacerbation plan.',
+    avoidEx: ['burpee', 'squat-jump', 'rower-intervals'], cautionEx: ['ohp', 'mountain-climber', 'jumping-jack', 'kb-swing'],
+  },
+  {
+    id: 'autism', label: 'Autism / sensory sensitivity', group: 'Disability & sensory', level: 'caution',
+    avoid: ['Sudden changes to the plan without warning', 'Busy, loud gym times if noise is a problem'],
+    modify: ['Same structure every session; explain changes in advance', 'Clear, literal instructions; show then do', 'Agree a quiet signal to stop or take a break'],
+    monitor: ['Signs of overload (withdrawal, distress); offer a break'],
+    refer: 'Ask the client (and carer if relevant) what helps.',
+    avoidEx: [], cautionEx: [],
   },
 ];
 
