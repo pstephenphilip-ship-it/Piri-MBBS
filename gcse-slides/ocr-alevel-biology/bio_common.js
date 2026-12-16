@@ -140,10 +140,34 @@ function draw(D) {
   return { ball, whereFits, ellipse, arcPts, wave, mito, chloroplast, labelsRight, haworth, beads };
 }
 
+// ---------- nucleic acids ----------
+const DNA_COMP = { A: 'T', T: 'A', G: 'C', C: 'G' }, RNA_OF = { A: 'U', T: 'A', G: 'C', C: 'G' };
+const clean = s => s.replace(/[^ACGTU]/g, '');
+const complement = s => clean(s).split('').map(b => DNA_COMP[b]).join('');
+const coding2mRNA = s => clean(s).replace(/T/g, 'U');                     // coding (sense) strand 5'→3' → mRNA
+const template2mRNA = t => clean(t).split('').map(b => RNA_OF[b]).join(''); // template written 3'→5' → mRNA 5'→3'
+const hbonds = s => clean(s).split('').reduce((t, b) => t + (b === 'G' || b === 'C' ? 3 : 2), 0);
+const chargaff = (base, pct) => { const pair = { A: 'T', T: 'A', G: 'C', C: 'G' }[base], other = (100 - 2 * pct) / 2; return { [base]: pct, [pair]: pct, ...(base === 'A' || base === 'T' ? { G: other, C: other } : { A: other, T: other }) }; };
+// standard genetic code (first, second, third base in UCAG order)
+const BASES = 'UCAG', AA1 = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+const AA3 = { F: 'Phe', L: 'Leu', S: 'Ser', Y: 'Tyr', C: 'Cys', W: 'Trp', P: 'Pro', H: 'His', Q: 'Gln', R: 'Arg', I: 'Ile', M: 'Met', T: 'Thr', N: 'Asn', K: 'Lys', V: 'Val', A: 'Ala', D: 'Asp', E: 'Glu', G: 'Gly', '*': 'Stop' };
+const codon = c => AA3[AA1[16 * BASES.indexOf(c[0]) + 4 * BASES.indexOf(c[1]) + BASES.indexOf(c[2])]];
+const codons = m => clean(m).match(/.{3}/g) || [];
+const translate = m => { const out = []; for (const c of codons(m)) { const a = codon(c); out.push(a); if (a === 'Stop') break; } return out; };
+const anticodon = c => c.split('').map(b => ({ A: 'U', U: 'A', G: 'C', C: 'G' })[b]).join('');
+// Meselson–Stahl: after n generations in ¹⁴N from ¹⁵N DNA: fraction hybrid and light
+const meselson = n => (n === 0 ? { heavy: 1, hybrid: 0, light: 0 } : { heavy: 0, hybrid: 2 / 2 ** n, light: 1 - 2 / 2 ** n });
+
 // self-checks
+assert.strictEqual(AA1.length, 64);
+assert.strictEqual(codon('AUG'), 'Met'); assert.strictEqual(codon('UGG'), 'Trp'); assert.strictEqual(codon('UAA'), 'Stop'); assert.strictEqual(codon('GCC'), 'Ala');
+assert.strictEqual(Object.values(AA3).length, 21); assert.strictEqual(new Set(AA1.replace(/\*/g, '')).size, 20);
+assert.strictEqual(complement('ATGC'), 'TACG'); assert.strictEqual(template2mRNA('TAC'), 'AUG'); assert.strictEqual(hbonds('ATGC'), 10);
+assert.deepStrictEqual(chargaff('A', 30), { A: 30, T: 30, G: 20, C: 20 });
+assert.deepStrictEqual(meselson(1), { heavy: 0, hybrid: 1, light: 0 }); assert.deepStrictEqual(meselson(2), { heavy: 0, hybrid: 0.5, light: 0.5 });
 assert(near(actual(25, 'mm', 5000), 5));
 assert(near(magnification(20, 'mm', 10, 'µm'), 2000));
 assert(near(graticule(25, 10, 100), 2.5));
 assert(near(toUm(1, 'mm'), 1000) && near(fromUm(500, 'nm'), 500000));
 
-module.exports = { T, C, calc, UNIT, toUm, fromUm, near, actual, magnification, imageSize, graticule, sig, draw };
+module.exports = { T, C, calc, UNIT, toUm, fromUm, near, actual, magnification, imageSize, graticule, sig, draw, complement, coding2mRNA, template2mRNA, hbonds, chargaff, codon, codons, translate, anticodon, meselson, AA3, AA1, BASES };
