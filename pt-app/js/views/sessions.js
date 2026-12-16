@@ -20,6 +20,7 @@ import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
+import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -61,8 +62,8 @@ export function workoutFromRoutine(routine, index, avoid = new Map(), client = n
     type: 'ex', ex: i.ex, sets: i.sets, reps: i.reps, load: '', rest: i.rest || '', ...(i.style ? { style: i.style } : {}),
     notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'main' ? 'Same weight each set; stop with 2–3 reps in reserve' : '', i.note].filter(Boolean).join(' · '),
   })));
-  if (day.cardio) w.main.push({ type: 'cardio', machine: '', mins: day.cardio.mins, level: day.cardio.how });
-  else if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, level: 'Steady, RPE 5–6' });
+  if (day.cardio) w.main.push({ type: 'cardio', machine: '', mins: day.cardio.mins, level: day.cardio.how, ...(day.cardio.method ? { method: day.cardio.method } : {}), ...(day.cardio.finisher ? { finisher: true } : {}), ...(day.cardio.kit ? { kit: day.cardio.kit } : {}) });
+  else if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, method: 'steady', finisher: true, level: 'Steady, RPE 5–6' });
   if (routine.auto && client) { const have = new Set(w.main.map(m => m.ex)); w.main.push(...planCbm(client, { counts: day.cbm, skip: have, slot: index }).items); }
   if (routine.warmup?.mins) w.ramp.mins = routine.warmup.mins;
   w.cooldown.mins = fin.cooldown ?? 5;
@@ -146,7 +147,9 @@ function autoDeload(client, s) {
   planLoads(s.workout, client, s.date);
   // A powerlifting meet build-up has its own taper instead of block deloads.
   const meet = !!weekPhase(client, s.date).meet;
-  if ((!meet && blockInfo(client, s.date).deload) || deloadSignals(client, s.date).length) applyDeload(s.workout);
+  const deload = (!meet && blockInfo(client, s.date).deload) || deloadSignals(client, s.date).length > 0;
+  if (deload) applyDeload(s.workout);
+  for (const m of s.workout.main) if (m.type === 'cardio') planCardio(m, client, s.date, deload);
 }
 
 function create(client, kind, extra = {}) {
@@ -319,8 +322,18 @@ function renderEditor(ctx, client, s) {
           <label class="field"><span>Machine</span>${sel(`workout.main.${i}.machine`, CARDIO)}</label>
           <label class="field"><span>Minutes</span>${inp(`workout.main.${i}.mins`, 'type="number" min="1" inputmode="numeric"')}</label>
           <label class="field"><span>Intensity / intervals</span>${inp(`workout.main.${i}.level`, 'placeholder="e.g. 30 s hard / 60 s easy × 6"')}</label>
-        </div>${actual(i, 'e.g. 12 min, 2.1 km, avg HR 142')}</li>`
+        </div>${cardioPlan(m, i)}${actual(i, 'e.g. 12 min, 2.1 km, avg HR 142')}</li>`
       : exCard(m, i);
+    // Cardio structure: the method (steady, fartlek, intervals...), its steps and the intensity target.
+    const cardioPlan = (m, i) => {
+      const c = store.getClient(client.id), cm = CARDIO_BY_ID[m.method], hr = cm ? hrTarget(c, cm) : null;
+      const opts = CARDIO_METHODS.map(x => { const why = cardioNotAdvised(x, c); return `<option value="${x.id}" ${x.id === m.method ? 'selected' : ''} ${why && x.id !== m.method ? 'disabled' : ''}>${esc(x.name)}${why ? ` (${esc(why)})` : ''}</option>`; }).join('');
+      return `<label class="field"><span>Structure</span><select data-k="workout.main.${i}.method"><option value="">Your own (type it above)</option>${opts}</select></label>
+        ${m.kit ? `<p class="muted small">${esc(m.kit)}</p>` : ''}
+        ${cm && m.steps?.length ? `<ol class="cardio-steps">${m.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
+        <p class="muted small">Intensity: RPE ${esc(cm.rpe)} · talk test: ${esc(cm.talk.toLowerCase())}${hr?.text ? ` · about ${esc(hr.text)}` : ''}${hr?.note ? ` · ${esc(hr.note)}` : ''}</p>
+        <p class="muted small">${esc(cm.cue)}</p>` : ''}`;
+    };
     const exCard = (m, i) => {
       const open = openItems.has(m) || !m.ex;
       const last = m.ex ? hist(m)[0] : null;
@@ -586,6 +599,8 @@ function renderEditor(ctx, client, s) {
     if (e.target.dataset.k) {
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
       if (e.target.tagName === 'SELECT') persist();
+      const cm = /^workout\.main\.(\d+)\.(method|mins)$/.exec(e.target.dataset.k);
+      if (cm && s.workout.main[+cm[1]]?.type === 'cardio') { const m = s.workout.main[+cm[1]]; if (m.method) planCardio(m, store.getClient(client.id), s.date, !!s.workout.deload); else delete m.steps; persist(); return draw(); }
       if (/^workout\.main\.\d+\.(sets|style|reps|rest)$/.test(e.target.dataset.k) || /^(duration|workout\.cooldown\.mins)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
     if (e.target.matches('[data-method]')) {
@@ -681,7 +696,7 @@ function renderEditor(ctx, client, s) {
       if (!m.load && last.top.kg) m.load = `${last.top.kg} kg`;
       persist(); draw(); return toast('Filled in last session\'s weights');
     }
-    if (t.hasAttribute('data-add-cardio')) { w.main.push({ type: 'cardio', machine: '', mins: 10, level: '' }); persist(); return draw(); }
+    if (t.hasAttribute('data-add-cardio')) { const m = { type: 'cardio', machine: '', mins: 15, method: 'steady', finisher: w.main.some(x => x.ex), level: '' }; planCardio(m, store.getClient(client.id), s.date, !!w.deload); w.main.push(m); persist(); return draw(); }
     if (t.dataset.addSlot) { const l = t.dataset.addSlot; w[l].push(l === 'dynamic' ? { ex: '', reps: '10 each side' } : { ex: '', hold: '15 s' }); persist(); return draw(); }
     if (t.dataset.suggest) { suggest(t.dataset.suggest); persist(); draw(); return toast('Suggested from the muscles in the main workout'); }
     if (t.hasAttribute('data-complete')) return complete();

@@ -8,6 +8,7 @@ import { clientLevel, goalPlan, heavyEligible } from './methods.js';
 import { itemMinutes } from './timing.js';
 import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
 import { ageFrom } from '../ui.js';
+import { cardioWeek, cardioSession, CARDIO_BY_ID } from './cardio.js';
 import { sportProfile, preventionFor, powerSlot, SPEED, athleticDose, matchWeekDays, WEEKDAYS, COMP } from './sport.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -254,11 +255,11 @@ export function buildProgramme(client) {
   if (ptWhere !== 'Gym' && pt) why.push(`Sessions with you at ${ptWhere === 'Their home' ? 'their home' : ptWhere.toLowerCase()}: exercises use the kit you can bring (dumbbells, kettlebell, bands).`);
 
   // 4. Cardio days (the days left over) and finishers on strength days.
-  const cardioHow = seated ? 'Arm crank or wheelchair pushing: steady, able to talk (RPE 4–6)'
-    : move || gentle || R.noFatLoss ? 'Brisk walk, bike or cross-trainer: comfortably breathless, able to talk (RPE 4–6)'
-    : R.bmi != null && R.bmi >= 40 ? 'Low impact and steady: bike, cross-trainer, pool or walking (RPE 4–6); build the minutes before adding intervals'
-    : goal === 'fatloss' || goal === 'fitness' ? 'Alternate steady (RPE 5–6) and intervals (e.g. 30 s hard, 90 s easy)'
-    : 'Steady (zone 2): able to talk in short sentences, RPE 5–6';
+  // How they do cardio (the kit); the structure (steady, fartlek, intervals...) is chosen per session below.
+  const cardioKit = seated ? 'Arm crank or wheelchair pushing.'
+    : move || gentle || R.noFatLoss ? 'Brisk walk, bike or cross-trainer.'
+    : R.bmi != null && R.bmi >= 40 ? 'Low impact: bike, cross-trainer, pool or walking; build the minutes before adding intervals.'
+    : '';
   const F = frame(L, gentle, hyper);
   const finisherMins = L <= 30 ? 10 : L <= 45 ? 15 : 20;
   const cardioDayMins = Math.min(30, L - F.warm - F.cool);
@@ -419,7 +420,7 @@ export function buildProgramme(client) {
   const out = workouts.map(w => {
     const groups = [];
     for (const it of w.items) { const g = groups.at(-1)?.name === it.group ? groups.at(-1) : (groups.push({ name: it.group, items: [] }), groups.at(-1)); const { group, swapped, ...rest } = it; g.items.push(rest); }
-    return { name: w.name, groups, withYou: w.withYou, solo: w.solo, cbm: w.cbm, ...(w.zone ? { zone: w.zone, note: w.zone === 'heavy' ? 'Heavier day: 6–8 reps on main lifts' : 'Lighter day: 10–15 reps, different exercises' } : {}), ...(w.when ? { note: w.when } : {}), ...(w.cardioMins ? { cardio: { mins: w.cardioMins, how: cardioHow } } : {}), est: Math.round(F.warm + F.cool + w.used + (w.cbm.core + w.cbm.balance + w.cbm.mobility) * CBM_MIN + w.cardioMins) };
+    return { name: w.name, groups, withYou: w.withYou, solo: w.solo, cbm: w.cbm, ...(w.zone ? { zone: w.zone, note: w.zone === 'heavy' ? 'Heavier day: 6–8 reps on main lifts' : 'Lighter day: 10–15 reps, different exercises' } : {}), ...(w.when ? { note: w.when } : {}), ...(w.cardioMins ? { cardio: { mins: w.cardioMins, finisher: true } } : {}), est: Math.round(F.warm + F.cool + w.used + (w.cbm.core + w.cbm.balance + w.cbm.mobility) * CBM_MIN + w.cardioMins) };
   });
   for (let k = 0; k < extra; k++) {
     const withYou = S + k < pt;
@@ -431,12 +432,16 @@ export function buildProgramme(client) {
       continue;
     }
     out.push({ name: isCardio ? (cardioDays > 1 ? `Cardio ${k + 1}` : 'Cardio') : (extra - cardioDays > 1 ? `Active recovery ${k - cardioDays + 1}` : 'Active recovery'), groups: [], cardioDay: true, withYou, solo: !withYou,
-      cardio: { mins: isCardio ? cardioDayMins : 20, how: isCardio ? cardioHow : 'Easy walk, swim or bike, plus mobility (RPE 3–4)' }, cbm: { core: 1, balance: move ? 1 : 0, mobility: seated || hyper ? (hyper ? 0 : 1) : 2 } });
+      cardio: isCardio ? { mins: cardioDayMins } : { mins: 20, method: 'recovery', how: 'Easy walk, swim or bike, plus mobility (RPE 2–3)' }, cbm: { core: 1, balance: move ? 1 : 0, mobility: seated || hyper ? (hyper ? 0 : 1) : 2 } });
   }
+  // Choose each cardio session's structure for the week: mostly easy, one or two harder sessions.
+  const slots = [...out.filter(w => w.cardioDay && w.cardio && !w.cardio.method && !w.sportDay && !youngAge), ...out.filter(w => !w.cardioDay && w.cardio)];
+  const methods = cardioWeek(client, slots.map(w => ({ kind: w.cardioDay ? 'day' : 'finisher', mins: w.cardio.mins })), goal);
+  slots.forEach((w, i) => { w.cardio.method = methods[i]; w.cardio.how = cardioSession(methods[i], w.cardio.mins, { finisher: !w.cardioDay }).summary; if (cardioKit) w.cardio.kit = cardioKit; });
   // Cardio actually scheduled, and the rest as walks on other days.
   const finishers = out.filter(w => !w.cardioDay && w.cardio).length;
   const scheduled = cardioDays + finishers, short = cardioN - scheduled;
-  if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${[cardioDays ? `${cardioDays} cardio day${cardioDays === 1 ? '' : 's'} (${cardioDayMins} min)` : '', finishers ? `${finishers} × ${finisherMins} min after strength` : '', short > 0 ? `plus ${short} × 20–30 min brisk walk${short === 1 ? '' : 's'} on other days` : ''].filter(Boolean).join(', ')}.`);
+  if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${[cardioDays ? `${cardioDays} cardio day${cardioDays === 1 ? '' : 's'} (${cardioDayMins} min)` : '', finishers ? `${finishers} × ${finisherMins} min after strength` : '', short > 0 ? `plus ${short} × 20–30 min brisk walk${short === 1 ? '' : 's'} on other days` : ''].filter(Boolean).join(', ')}.${methods.length ? ` ${cardioMix(methods, level === 'beginner')}` : ''}${cardioKit ? ` ${cardioKit}` : ''}`);
   if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to fit ${L} minutes`);
   if (move) why.push('Also aim for a daily walk: about 150 minutes of moderate activity a week in total.');
   if (hyper) why.push('Hypermobility: mobility work replaced by control through the range (slow lowering, end-range holds, balance); no static stretching.');
@@ -480,4 +485,12 @@ export function refreshProgramme(client) {
   const changes = p ? Object.keys(LABEL).filter(k => show(was[k]) !== show(r.inputs[k])).map(k => `${LABEL[k]} ${show(was[k])} → ${show(r.inputs[k])}`) : [];
   const keep = p && p.routine.template === r.template && p.routine.workouts.length === r.workouts.length;
   return { routine: r, auto: true, key, assigned: keep ? p.assigned : now, startIndex: 0, updated: now, change: p ? (changes.length ? `Updated: ${changes.join('; ')}.` : 'Updated for changes in health or exercise choices.') : null };
+}
+
+/** One line on the week's cardio mix, e.g. "Mostly easy (steady state, fartlek); 1 harder session (long intervals)." */
+function cardioMix(ids, beginner) {
+  const name = id => CARDIO_BY_ID[id].name.replace(/ \(.*\)$/, '').toLowerCase();
+  const easy = [...new Set(ids.filter(id => !CARDIO_BY_ID[id].hard).map(name))], hard = ids.filter(id => CARDIO_BY_ID[id].hard);
+  return hard.length ? `${easy.length ? `Mostly easy (${easy.join(', ')}); ` : ''}${hard.length} harder session${hard.length > 1 ? 's' : ''} (${[...new Set(hard.map(name))].join(', ')}) a week, rotated each block.`
+    : `All easy to moderate (${easy.join(', ')})${beginner ? ': build the base before harder intervals' : ': their health screen keeps cardio at a conversational effort'}.`;
 }

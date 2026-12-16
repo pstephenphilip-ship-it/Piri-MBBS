@@ -7,6 +7,7 @@ import { ROUTINES, routineExerciseIds } from '../data/routines.js';
 import { EXERCISES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT } from '../data/methods.js';
+import { CARDIO_METHODS, cardioSession } from '../data/cardio.js';
 import { esc, h, toast, chevron, confirmButton } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -141,12 +142,23 @@ function renderMethods(ctx, openId) {
     ${m.failure ? '<p class="muted small">Takes sets to failure: not for clients with high blood pressure, heart conditions, pregnancy or under 18s.</p>' : m.fatiguing ? '<p class="muted small">Very fatiguing: experienced clients only, and sparingly.</p>' : ''}
     ${m.id === 'complex' ? '<p class="muted small">Involves jumping or explosive work: not for pregnancy, osteoporosis, joint replacements or knee problems.</p>' : ''}</div>
   </details>`;
+  const cardioCard = m => { const ex = cardioSession(m.id, m.id === 'long' ? 45 : 30); return `<details class="method-card" id="m-c-${m.id}" ${'c-' + m.id === openId ? 'open' : ''}>
+    <summary><div class="grow"><div class="title">${esc(m.name)}</div><div class="sub">${esc(m.what)}</div></div><span class="tag">${esc(LEVEL_LABEL[m.level] || m.level)}</span></summary>
+    <div class="method-body"><p><strong>Best for:</strong> ${esc(m.bestFor)}</p>
+    <p><strong>Intensity:</strong> RPE ${esc(m.rpe)} · about ${m.hr[0]}–${m.hr[1]}% of max heart rate · ${esc(m.talk.toLowerCase())}</p>
+    <p><strong>Example (${ex.mins} min):</strong></p><ol class="cardio-steps">${ex.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
+    <p class="muted small">${esc(m.cue)}</p>
+    ${m.maximal ? '<p class="muted small">All-out: advanced clients only. Not for high blood pressure, heart conditions, diabetes, asthma, pregnancy, older adults or under 18s.</p>' : m.hard ? '<p class="muted small">Hard: intermediate and above. Not for pregnancy, heart conditions, gentle or low-capacity clients; build steady minutes first if BMI is 40+.</p>' : ''}</div>
+  </details>`; };
   const intro = { beginner: 'Safe starting points for any client.', intermediate: 'For clients with a few months of consistent training.', advanced: 'Very fatiguing: experienced clients only, and sparingly.' };
   ctx.el.append(h(`<div class="stack">
     ${libraryTabs('methods')}
     <p class="muted small">How sets, reps and exercises are arranged. Each client gets a level and recommended methods from their experience, goal, schedule and health screen (Client → Training). Pick a method on a workout to fill in sets, reps, rest and pairings.</p>
     ${LEVELS.map(l => `<section class="card"><div class="sec-head"><h3>${LEVEL_LABEL[l]}</h3><span class="meta">${intro[l]}</span></div>
       <div class="method-list">${METHODS.filter(m => m.level === l).map(card).join('')}${l === 'intermediate' ? card({ id: 'split', ...SPLIT, family: 'Programme' }) : ''}</div></section>`).join('')}
+    <section class="card" id="cardio"><div class="sec-head"><h3>Cardio</h3><span class="meta">Mostly easy, a little hard.</span></div>
+      <p class="muted small">Plans keep about 80% of cardio easy (steady state, fartlek) and add one or two harder sessions only for clients with the experience and a health screen that allows it. Interval reps build through a training block and halve in the deload week. Pick a structure on any cardio item in a workout; the steps scale to the minutes set.</p>
+      <div class="method-list">${CARDIO_METHODS.map(cardioCard).join('')}</div></section>
   </div>`));
   if (openId) ctx.el.querySelector('#m-' + openId)?.scrollIntoView({ block: 'center' });
 }

@@ -225,6 +225,16 @@ ${table(['Method', 'Description', 'Best for'], [
   ['<strong>Fartlek</strong> ("speed play")', 'Continuous exercise with unstructured changes of pace and terrain', 'Variety; field and team sports'],
   ['<strong>Circuit / cross training</strong>', 'Rotating between different machines or activities', 'Variety; reduces repetitive strain'],
 ])}
+<p>Interval training covers several distinct structures, from gentle to all-out:</p>
+${table(['Structure', 'Typical session', 'Who it suits'], [
+  ['<strong>Easy intervals</strong> (walk–jog)', '4–8 × 1 min brisk / 2 min easy', 'Beginners moving on from steady cardio'],
+  ['<strong>Tempo / threshold</strong>', '2–3 blocks of 5–12 min at a comfortably hard pace (RPE 7), short easy gaps', 'Endurance and fitness goals; raises the pace that can be held for a long time'],
+  ['<strong>Long (aerobic) intervals</strong>', '3–6 × 3 min hard (RPE 8) / about 2–3 min easy', 'Raising VO₂ max: the most useful interval for most fit clients'],
+  ['<strong>Pyramid</strong>', 'Work periods that climb and drop (1-2-3-2-1 min), equal time easy', 'Variety within interval training'],
+  ['<strong>Short intervals (HIIT)</strong>', '6–12 × 30 s hard / 60–90 s easy', 'Time-efficient fitness and fat loss; team and racket sports'],
+  ['<strong>Sprint intervals / Tabata-style</strong>', '4–8 × 20–30 s all-out with long recoveries, or 8 × 20 s on / 10 s off', 'Fit, experienced clients only; on a bike, rower or hill, not a treadmill'],
+])}
+<p><strong>Balancing the week:</strong> most cardio (about four sessions in five) should be easy enough to talk in sentences, with one or two harder sessions only once the client has a base and their screen allows it. Build interval sessions by adding reps through a training block, and cut them back in a deload week. The Methods tab shows every structure, and the session planner lays each one out to fit the minutes available.</p>
 
 <h3>Monitoring intensity</h3>
 <p><strong>Heart rate</strong></p>
