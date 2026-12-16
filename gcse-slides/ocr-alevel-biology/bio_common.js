@@ -108,7 +108,36 @@ function draw(D) {
     const x0 = o.x || 4.35, y0 = o.y || 1.7, dy = o.dy || 0.4, w = o.w || 1.8;
     items.forEach(([x, y, t], i) => { const ly = y0 + i * dy; line(s, x, y, x0 - 0.05, ly + 0.12, o.lineCol || '757575', 0.75); label(s, x0, ly, w, t, { size: o.size || 10, h: 0.25, align: 'left', color: o.color || C.ink }); });
   }
-  return { ball, whereFits, ellipse, arcPts, wave, mito, chloroplast, labelsRight };
+  // ---------- molecular ring structures (Haworth projections) ----------
+  // type: 'alpha' | 'beta' glucose (hexose) or 'ribose' (pentose). k = scale. Returns anchor points for linking.
+  function haworth(s, cx, cy, type, o = {}) {
+    const k = o.k || 1, sz = o.size || 10, col = C.ink, RED = 'C62828';
+    const P = type === 'ribose'
+      ? { O: [0, -0.38], C1: [0.55, -0.05], C2: [0.33, 0.38], C3: [-0.33, 0.38], C4: [-0.55, -0.05] }
+      : { C5: [-0.38, -0.32], O: [0.38, -0.32], C1: [0.78, 0], C2: [0.42, 0.36], C3: [-0.42, 0.36], C4: [-0.78, 0] };
+    const pt = n => [cx + P[n][0] * k, cy + P[n][1] * k];
+    const ring = type === 'ribose' ? ['O', 'C1', 'C2', 'C3', 'C4'] : ['C5', 'O', 'C1', 'C2', 'C3', 'C4'];
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], [x1, y1] = pt(a), [x2, y2] = pt(b), front = P[a][1] > 0.1 && P[b][1] > 0.1; line(s, x1, y1, x2, y2, col, front ? 3.5 : 1.75); });
+    const [ox, oy] = pt('O'); ball(s, ox, oy, 0.11 * Math.max(0.8, k), 'FFFFFF', 'FFFFFF', 0.5); label(s, ox - 0.13, oy - 0.14, 0.26, '**O**', { size: sz, h: 0.26, color: RED });
+    const sub = (n, up, txt, c2) => { const [x, y] = pt(n), d = 0.32 * k * (up ? -1 : 1); line(s, x, y, x, y + d, col, 1.25); label(s, x - 0.35, y + d + (up ? -0.24 : 0), 0.7, `**${txt}**`, { size: sz - 1, h: 0.24, color: c2 || (txt.includes('O') ? RED : col) }); };
+    const out = {};
+    if (type === 'ribose') {
+      sub('C1', true, 'OH'); sub('C1', false, 'H'); sub('C2', false, 'OH'); sub('C3', false, 'OH');
+      const [x4, y4] = pt('C4'); line(s, x4, y4, x4, y4 - 0.3 * k, col, 1.25); label(s, x4 - 0.4, y4 - 0.3 * k - 0.24, 0.8, '**CH₂OH**', { size: sz - 1, h: 0.24, color: RED });
+    } else {
+      const alpha = type === 'alpha';
+      if (!o.noC1) { sub('C1', !alpha, 'OH'); sub('C1', alpha, 'H'); }
+      sub('C2', false, 'OH'); sub('C2', true, 'H'); sub('C3', true, 'OH'); sub('C3', false, 'H');
+      if (!o.noC4) { sub('C4', false, 'OH'); } sub('C4', true, 'H');
+      const [x5, y5] = pt('C5'); line(s, x5, y5, x5, y5 - 0.3 * k, col, 1.25); label(s, x5 - 0.4, y5 - 0.3 * k - 0.24, 0.8, '**CH₂OH**', { size: sz - 1, h: 0.24, color: RED });
+      if (o.numbers) [['C1', 0.1, 0], ['C4', -0.22, 0]].forEach(([n, dx, dy]) => { const [x, y] = pt(n); label(s, x + dx - 0.05, y + dy - 0.1, 0.2, n.slice(1), { size: 8, h: 0.2, color: C.grey }); });
+    }
+    Object.keys(P).forEach(n => { out[n] = pt(n); });
+    return out;
+  }
+  // chain of beads with optional branches: units = [[x, y]], col
+  function beads(s, pts, col, r = 0.07) { pts.forEach(([x, y], i) => { if (i) line(s, pts[i - 1][0], pts[i - 1][1], x, y, col, 1.25); }); pts.forEach(([x, y]) => ball(s, x, y, r, 'FFFFFF', col, 1.5)); }
+  return { ball, whereFits, ellipse, arcPts, wave, mito, chloroplast, labelsRight, haworth, beads };
 }
 
 // self-checks

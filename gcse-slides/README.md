@@ -122,3 +122,4 @@ Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_templ
 |---|---|
 | 2.1.1 A | Cell structure A, microscopy: light, TEM, SEM and confocal microscopes, magnification vs resolution, I = A × M with units, scale bars, eyepiece graticule calibration, slides, staining, scientific drawings (PAG 1) |
 | 2.1.1 B | Cell structure B, organelles: animal and plant cell ultrastructure diagrams, organelle functions by membrane number, mitochondria and chloroplasts, the secretory pathway, cytoskeleton, prokaryotic cells, prokaryote vs eukaryote, micrograph sizes |
+| 2.1.2 A | Biological molecules A, water, carbohydrates, lipids: hydrogen bonding diagram, properties of water with heat calculations, α/β-glucose and ribose rings, glycosidic bonds, starch/glycogen/cellulose chains, triglycerides with balanced esterification, phospholipid bilayer, cholesterol |
