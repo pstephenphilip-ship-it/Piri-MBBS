@@ -84,6 +84,15 @@ export function hrTarget(client, method) {
   return { max, lo, hi, text: `${lo}–${hi} bpm (${method.hr[0]}–${method.hr[1]}% of an estimated max of ${max})` };
 }
 
+/** Low-impact kit note when running isn't advised yet (pregnancy, after birth until cleared), or ''. */
+export function impactNote(client) {
+  if (!client) return '';
+  const R = riskProfile(client);
+  if (R.ids.includes('postnatal') && !R.postnatalOk) return 'Low impact only: walking, bike, cross-trainer or swimming (once bleeding has stopped). No running until 12+ weeks after birth with a pelvic health check.';
+  if (R.ids.includes('pregnant')) return 'Low impact: walking, bike, cross-trainer or swimming. Running only if they ran regularly before pregnancy and it stays comfortable.';
+  return '';
+}
+
 /** Why a method isn't advised for this client, or ''. */
 export function cardioNotAdvised(method, client) {
   if (!client) return '';
@@ -92,6 +101,8 @@ export function cardioNotAdvised(method, client) {
   if (LV.indexOf(method.level) > LV.indexOf(level)) return `Needs ${method.level} experience`;
   const bp = num(latestAssessment(client)?.values?.bpSys);
   if (method.maximal && (has('hypertension', 'heart', 'diabetes1', 'diabetes2', 'asthma', 'older', 'young') || (bp && bp >= 140))) return 'All-out efforts are not advised with their health screen or age';
+  // Conditions outside Level 3 scope: steady cardio only; anything harder is for their healthcare team to advise.
+  if (!method.steady && R.referral.length) return `${R.referral.join(', ')}: steady cardio only unless their healthcare team advises otherwise`;
   if (method.hard && (has('pregnant', 'heart') || R.gentle.length || R.noFatLoss)) return R.noFatLoss ? 'Eating disorder or underweight: steady cardio only' : 'Keep cardio at a moderate, conversational effort';
   if (method.hard && R.bmi != null && R.bmi >= 40) return 'Build steady minutes first (BMI 40+)';
   if (method.hard && has('hypertension') && method.id !== 'tempo') return 'High blood pressure: hard work kept to tempo (RPE 7)';

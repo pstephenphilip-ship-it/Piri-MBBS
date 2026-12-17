@@ -20,7 +20,7 @@ import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
-import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio } from '../data/cardio.js';
+import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio, impactNote } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -329,7 +329,7 @@ function renderEditor(ctx, client, s) {
       const c = store.getClient(client.id), cm = CARDIO_BY_ID[m.method], hr = cm ? hrTarget(c, cm) : null;
       const opts = CARDIO_METHODS.map(x => { const why = cardioNotAdvised(x, c); return `<option value="${x.id}" ${x.id === m.method ? 'selected' : ''} ${why && x.id !== m.method ? 'disabled' : ''}>${esc(x.name)}${why ? ` (${esc(why)})` : ''}</option>`; }).join('');
       return `<label class="field"><span>Structure</span><select data-k="workout.main.${i}.method"><option value="">Your own (type it above)</option>${opts}</select></label>
-        ${m.kit ? `<p class="muted small">${esc(m.kit)}</p>` : ''}
+        ${m.kit || impactNote(c) ? `<p class="muted small">${esc(m.kit || impactNote(c))}</p>` : ''}
         ${cm && m.steps?.length ? `<ol class="cardio-steps">${m.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
         <p class="muted small">Intensity: RPE ${esc(cm.rpe)} · talk test: ${esc(cm.talk.toLowerCase())}${hr?.text ? ` · about ${esc(hr.text)}` : ''}${hr?.note ? ` · ${esc(hr.note)}` : ''}</p>
         <p class="muted small">${esc(cm.cue)}</p>` : ''}`;

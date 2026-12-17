@@ -109,6 +109,11 @@ export function screening(client) {
   if (v.clearance === 'Obtained with restrictions') alerts.push({ level: 'caution', text: 'Cleared with restrictions: see the health details.' });
   if (conds.includes('postnatal') && v.check === 'Not yet') alerts.push({ level: 'refer', text: 'Postnatal check (6–8 weeks) not done yet: gentle activity only.' });
   if (conds.includes('postnatal') && v.pelvic && v.pelvic !== 'None') alerts.push({ level: 'caution', text: 'Pelvic floor symptoms: no high impact; follow pelvic health physio advice.' });
+  // Return to running after birth: a referral and a recorded check, not a protocol the app writes.
+  if (conds.includes('postnatal') && !riskProfile(client).postnatalOk) {
+    const runner = /run|marathon|triathlon|athletics|hyrox|parkrun/i.test(client.lifestyle?.values?.sport || '');
+    alerts.push({ level: runner ? 'refer' : 'caution', text: `After birth: no running or jumping yet (it needs 12+ weeks, the postnatal check cleared and no pelvic floor symptoms). Return to running is usually from about 12 weeks after a pelvic health check${runner ? ': refer to a pelvic health physio and record the outcome on the health page before running is planned' : ''}.` });
+  }
   if (conds.includes('pregnant') && +v.weeks >= 16) alerts.push({ level: 'caution', text: `${v.weeks} weeks pregnant: avoid lying flat on the back for long.` });
 
   const conditions = conditionIds(client).map(id => CONDITION_BY_ID[id]);
@@ -132,6 +137,10 @@ export function screening(client) {
   if (P.pregnantWeeks >= 16) rule(SUPINE_LONG, `${P.pregnantWeeks} weeks pregnant: lying on the back`);
   if (P.pregnantWeeks >= 13) rule(['bent-over-row', 'deadlift'], 'Pregnant: bent-over position; use a chest-supported or seated row');
   if (P.pgp) rule(SPLIT_STANCE, 'Pelvic girdle pain: split-stance, single-leg or wide-stance');
+  // Impact: no jumping, bounding or sprinting in pregnancy, after birth until cleared, or with knee pain.
+  if (conds.includes('pregnant')) rule(JUMPS, 'Pregnant: jumping, bounding and sprinting');
+  if (conds.includes('postnatal') && !P.postnatalOk) rule(JUMPS, 'After birth (under 12 weeks, check not cleared or pelvic floor symptoms): jumping, bounding and sprinting');
+  if (conds.includes('knee')) rule(JUMPS, 'Knee pain: jumping and fast landings');
   if (P.fallsRisk) {
     rule(REACTIVE, 'Falls risk: reactive, jumping or fast stepping');
     if (P.aid) rule(['farmer-carry', 'suitcase-carry'], `Uses a ${P.aid.toLowerCase()}: hands must stay free`);

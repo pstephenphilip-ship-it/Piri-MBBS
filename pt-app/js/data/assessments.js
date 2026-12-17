@@ -118,8 +118,15 @@ export const TESTS = [
       { id: 'rockTime', label: 'Walk time', unit: 'min', step: 0.1, showIf: v => v.aeroTest !== 'Cooper 12-minute run' },
       { id: 'rockHR', label: 'HR at finish', unit: 'bpm', showIf: v => v.aeroTest !== 'Cooper 12-minute run' },
       { id: 'cooperM', label: 'Distance', unit: 'm', showIf: v => v.aeroTest === 'Cooper 12-minute run' }],
-    careful: { heart: 'Cardiac history: use RPE and stop at any symptoms; a maximal test needs clearance.', betablockers: 'Heart-rate medication makes the Rockport estimate unreliable: use the Cooper distance or RPE.', asthma: 'Have the reliever inhaler to hand.' },
-    not: { pregnant: 'No maximal tests in pregnancy: use the talk test instead.' },
+    careful: { asthma: 'Have the reliever inhaler to hand.', postnatal: 'Use the Rockport walk: no running test until they are cleared to return to running.', knee: 'Use the Rockport walk, not the Cooper run.', older: 'Use the Rockport walk, not the Cooper run.', hypertension: 'Use the Rockport walk, not the Cooper run.', diabetes1: 'Use the Rockport walk, not the Cooper run.', diabetes2: 'Use the Rockport walk, not the Cooper run.' },
+    not: {
+      pregnant: 'No maximal tests in pregnancy: use the talk test instead.',
+      heart: 'Heart condition: no fitness test that pushes the heart rate up. Use the 6-minute walk, or record the result of any exercise test their cardiac team did.',
+      betablockers: 'Heart-rate medication makes this test unreliable: use the 6-minute walk and RPE instead.',
+      longcovid: 'Long COVID: use the 6-minute walk at a comfortable pace, not a maximal test.',
+      copd: 'Lung condition: use the 6-minute walk, not a maximal test, or record the result their respiratory team gave.',
+      recentinjury: 'Recent injury: wait until it has recovered before a running or fast-walking test.',
+    },
     result: (v, c) => {
       if (v.aeroTest === 'Cooper 12-minute run') { const m = num(v.cooperM); return m ? r(`VO₂ max ≈ ${round((m - 504.9) / 44.73)} ml/kg/min`, 'ok') : null; }
       const t = num(v.rockTime), hr = num(v.rockHR); if (!t || !hr) return null;
@@ -240,6 +247,9 @@ export function recommendTests(client, conditionIds = []) {
   for (const sid of client.goal?.secondary || []) extra.push(...(GOAL_BY_ID[sid]?.priority || []));
   if (age != null && age >= 65 && !priority.includes('chair')) extra.push('chair', 'balance');
   if (!priority.includes('bp')) priority.unshift('bp');
+  // Where the aerobic test isn't suitable, the 6-minute walk takes its place (unless that is set aside too).
+  const swap = id => id === 'aerobic' && Object.keys(TEST_BY_ID.aerobic.not || {}).some(c => conds.has(c)) && !Object.keys(TEST_BY_ID.sixmin.not || {}).some(c => conds.has(c)) ? ['aerobic', 'sixmin'] : [id];
+  priority = priority.flatMap(swap); extra = extra.flatMap(swap);
   priority = [...new Set(priority)].filter(id => TEST_BY_ID[id]);
   extra = [...new Set(extra)].filter(id => TEST_BY_ID[id] && !priority.includes(id));
 

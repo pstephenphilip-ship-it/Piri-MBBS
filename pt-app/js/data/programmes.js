@@ -8,7 +8,7 @@ import { clientLevel, goalPlan, heavyEligible } from './methods.js';
 import { itemMinutes } from './timing.js';
 import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
 import { ageFrom } from '../ui.js';
-import { cardioWeek, cardioSession, CARDIO_BY_ID } from './cardio.js';
+import { cardioWeek, cardioSession, CARDIO_BY_ID, impactNote } from './cardio.js';
 import { sportProfile, preventionFor, powerSlot, SPEED, athleticDose, matchWeekDays, WEEKDAYS, COMP } from './sport.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -197,6 +197,8 @@ export function buildProgramme(client) {
     : sp.endurance ? 'endurance'
     : goal === 'sport' || sp.inSeason ? 'season' : null;
   const young18 = I.age != null && I.age < 18;
+  // Athletic heavy doses don't override pregnancy, postnatal (until cleared) or gentle-plan doses.
+  const keepDose = R.ids.includes('pregnant') || (R.ids.includes('postnatal') && !R.postnatalOk) || gentle;
   // Equipment: own days from where they train; with-you days from where you meet them.
   const kit = I.where in HOME_KIT ? HOME_KIT[I.where] : null;
   const ptWhere = client.lifestyle?.values?.ptWhere || (/^Home/.test(I.where) ? 'Their home' : I.where === 'Outdoors' ? 'Outdoors' : 'Gym');
@@ -257,6 +259,7 @@ export function buildProgramme(client) {
   // 4. Cardio days (the days left over) and finishers on strength days.
   // How they do cardio (the kit); the structure (steady, fartlek, intervals...) is chosen per session below.
   const cardioKit = seated ? 'Arm crank or wheelchair pushing.'
+    : impactNote(client) ? impactNote(client)
     : move || gentle || R.noFatLoss ? 'Brisk walk, bike or cross-trainer.'
     : R.bmi != null && R.bmi >= 40 ? 'Low impact: bike, cross-trainer, pool or walking; build the minutes before adding intervals.'
     : '';
@@ -325,6 +328,7 @@ export function buildProgramme(client) {
       // Athletes: the main lifts follow the sport and season (under-18s keep their youth doses).
       const big = d.role === 'main' && heavyEligible(id);
       if (mode === 'pl' && COMP.has(id)) Object.assign(d, { role: 'comp', top: false, sets: '4', reps: '3–5', rest: '3 min', style: 'standard', note: 'Competition lift: weight set by the meet build-up' });
+      else if (keepDose) { /* pregnancy, after birth until cleared, or gentle: the goal plan's moderate doses stand */ }
       else if (mode === 'endurance' && !young18 && d.role === 'main') Object.assign(d, big && hi <= 2 ? { top: false, sets: '3', reps: '4–6', rest: '2–3 min', style: 'standard', note: 'Heavy (about 80–85% of max), 2 reps in reserve: strength without bulk' } : { top: false, sets: '2–3', reps: '6–8', rest: '2 min', style: 'standard' });
       else if (mode === 'endurance' && !young18 && d.role === 'acc') Object.assign(d, { sets: '2', reps: '8–12', rest: '60–90 s' });
       else if (mode === 'season' && sp.inSeason && (young18 || level === 'beginner') && d.role === 'main') Object.assign(d, { top: false, sets: '2', note: 'In season: 2 sets, stop well short of failure' });
@@ -442,6 +446,8 @@ export function buildProgramme(client) {
   const finishers = out.filter(w => !w.cardioDay && w.cardio).length;
   const scheduled = cardioDays + finishers, short = cardioN - scheduled;
   if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${[cardioDays ? `${cardioDays} cardio day${cardioDays === 1 ? '' : 's'} (${cardioDayMins} min)` : '', finishers ? `${finishers} × ${finisherMins} min after strength` : '', short > 0 ? `plus ${short} × 20–30 min brisk walk${short === 1 ? '' : 's'} on other days` : ''].filter(Boolean).join(', ')}.${methods.length ? ` ${cardioMix(methods, level === 'beginner')}` : ''}${cardioKit ? ` ${cardioKit}` : ''}`);
+  if (methods.length && R.referral.length) why.push(`Cardio kept steady for ${R.referral.join(', ')}: anything harder only if their healthcare team advises it${R.ids.includes('longcovid') ? '. Agree pacing with their long COVID service, and note how they feel a day or two after each session' : ''}.`);
+  if (sp && /run|marathon|triathlon|athletics|hyrox|parkrun/i.test(sp.sport) && R.ids.includes('postnatal') && !R.postnatalOk) why.push('After birth: no running yet. Return to running is usually from about 12 weeks after a pelvic health check; until then their own sessions are walking, cycling, cross-trainer or swimming. Refer to a pelvic health physio.');
   if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to fit ${L} minutes`);
   if (move) why.push('Also aim for a daily walk: about 150 minutes of moderate activity a week in total.');
   if (hyper) why.push('Hypermobility: mobility work replaced by control through the range (slow lowering, end-range holds, balance); no static stretching.');
