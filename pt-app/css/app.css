@@ -595,6 +595,10 @@ fieldset.multi legend:empty { display: none; }
 .main-item { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; background: var(--bg); }
 .mi-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mi-btns { display: flex; flex: none; }
+.cardio-log { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.cl-head { display: flex; justify-content: space-between; gap: 8px; }
+.detail-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 520px) { .detail-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cardio-steps { margin: 4px 0 2px; padding-left: 20px; display: grid; gap: 4px; font-size: .92em; }
 .cardio-steps strong { font-weight: 600; }
 .mi-actual { display: flex; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
@@ -1185,3 +1189,12 @@ body.sheet-open { overflow: hidden; }
 .lad-steps span.on { background: var(--accent); }
 .warn-t { color: var(--warn); font-weight: 600; }
 .perf-box.ladder.struggle .perf-hint { color: var(--warn); }
+
+/* Cardio progress: minutes per week */
+.cw-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.cw-col { display: grid; justify-items: center; gap: 2px; font-size: .78em; }
+.cw-bar { position: relative; width: 100%; max-width: 44px; height: 80px; background: var(--surface-2, rgba(127,127,127,.12)); border-radius: 6px; overflow: hidden; }
+.cw-bar b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent, #2f8f6b); }
+.cw-bar i { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted, #888); }
+.cw-lab { color: var(--muted, #888); white-space: nowrap; }
+.wk-cardio { display: block; }

@@ -8,7 +8,7 @@ import { clientLevel, goalPlan, heavyEligible } from './methods.js';
 import { itemMinutes } from './timing.js';
 import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
 import { ageFrom } from '../ui.js';
-import { cardioWeek, cardioSession, CARDIO_BY_ID, impactNote } from './cardio.js';
+import { cardioWeek, cardioSession, CARDIO_BY_ID, impactNote, wantsRun, cardioNotAdvised } from './cardio.js';
 import { sportProfile, preventionFor, powerSlot, SPEED, athleticDose, matchWeekDays, WEEKDAYS, COMP } from './sport.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -194,7 +194,8 @@ export function buildProgramme(client) {
   const sp = sportProfile(client);
   const mode = !sp || move || seated ? null
     : sp.kind === 'powerlifting' ? (['strength', 'sport', 'muscle'].includes(goal) ? 'pl' : null)
-    : sp.endurance ? 'endurance'
+    // Endurance athletes: only when they already train (10+ km or 2+ hours a week, or no volume recorded).
+    : sp.endurance ? (sp.plays || (sp.km == null && sp.hours == null) ? 'endurance' : null)
     : goal === 'sport' || sp.inSeason ? 'season' : null;
   const young18 = I.age != null && I.age < 18;
   // Athletic heavy doses don't override pregnancy, postnatal (until cleared) or gentle-plan doses.
@@ -440,8 +441,19 @@ export function buildProgramme(client) {
   }
   // Choose each cardio session's structure for the week: mostly easy, one or two harder sessions.
   const slots = [...out.filter(w => w.cardioDay && w.cardio && !w.cardio.method && !w.sportDay && !youngAge), ...out.filter(w => !w.cardioDay && w.cardio)];
-  const methods = cardioWeek(client, slots.map(w => ({ kind: w.cardioDay ? 'day' : 'finisher', mins: w.cardio.mins })), goal);
-  slots.forEach((w, i) => { w.cardio.method = methods[i]; w.cardio.how = cardioSession(methods[i], w.cardio.mins, { finisher: !w.cardioDay }).summary; if (cardioKit) w.cardio.kit = cardioKit; });
+  const runner = wantsRun(client, sp);
+  const methods = cardioWeek(client, slots.map(w => ({ kind: w.cardioDay ? 'day' : 'finisher', mins: w.cardio.mins })), goal, { run: runner });
+  slots.forEach((w, i) => {
+    w.cardio.method = methods[i];
+    const plan = cardioSession(methods[i], w.cardio.mins, { finisher: !w.cardioDay });
+    w.cardio.how = methods[i] === 'run-walk' ? 'Run–walk ladder: the stage is set from their last sessions' : plan.summary;
+    if (methods[i] === 'run-walk' && w.cardioDay) w.cardio.mins = Math.max(w.cardio.mins, plan.mins);
+    if (cardioKit) w.cardio.kit = cardioKit;
+  });
+  if (runner && !mode && sp?.endurance) why.push(`${sp.sport} at ${sp.km != null ? `${sp.km} km` : `${sp.hours} h`} a week: treated as building up to running rather than as an established runner, so cardio is planned here and there is no runner's strength plan yet.`);
+  if (runner && methods.includes('run-walk')) why.push('Building up to running: run–walk sessions that move up a stage after 2 comfortable sessions (RPE 6 or less, no pain), towards 30 minutes of continuous running.');
+  else if (runner && !cardioNotAdvised(CARDIO_BY_ID['run-walk'], client)) why.push('Building up to running: no cardio day in this plan, so add run–walk sessions on 2–3 other days (plan them as a workout with a cardio item so the stage moves up as they log them).');
+  else if (runner) { const why2 = cardioNotAdvised(CARDIO_BY_ID['run-walk'], client); if (why2) why.push(`Running goal noted, but no run–walk yet: ${why2.charAt(0).toLowerCase() + why2.slice(1)}.`); }
   // Cardio actually scheduled, and the rest as walks on other days.
   const finishers = out.filter(w => !w.cardioDay && w.cardio).length;
   const scheduled = cardioDays + finishers, short = cardioN - scheduled;

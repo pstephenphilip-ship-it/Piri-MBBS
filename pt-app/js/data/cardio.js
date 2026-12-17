@@ -3,7 +3,7 @@
 // estimated heart rate) and who it suits. Used by the automatic programme and the session planner.
 import { riskProfile, latestAssessment } from './screening.js';
 import { clientLevel } from './methods.js';
-import { blockInfo } from './weekly.js';
+import { blockInfo, addDays } from './weekly.js';
 import { ageFrom } from '../ui.js';
 
 const LV = ['beginner', 'intermediate', 'advanced'];
@@ -67,12 +67,92 @@ export const CARDIO_METHODS = [
     bestFor: 'Short, very hard finisher for fit, experienced clients.', warm: 8, cool: 4, min: 15,
     work: 20, rest: 10, reps: [8, 8], blocks: [1, 2],
     cue: 'Use a bike, air bike or rower. Expect the last rounds to be slower; stop if form breaks down.' },
+  { id: 'run-walk', name: 'Run–walk ladder', family: 'Running', level: 'beginner', hard: false, impact: true,
+    what: 'Short runs with walking breaks that lengthen stage by stage until they run 30 minutes without stopping (about 5 km for many people).', rpe: '5–6 running, 2–3 walking', hr: [65, 80], talk: 'Short sentences while running',
+    bestFor: 'New and returning runners; anyone whose goal is to run 5 km or a parkrun.', warm: 5, cool: 3, min: 20,
+    cue: 'Run slowly enough to talk in short sentences. Move up a stage after 2 comfortable sessions (RPE 6 or less, no pain); repeat a stage after a hard one (RPE 8+) or any niggle; drop back one stage after 2+ weeks off.' },
   { id: 'machine-circuit', name: 'Cardio machine circuit', family: 'Mixed pace', level: 'beginner', hard: false,
     what: 'Rotating through 3–4 machines at a steady effort (cross training).', rpe: '5–6', hr: [65, 75], talk: 'Can talk in sentences',
     bestFor: 'Variety, spreading the load across different joints, clients who get bored.', warm: 3, cool: 3, min: 20, steady: true,
     cue: 'Same effort on each machine; change machines every 5–8 minutes.' },
 ];
 export const CARDIO_BY_ID = Object.fromEntries(CARDIO_METHODS.map(m => [m.id, m]));
+
+/** Run–walk stages: run and walk in seconds, reps; walk 0 = continuous. */
+export const RUN_WALK = [
+  { run: 60, walk: 120, reps: 6 }, { run: 60, walk: 90, reps: 8 }, { run: 120, walk: 120, reps: 5 }, { run: 180, walk: 90, reps: 5 },
+  { run: 300, walk: 90, reps: 4 }, { run: 480, walk: 60, reps: 3 }, { run: 600, walk: 60, reps: 3 }, { run: 720, walk: 60, reps: 2 },
+  { run: 900, walk: 0, reps: 1 }, { run: 1200, walk: 0, reps: 1 }, { run: 1500, walk: 0, reps: 1 }, { run: 1800, walk: 0, reps: 1 },
+];
+const stageMins = st => Math.round((st.reps * (st.run + st.walk) - st.walk) / 60);
+export const stageText = (n, st = RUN_WALK[n - 1]) => st.walk ? `${st.reps} × ${fmt(st.run)} run / ${fmt(st.walk)} walk` : `${fmt(st.run)} continuous run`;
+
+/* ---------- Logged cardio ---------- */
+const RUN_MACHINES = /treadmill|jog|run/i;
+/**
+ * Every logged cardio item, newest first: { date, sessionId, method, machine, mins, km, hr, rpe, pain, stage, run, pace }.
+ * An item counts when it was ticked done or has a time, distance or RPE recorded.
+ */
+export function cardioEntries(client, { before } = {}) {
+  const out = [];
+  for (const s of client.sessions || []) {
+    if (s.kind !== 'workout' || !s.date || (before && s.date >= before)) continue;
+    for (const m of s.workout?.main || []) {
+      if (m.type !== 'cardio') continue;
+      const r = m.res || {}, mins = num(r.mins), km = num(r.km), rpe = num(r.rpe);
+      if (!(m.done || mins || km || rpe)) continue;
+      const time = mins ?? (m.done ? num(m.mins) : null);
+      const run = m.method === 'run-walk' || RUN_MACHINES.test(m.machine || '');
+      out.push({ date: s.date, sessionId: s.id, method: m.method || '', machine: m.machine || '', mins: time, km, hr: num(r.hr), rpe, pain: !!r.pain,
+        stage: m.method === 'run-walk' ? num(m.stage) : null, run, pace: time && km ? time / km : null, done: !!m.done || s.status === 'Completed' || !!mins });
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+export const fmtPace = p => p ? `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, '0')} /km` : '';
+
+const addDaysYmd = addDays;
+/** Totals for logged cardio between two dates (from inclusive, to exclusive). */
+export function cardioTotals(entries, from, to) {
+  const xs = entries.filter(e => e.date >= from && e.date < to);
+  const sum = f => xs.reduce((t, e) => t + (f(e) || 0), 0);
+  return { n: xs.length, mins: Math.round(sum(e => e.mins)), km: +sum(e => e.km).toFixed(1), runKm: +sum(e => e.run ? e.km : 0).toFixed(1), runMins: Math.round(sum(e => e.run ? e.mins : 0)) };
+}
+
+/**
+ * General load-management prompts (not a diagnosis): running this week well above the previous fortnight,
+ * or the first sessions back after 2+ weeks off. `monday` = start of the week looked at.
+ */
+export function cardioLoadFlags(client, monday) {
+  const all = cardioEntries(client), flags = [];
+  const wk = cardioTotals(all, monday, addDaysYmd(monday, 7)), prev = cardioTotals(all, addDaysYmd(monday, -14), monday);
+  const prevAvg = prev.runKm / 2, prevMinsAvg = prev.runMins / 2;
+  if (prevAvg > 0 && wk.runKm >= prevAvg * 1.3 && wk.runKm - prevAvg >= 3) flags.push(`Running is up to ${wk.runKm} km this week from about ${+prevAvg.toFixed(1)} km a week over the previous fortnight: build up gradually`);
+  else if (!wk.runKm && prevMinsAvg > 0 && wk.runMins >= prevMinsAvg * 1.3 && wk.runMins - prevMinsAvg >= 20) flags.push(`Running time is up to ${wk.runMins} min this week from about ${Math.round(prevMinsAvg)} min a week: build up gradually`);
+  const thisWeek = all.filter(e => e.run && e.date >= monday && e.date < addDaysYmd(monday, 7));
+  const earlier = all.find(e => e.run && e.date < monday);
+  if (thisWeek.length && earlier && (new Date(thisWeek.at(-1).date) - new Date(earlier.date)) / 864e5 >= 14) flags.push('First runs after 2+ weeks off: start a little below where they left off and build back over a couple of weeks');
+  if (all.some(e => e.pain && e.date >= addDaysYmd(monday, -7) && e.date < addDaysYmd(monday, 7))) flags.push('A niggle was logged recently: keep sessions easy, and refer to a physio if it persists or changes how they move');
+  return flags;
+}
+
+/**
+ * The run–walk stage for a session on `date`, from earlier logged run–walk sessions:
+ * up a stage after 2 completed sessions at the current stage with RPE 6 or less and no niggle;
+ * repeat after RPE 8+ or a niggle; back one stage after 2+ weeks off. Returns { stage, why }.
+ */
+export function runWalkStage(client, date) {
+  const xs = cardioEntries(client, { before: date }).filter(e => e.method === 'run-walk' && e.stage);
+  if (!xs.length) return { stage: 1, why: 'First run–walk session: stage 1' };
+  const last = xs[0], cur = last.stage;
+  const gap = (Date.parse(date) - Date.parse(last.date)) / 864e5;
+  if (gap >= 14) return { stage: Math.max(1, cur - 1), why: `${Math.round(gap / 7)} weeks since the last run: back one stage` };
+  if (last.pain) return { stage: cur, why: 'A niggle was logged last time: repeat the stage (refer to a physio if it persists)' };
+  if (last.rpe >= 8) return { stage: cur, why: `Last session felt hard (RPE ${last.rpe}): repeat the stage` };
+  const atCur = xs.filter(e => e.stage === cur), easy = e => e.done && (e.rpe == null || e.rpe <= 6) && !e.pain;
+  if (atCur.length >= 2 && easy(atCur[0]) && easy(atCur[1])) return cur >= RUN_WALK.length ? { stage: cur, why: 'Top of the ladder: 30 minutes continuous. Keep it easy, or build time slowly' } : { stage: cur + 1, why: `2 comfortable sessions at stage ${cur}: move up` };
+  return { stage: cur, why: `Stage ${cur}: ${atCur.length === 1 ? 'one more comfortable session to move up' : 'repeat until 2 sessions feel comfortable'}` };
+}
 
 /** Estimated maximum heart rate (Tanaka: 208 − 0.7 × age) and a bpm range for a method, or null when heart rate isn't a good guide. */
 export function hrTarget(client, method) {
@@ -101,6 +181,16 @@ export function cardioNotAdvised(method, client) {
   if (LV.indexOf(method.level) > LV.indexOf(level)) return `Needs ${method.level} experience`;
   const bp = num(latestAssessment(client)?.values?.bpSys);
   if (method.maximal && (has('hypertension', 'heart', 'diabetes1', 'diabetes2', 'asthma', 'older', 'young') || (bp && bp >= 140))) return 'All-out efforts are not advised with their health screen or age';
+  if (method.impact) {
+    const lowImpact = R.nonAmbulant ? 'Not a running option for them'
+      : R.ids.includes('postnatal') && !R.postnatalOk ? 'After birth: no running until 12+ weeks with a pelvic health check'
+      : has('pregnant') ? 'Pregnancy is not the time to start running'
+      : has('hipreplacement', 'kneereplacement', 'knee', 'osteoarthritis') ? 'Joint replacement or knee problem: low-impact cardio instead'
+      : has('recentinjury') ? 'Recent injury: wait until it has recovered'
+      : R.fallsRisk ? 'Falls risk: walking or a bike instead'
+      : R.bmi != null && R.bmi >= 35 ? 'Build walking and low-impact minutes first (BMI 35+)' : '';
+    if (lowImpact) return lowImpact;
+  }
   // Conditions outside Level 3 scope: steady cardio only; anything harder is for their healthcare team to advise.
   if (!method.steady && R.referral.length) return `${R.referral.join(', ')}: steady cardio only unless their healthcare team advises otherwise`;
   if (method.hard && (has('pregnant', 'heart') || R.gentle.length || R.noFatLoss)) return R.noFatLoss ? 'Eating disorder or underweight: steady cardio only' : 'Keep cardio at a moderate, conversational effort';
@@ -129,7 +219,7 @@ export function cardioFits(id, mins, finisher = false) {
  * grow through a training block (week) and halve in a deload week. `finisher`: after strength work, so a
  * shorter warm-up. Returns { method, mins, steps: [{ label, text }], summary }.
  */
-export function cardioSession(methodId, mins, { week = 1, deload = false, finisher = false } = {}) {
+export function cardioSession(methodId, mins, { week = 1, deload = false, finisher = false, stage = 1 } = {}) {
   const m = CARDIO_BY_ID[methodId] || CARDIO_BY_ID.steady;
   mins = Math.max(5, Math.round(+mins || m.min));
   const { warm, cool } = ends(m, mins, finisher);
@@ -138,6 +228,20 @@ export function cardioSession(methodId, mins, { week = 1, deload = false, finish
   if (warm) steps.push({ label: 'Warm-up', text: `${warm} min easy, building to steady (RPE 3–4)${m.hard && warm >= 5 ? '; finish with 2–3 short pick-ups' : ''}` });
   let summary;
   const then = used => { if (!deload && used < main - 2) steps.push({ label: 'Then', text: `${main - used} min steady (RPE 4–5)` }); };
+  if (m.id === 'run-walk') {
+    // A cardio day gets the whole stage; a finisher fits what it can.
+    const n = Math.min(RUN_WALK.length, Math.max(1, Math.round(+stage || 1))), st = RUN_WALK[n - 1];
+    let reps = st.reps, run = st.run;
+    if (deload) { if (st.walk) reps = Math.max(2, Math.ceil(reps * 0.6)); else run = Math.round(run * 0.6 / 60) * 60; }
+    if (finisher) { if (st.walk) reps = Math.max(1, Math.min(reps, Math.floor((main * 60 + st.walk) / (st.run + st.walk)))); else run = Math.min(run, main * 60); }
+    const full = reps === st.reps && run === st.run;
+    const body = st.walk ? `${reps} × ${fmt(run)} run / ${fmt(st.walk)} walk` : `${fmt(run)} continuous run`;
+    steps.splice(0, steps.length, { label: 'Warm-up', text: `${warm} min brisk walk` });
+    steps.push({ label: `Stage ${n} of ${RUN_WALK.length}`, text: `${body} (running at RPE 5–6, walking at RPE 2–3)${full ? '' : deload ? '; deload: lighter' : `; full stage is ${stageText(n)}`}` });
+    steps.push({ label: 'Cool-down', text: `${cool} min easy walk` });
+    const used = Math.round((reps * (run + st.walk) - st.walk) / 60);
+    return { method: m.id, mins: finisher ? mins : warm + used + cool, steps, stage: n, summary: `Run–walk stage ${n}: ${body}${deload ? ' (deload: lighter)' : ''}` };
+  }
   if (m.steady) {
     const len = deload && m.id !== 'recovery' ? Math.max(5, Math.round(main * 0.6)) : main;
     const machines = Math.max(2, Math.min(4, Math.round(len / 7)));
@@ -184,7 +288,7 @@ export function cardioSession(methodId, mins, { week = 1, deload = false, finish
  * (about 80/20), chosen by goal and level and rotated from block to block. Each slot is
  * { kind: 'day' | 'finisher', mins }; only methods that fit the slot's time are chosen.
  */
-export function cardioWeek(client, slots, goal = client.goal?.primary || 'health') {
+export function cardioWeek(client, slots, goal = client.goal?.primary || 'health', { run = false } = {}) {
   const { level } = clientLevel(client);
   const block = Math.max(1, blockInfo(client).blockNo || 1);
   const hardChoices = {
@@ -193,10 +297,12 @@ export function cardioWeek(client, slots, goal = client.goal?.primary || 'health
     sport: { intermediate: ['hiit', 'aerobic-int'], advanced: ['hiit', 'sit'] },
   }[goal] || { intermediate: ['aerobic-int', 'fartlek'], advanced: ['aerobic-int', 'tempo'] };
   const maxHard = level === 'beginner' ? 0 : slots.length >= 3 && goal === 'fitness' && !riskProfile(client).ids.includes('hypertension') ? 2 : 1;
-  let hard = 0, k = 0;
+  let hard = 0, k = 0, runs = 0;
   return slots.map((slot, i) => {
     const { kind = 'day', mins = 20 } = typeof slot === 'string' ? { kind: slot } : slot;
     const ok = id => !cardioNotAdvised(CARDIO_BY_ID[id], client) && cardioFits(id, mins, kind === 'finisher');
+    // Building up to running: the run–walk ladder up to 3 times a week.
+    if (run && kind === 'day' && runs < 3 && ok('run-walk')) { runs++; return 'run-walk'; }
     const easy = ok('fartlek') && i % 2 ? 'fartlek' : 'steady';
     // Beginners: steady first, then easy intervals or fartlek for variety.
     if (level === 'beginner') {
@@ -218,7 +324,14 @@ export function cardioWeek(client, slots, goal = client.goal?.primary || 'health
 export function planCardio(m, client, date, deload) {
   if (m.type !== 'cardio' || !m.method || !CARDIO_BY_ID[m.method]) return m;
   const b = client ? blockInfo(client, date) : { week: 1 };
-  const plan = cardioSession(m.method, m.mins, { week: Math.max(1, b.week || 1), deload: deload ?? !!b.deload, finisher: !!m.finisher });
+  if (m.method === 'run-walk' && !m.stage && client) { const r = runWalkStage(client, date); m.stage = r.stage; m.stageWhy = r.why; }
+  const plan = cardioSession(m.method, m.mins, { week: Math.max(1, b.week || 1), deload: deload ?? !!b.deload, finisher: !!m.finisher, stage: m.stage });
   m.mins = plan.mins; m.steps = plan.steps; m.level = plan.summary;
   return m;
+}
+
+/** Whether the client is building up to running: a running goal in their own words, or running as a sport at low volume. */
+export function wantsRun(client, sp) {
+  const g = client.goal || {};
+  return /\b(run|running|jog|jogging|5 ?k|10 ?k|parkrun|couch to)\b/i.test(`${g.success || ''} ${g.why || ''}`) || (!!sp && /run|parkrun|athletics/i.test(sp.sport) && !sp.plays);
 }

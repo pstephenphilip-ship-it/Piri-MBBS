@@ -3,6 +3,7 @@
 import * as store from '../store.js';
 import { h, esc, toast } from '../ui.js';
 import { clientLevel } from '../data/methods.js';
+import { cardioEntries, cardioTotals, cardioLoadFlags } from '../data/cardio.js';
 import { GROUPS, weekLoad, weeklyTarget, blockInfo, deloadSignals, DELOAD_RULES, BLOCK_CHOICES, mondayOf, addDays, parse, ymd, setsOf } from '../data/weekly.js';
 
 const MAJOR = new Set(['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes']);
@@ -82,6 +83,8 @@ export function renderWeek(ctx, client, params = []) {
       ${load.sessions.length ? `<ul class="rows">${sessRows}</ul>` : `<p class="muted small" style="margin:0">No workouts in this week yet. <a class="link" href="#/clients/${c.id}/sessions/new/workout">Plan a workout</a></p>`}
     </section>
 
+    ${cardioCard(c, monday, load.sessions)}
+
     <section class="card stack">
       <div class="sec-head"><h3>Sets per muscle</h3><span class="meta">target ${target.lo}–${target.hi} a week${b.deload ? ' (deload)' : ''}</span></div>
       <ul class="mv-list">${rows}</ul>
@@ -102,3 +105,18 @@ export function renderWeek(ctx, client, params = []) {
 
 const levelKey = c => clientLevel(c).level;
 const levelWord = c => ({ beginner: 'a beginner', intermediate: 'an intermediate client', advanced: 'an advanced client' })[levelKey(c)];
+
+/** This week's cardio: logged minutes and km, what is still planned, and load-management prompts. */
+function cardioCard(c, monday, sessions) {
+  const done = cardioTotals(cardioEntries(c), monday, addDays(monday, 7));
+  const planned = sessions.filter(s => s.status !== 'Completed').flatMap(s => (s.workout?.main || []).filter(m => m.type === 'cardio' && !m.done && !m.res?.mins)).reduce((t, m) => t + (+m.mins || 0), 0);
+  const flags = cardioLoadFlags(c, monday);
+  if (!done.n && !planned && !flags.length) return '';
+  const pct = x => Math.min(100, x / Math.max(150, done.mins + planned) * 100);
+  return `<section class="card stack">
+    <div class="sec-head"><h3>Cardio</h3><span class="meta">${done.mins} min done${planned ? ` · ${planned} planned` : ''}${done.km ? ` · ${done.km} km` : ''}</span></div>
+    <span class="mv-bar wk-cardio" aria-hidden="true"><b class="done" style="width:${pct(done.mins)}%"></b><b class="plan" style="left:${pct(done.mins)}%;width:${pct(planned)}%"></b><i class="band" style="left:${pct(150)}%;width:2px"></i></span>
+    ${flags.length ? `<div class="banner warn small">${flags.map(esc).join('. ')}.</div>` : ''}
+    <p class="muted small" style="margin:0">Cardio logged in sessions here (time, distance, RPE). The marker is about 150 minutes of moderate activity a week; walks and runs they do on their own count too, so ask about them.</p>
+  </section>`;
+}

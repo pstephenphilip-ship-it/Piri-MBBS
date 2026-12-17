@@ -20,7 +20,7 @@ import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
-import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio, impactNote } from '../data/cardio.js';
+import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -322,17 +322,33 @@ function renderEditor(ctx, client, s) {
           <label class="field"><span>Machine</span>${sel(`workout.main.${i}.machine`, CARDIO)}</label>
           <label class="field"><span>Minutes</span>${inp(`workout.main.${i}.mins`, 'type="number" min="1" inputmode="numeric"')}</label>
           <label class="field"><span>Intensity / intervals</span>${inp(`workout.main.${i}.level`, 'placeholder="e.g. 30 s hard / 60 s easy × 6"')}</label>
-        </div>${cardioPlan(m, i)}${actual(i, 'e.g. 12 min, 2.1 km, avg HR 142')}</li>`
+        </div>${cardioPlan(m, i)}${cardioLog(m, i)}${actual(i, 'notes, e.g. route, how it felt')}</li>`
       : exCard(m, i);
     // Cardio structure: the method (steady, fartlek, intervals...), its steps and the intensity target.
     const cardioPlan = (m, i) => {
       const c = store.getClient(client.id), cm = CARDIO_BY_ID[m.method], hr = cm ? hrTarget(c, cm) : null;
       const opts = CARDIO_METHODS.map(x => { const why = cardioNotAdvised(x, c); return `<option value="${x.id}" ${x.id === m.method ? 'selected' : ''} ${why && x.id !== m.method ? 'disabled' : ''}>${esc(x.name)}${why ? ` (${esc(why)})` : ''}</option>`; }).join('');
-      return `<label class="field"><span>Structure</span><select data-k="workout.main.${i}.method"><option value="">Your own (type it above)</option>${opts}</select></label>
+      const stage = m.method === 'run-walk' ? `<label class="field"><span>Run–walk stage</span><select data-k="workout.main.${i}.stage">${RUN_WALK.map((st, j) => `<option value="${j + 1}" ${+m.stage === j + 1 ? 'selected' : ''}>${j + 1}: ${esc(stageText(j + 1))}</option>`).join('')}</select></label>
+        ${m.stageWhy ? `<p class="muted small">${esc(m.stageWhy)}</p>` : ''}` : '';
+      return `<label class="field"><span>Structure</span><select data-k="workout.main.${i}.method"><option value="">Your own (type it above)</option>${opts}</select></label>${stage}
         ${m.kit || impactNote(c) ? `<p class="muted small">${esc(m.kit || impactNote(c))}</p>` : ''}
         ${cm && m.steps?.length ? `<ol class="cardio-steps">${m.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
         <p class="muted small">Intensity: RPE ${esc(cm.rpe)} · talk test: ${esc(cm.talk.toLowerCase())}${hr?.text ? ` · about ${esc(hr.text)}` : ''}${hr?.note ? ` · ${esc(hr.note)}` : ''}</p>
         <p class="muted small">${esc(cm.cue)}</p>` : ''}`;
+    };
+    // What was actually done: time, distance, average heart rate, RPE, any niggle; pace worked out.
+    const cardioLog = (m, i) => {
+      m.res ||= {};
+      const t = parseFloat(m.res.mins), km = parseFloat(String(m.res.km || '').replace(',', '.'));
+      const pace = t > 0 && km > 0 ? fmtPace(t / km) : '';
+      return `<div class="cardio-log"><div class="cl-head small"><strong>What they did</strong>${pace ? `<span class="muted">pace ${esc(pace)}</span>` : ''}</div>
+        <div class="detail-grid four">
+          <label class="field"><span>Time (min)</span>${inp(`workout.main.${i}.res.mins`, 'type="number" min="0" step="1" inputmode="numeric"')}</label>
+          <label class="field"><span>Distance (km)</span>${inp(`workout.main.${i}.res.km`, 'type="number" min="0" step="0.01" inputmode="decimal"')}</label>
+          <label class="field"><span>Avg HR</span>${inp(`workout.main.${i}.res.hr`, 'type="number" min="30" max="230" inputmode="numeric"')}</label>
+          <label class="field"><span>RPE</span><select data-k="workout.main.${i}.res.rpe"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option ${+m.res.rpe === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        </div>
+        <label class="check small"><input type="checkbox" data-k="workout.main.${i}.res.pain" ${m.res.pain ? 'checked' : ''}><span>Niggle or pain during or after</span></label></div>`;
     };
     const exCard = (m, i) => {
       const open = openItems.has(m) || !m.ex;
@@ -599,8 +615,15 @@ function renderEditor(ctx, client, s) {
     if (e.target.dataset.k) {
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
       if (e.target.tagName === 'SELECT') persist();
-      const cm = /^workout\.main\.(\d+)\.(method|mins)$/.exec(e.target.dataset.k);
-      if (cm && s.workout.main[+cm[1]]?.type === 'cardio') { const m = s.workout.main[+cm[1]]; if (m.method) planCardio(m, store.getClient(client.id), s.date, !!s.workout.deload); else delete m.steps; persist(); return draw(); }
+      const cm = /^workout\.main\.(\d+)\.(method|mins|stage)$/.exec(e.target.dataset.k);
+      if (cm && s.workout.main[+cm[1]]?.type === 'cardio') {
+        const m = s.workout.main[+cm[1]];
+        if (cm[2] === 'stage') { m.stage = +m.stage; m.stageWhy = 'Stage chosen by you'; }
+        if (cm[2] === 'method' && m.method !== 'run-walk') { delete m.stage; delete m.stageWhy; }
+        if (m.method) planCardio(m, store.getClient(client.id), s.date, !!s.workout.deload); else delete m.steps;
+        persist(); return draw();
+      }
+      if (/^workout\.main\.\d+\.res\.(mins|km)$/.test(e.target.dataset.k)) { persist(); return draw(); }
       if (/^workout\.main\.\d+\.(sets|style|reps|rest)$/.test(e.target.dataset.k) || /^(duration|workout\.cooldown\.mins)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
     if (e.target.matches('[data-method]')) {

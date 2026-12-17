@@ -5,6 +5,8 @@ import { performedExercises, exerciseHistory } from '../data/performance.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { shortDate, parseYmd } from './calendar.js';
 import { esc, h, chevron } from '../ui.js';
+import { addDays, mondayOf, ymd } from '../data/weekly.js';
+import { cardioEntries, cardioTotals, fmtPace, runWalkStage, stageText, CARDIO_BY_ID } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 const kg = v => `${+(+v).toFixed(1)} kg`;
@@ -12,8 +14,9 @@ const kg = v => `${+(+v).toFixed(1)} kg`;
 export function renderProgress(ctx, client, [exId]) {
   if (exId && EX[exId]) return renderExercise(ctx, client, exId);
   const list = performedExercises(client);
+  const cardio = cardioSection(client);
   if (!list.length) {
-    ctx.el.append(h(`<div class="stack narrow"><p class="empty">No exercises logged yet. Log weight and reps for each set in a
+    ctx.el.append(h(`<div class="stack narrow">${cardio}<p class="empty">No exercises logged yet. Log weight and reps for each set in a
       <a href="#/clients/${client.id}/sessions">workout session</a> and the history builds up here.</p></div>`));
     return;
   }
@@ -24,6 +27,7 @@ export function renderProgress(ctx, client, [exId]) {
   };
   const groups = CATEGORIES.map(c => [c, list.filter(x => x.ex.categories[0] === c)]).filter(([, xs]) => xs.length);
   ctx.el.append(h(`<div class="stack">
+    ${cardio}
     <p class="muted small" style="margin:0">${list.length} exercise${list.length === 1 ? '' : 's'} logged. Each shows the last 3 attempts, newest first.</p>
     ${groups.map(([c, xs]) => `<section><div class="section-title">${esc(c)}</div>
       <div class="perf-grid">${xs.map(x => {
@@ -35,6 +39,34 @@ export function renderProgress(ctx, client, [exId]) {
         </a>`;
       }).join('')}</div></section>`).join('')}
   </div>`));
+}
+
+/* ---------------- Cardio ---------------- */
+
+/** Logged cardio: weekly minutes and km for 6 weeks, the run–walk stage, and the latest sessions. */
+function cardioSection(client) {
+  const xs = cardioEntries(client);
+  if (!xs.length) return '';
+  const today = ymd(new Date()), mon = mondayOf(today);
+  const weeks = Array.from({ length: 6 }, (_, i) => { const m = addDays(mon, (i - 5) * 7); return { m, ...cardioTotals(xs, m, addDays(m, 7)) }; });
+  const maxM = Math.max(190, ...weeks.map(w => w.mins) ) * 1.05;
+  const rw = xs.some(e => e.method === 'run-walk') ? runWalkStage(client, addDays(today, 1)) : null;
+  const runs = xs.filter(e => e.run && e.method !== 'run-walk' && e.pace && e.km >= 1);
+  const best = runs.length ? runs.reduce((a, b) => b.pace < a.pace ? b : a) : null;
+  const name = e => CARDIO_BY_ID[e.method]?.name.replace(/ \(.*\)$/, '') || e.machine || 'Cardio';
+  return `<section class="card stack cardio-prog">
+    <div class="sec-head"><h3>Cardio</h3><span class="meta">${xs.length} session${xs.length === 1 ? '' : 's'} logged</span></div>
+    <div class="tiles-row">
+      <div class="card stat"><span class="muted small">This week</span><strong>${weeks[5].mins} min</strong><span class="muted small">${weeks[5].km ? `${weeks[5].km} km` : 'of about 150 min a week'}</span></div>
+      ${rw ? `<div class="card stat"><span class="muted small">Run–walk</span><strong>Stage ${rw.stage} of 12</strong><span class="muted small">${esc(stageText(rw.stage))}</span></div>` : ''}
+      ${best ? `<div class="card stat"><span class="muted small">Best pace (1 km+)</span><strong>${esc(fmtPace(best.pace))}</strong><span class="muted small">${best.km} km · ${esc(shortDate(best.date))}</span></div>` : ''}
+    </div>
+    <div><div class="small muted">Minutes a week (last 6 weeks; the line is 150 min)</div>
+      <div class="cw-bars">${weeks.map(w => `<div class="cw-col" title="${esc(shortDate(w.m))}: ${w.mins} min${w.km ? `, ${w.km} km` : ''}"><span class="cw-bar"><b style="height:${Math.round(w.mins / maxM * 100)}%"></b><i style="bottom:${Math.round(150 / maxM * 100)}%"></i></span><span class="cw-val tnum">${w.mins}</span><span class="cw-lab">${esc(parseYmd(w.m).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</span></div>`).join('')}</div></div>
+    <div class="table-wrap"><table class="perf-full"><thead><tr><th>Date</th><th>Session</th><th>Time</th><th>km</th><th>Pace</th><th>HR</th><th>RPE</th></tr></thead><tbody>
+      ${xs.slice(0, 10).map(e => `<tr><td><a href="#/clients/${client.id}/sessions/${e.sessionId}">${esc(parseYmd(e.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</a></td><td>${e.stage ? `Run–walk ${e.stage}` : esc(name(e))}${e.pain ? ' <span class="tag warn">niggle</span>' : ''}</td><td>${e.mins ? `${e.mins}′` : '–'}</td><td>${e.km ?? '–'}</td><td>${e.pace ? esc(fmtPace(e.pace).replace(' /km', '')) : '–'}</td><td>${e.hr ?? '–'}</td><td>${e.rpe ?? '–'}</td></tr>`).join('')}
+    </tbody></table></div>
+  </section>`;
 }
 
 /* ---------------- One exercise ---------------- */
