@@ -27,6 +27,7 @@ import { refreshProgramme } from '../data/programmes.js';
 import { planCbm, progressions } from '../data/cbm.js';
 import { syncStatus, onStatus } from '../sync.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
+import { editProgramme } from './progedit.js';
 import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
@@ -659,7 +660,7 @@ function renderTraining(ctx, c) {
   const exLine = it => `<li><span class="r-main">${esc(EX_NAME[it.ex] || it.ex)}</span><span class="r-side tnum">${esc(it.sets)} × ${esc(it.reps)}${it.rest ? ` · ${esc(it.rest)}` : ''}</span></li>`;
   ctx.el.append(h(`<div class="stack narrow training">
     <section class="card prog-card">
-      <div class="sec-head"><h3>Programme</h3>${p ? `<span class="tag ${p.auto ? 'ok' : ''}">${p.auto ? 'Automatic' : 'From library'}</span>` : ''}</div>
+      <div class="sec-head"><h3>Programme</h3>${p ? `<span class="tag ${p.auto ? 'ok' : ''}">${p.auto ? 'Automatic' : p.routine.edited ? 'Customised' : 'From library'}</span><button type="button" class="btn sm primary" data-edit-prog>Customise</button>` : ''}</div>
       ${p ? `<p style="margin:0 0 4px"><strong>${esc(p.routine.name)}</strong> <span class="muted small">· ${esc(p.routine.frequency || '')}</span></p>
         ${p.auto ? `<ul class="ex-list small">${p.routine.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
           <p class="small muted" style="margin:4px 0 8px">Rebuilt automatically when their goals, days, level, health or assessment change. Days a week and sessions with you are on the <a class="link" href="#/clients/${c.id}/edit/lifestyle">lifestyle</a> page.</p>` : `<p class="small muted">${esc(p.routine.description || '')}</p>`}
@@ -676,7 +677,8 @@ function renderTraining(ctx, c) {
         ${p.routine.ownCardio ? `<p class="small" style="margin:8px 0 0"><strong>Cardio on their own:</strong> ${esc(p.routine.ownCardio.how)}. Log them as a session with a cardio item so they count on the Week and Progress pages.</p>` : ''}`
         : `${holdNote(c)}<p class="muted" style="margin:0">${c.goal?.primary ? 'No programme.' : 'Set a goal and a programme is built automatically.'}</p>`}
       <div class="btn-row" style="margin-top:10px">
-        ${p && !p.auto && c.goal?.primary ? '<button type="button" class="btn sm primary" data-auto-prog>Use the automatic plan</button>' : ''}
+        ${p ? '<button type="button" class="btn sm" data-edit-prog>Customise this programme</button>' : ''}
+        ${p && !p.auto && c.goal?.primary ? '<button type="button" class="btn sm" data-auto-prog>Use the automatic plan</button>' : ''}
         <a class="btn sm" href="#/routines/for/${c.id}">${p ? 'Choose from library instead' : 'Choose from library'}</a>
       </div>
     </section>
@@ -724,6 +726,11 @@ function renderTraining(ctx, c) {
     ${others.length ? `<section class="card"><details class="ex-more"><summary class="sec-head"><h3>Also possible</h3><span class="meta">${others.length} methods</span></summary>
       <ul class="list">${others.map(m => mRow(m, esc(m.what))).join('')}</ul></details></section>` : ''}
   </div>`));
+  ctx.el.querySelectorAll('[data-edit-prog]').forEach(b => b.addEventListener('click', () => {
+    const sec = ctx.el.querySelector('.prog-card');
+    editProgramme(sec, store.getClient(c.id), () => ctx.rerender());
+    sec.scrollIntoView({ block: 'start' });
+  }));
   ctx.el.querySelector('[data-auto-prog]')?.addEventListener('click', () => {
     store.updateClient(c.id, { programme: null }); toast('Automatic plan on'); ctx.rerender();
   });

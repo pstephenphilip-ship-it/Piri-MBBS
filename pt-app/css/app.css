@@ -1208,3 +1208,33 @@ body.sheet-open { overflow: hidden; }
 /* Keep focused fields clear of the sticky "Mark session completed" bar. */
 .sess .main-item :is(select, input, textarea) { scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 90px); }
 html { scroll-padding-bottom: calc(var(--tabbar-h, 0px) + 90px); }
+
+/* Routine library sections */
+.lib-sec > summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; margin: 8px 0; }
+.lib-sec > summary::-webkit-details-marker { display: none; }
+.lib-sec > summary h3 { margin: 0; }
+.lib-sec > summary::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.lib-sec:not([open]) > summary::after { content: '▸'; }
+
+/* Programme editor */
+.prog-edit .pe-day { display: grid; gap: 10px; }
+.prog-edit .pe-day-head { display: flex; align-items: flex-end; gap: 8px; }
+.prog-edit .pe-btns { display: flex; gap: 4px; flex-shrink: 0; }
+.prog-edit .pe-ic { min-width: 36px; padding-inline: 8px; }
+.prog-edit .pe-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.prog-edit .pe-item { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.prog-edit .pe-item.pe-avoid { border-color: var(--danger); }
+.prog-edit .pe-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.prog-edit .pe-top .grow { min-width: 0; }
+.prog-edit .pe-top select { width: 100%; }
+.prog-edit .pe-n { color: var(--muted); width: 1.5em; flex-shrink: 0; }
+.prog-edit .pe-dose { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; align-items: end; }
+.prog-edit .pe-cardio { display: flex; align-items: flex-end; gap: 8px; }
+.prog-edit .pe-save { position: sticky; bottom: calc(var(--tabbar-h, 0px) + var(--safe-b, 0px) + 8px); background: var(--surface); padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+@media (max-width: 520px) {
+  .prog-edit .pe-dose { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .prog-edit .pe-dose .pe-btns { grid-column: 1 / -1; justify-content: flex-end; }
+}
+.prog-card .sec-head { flex-wrap: wrap; row-gap: 6px; }
+.prog-card .sec-head .btn { margin-left: auto; }
+.prog-card .btn-row { flex-wrap: wrap; }

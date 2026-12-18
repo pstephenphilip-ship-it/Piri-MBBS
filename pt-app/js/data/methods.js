@@ -729,7 +729,7 @@ export function recommendMethods(client) {
   const def = chosen && METHOD_BY_ID[chosen] && !notAdvised.has(chosen) ? chosen : recommended[0]?.method.id || 'straight';
 
   let split = null;
-  if (days >= 4 && rank(level) >= 1) split = { text: `${days} days a week: use a split routine`, routines: days >= 6 && level === 'advanced' ? ['six-day-rotation', 'ppl-3'] : days >= 5 ? ['ppl-3', 'upper-lower'] : ['upper-lower'] };
+  if (days >= 4 && rank(level) >= 1) split = { text: `${days} days a week: use a split routine`, routines: days >= 6 ? (level === 'advanced' ? ['ppl-6', 'arnold-split'] : ['ppl-6', 'ppl-3']) : days >= 5 ? ['bro-split', 'ppl-3', 'upper-lower'] : ['upper-lower', 'phul', 'five-three-one'] };
   else if (days) split = { text: `${days} day${days === 1 ? '' : 's'} a week: full-body sessions`, routines: level === 'beginner' ? ['beginner-full-body'] : [] };
 
   return { level, auto, levelWhy: why, goal, base: baseFor(goal), plan: goalPlan(client, level), recommended, notAdvised, default: def, chosen: !!(chosen && def === chosen), split, conditions: ids };

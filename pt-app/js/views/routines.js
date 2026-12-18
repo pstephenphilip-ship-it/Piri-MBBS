@@ -30,6 +30,9 @@ export function render(ctx) {
 
 const client = () => forClient && store.getClient(forClient);
 
+// Famous programmes, described in our own words.
+const FAMOUS = new Set(['five-by-five', 'three-by-five', 'five-three-one', 'gzclp', 'phul', 'ppl-6', 'arnold-split', 'bro-split']);
+
 function renderList(ctx) {
   ctx.setTitle('Routine Library');
   ctx.setBack(false);
@@ -40,16 +43,17 @@ function renderList(ctx) {
     ${libraryTabs('routines')}
     ${c ? `<div class="banner ok">Choosing a programme for <strong>${esc(c.name)}</strong>. Open a routine and tap <em>Assign</em>. <a href="#/clients/${c.id}" data-cancel-for>Cancel</a></div>` : ''}
     <p class="muted small">Ready-made programmes to assign to a client. Their next workout can then be planned in one tap, with exercises, sets and reps filled in.</p>
-    <div class="routine-grid">${list.map(r => {
+    ${[['Starter programmes', list.filter(r => !r.custom && !FAMOUS.has(r.id)), true], ['Well-known programmes', list.filter(r => FAMOUS.has(r.id)), true], ['Saved by you', list.filter(r => r.custom), false]].filter(([, xs]) => xs.length).map(([title, xs, open]) => `<details class="lib-sec" ${open ? 'open' : ''}><summary><h3>${title}</h3><span class="meta">${xs.length}</span></summary>
+    <div class="routine-grid">${xs.map(r => {
       const sc = c ? screening(c) : null;
       const flagged = sc ? routineExerciseIds(r).filter(id => sc.avoid.has(id)).length : 0;
       return `<a class="card routine-card" href="#/routines/${r.id}">
         <div class="rc-head"><strong>${esc(r.name)}</strong>${chevron}</div>
-        <div class="tags">${r.by === 'Piri' ? '<span class="tag ok">Your routine</span>' : r.custom ? '<span class="tag">Saved by you</span>' : ''}<span class="tag">${esc(r.level)}</span>${r.frequency ? `<span class="tag">${esc(r.frequency)}</span>` : ''}</div>
+        <div class="tags"><span class="tag">${esc(r.level)}</span>${r.frequency ? `<span class="tag">${esc(r.frequency)}</span>` : ''}</div>
         <p class="muted small">${esc(r.goal ? r.goal + ' · ' : '')}${r.workouts.length} workout${r.workouts.length === 1 ? '' : 's'} · ${count(r)} exercises${r.split ? ' · ' + esc(r.split) : ''}</p>
         ${flagged ? `<p class="small" style="color:var(--danger);margin:0">⚠ ${flagged} exercise${flagged === 1 ? '' : 's'} on ${esc(c.name.split(' ')[0])}'s avoid list</p>` : ''}
       </a>`;
-    }).join('')}</div>
+    }).join('')}</div></details>`).join('')}
   </div>`));
   ctx.el.querySelector('[data-cancel-for]')?.addEventListener('click', () => { forClient = null; });
 }
@@ -72,7 +76,7 @@ function renderDetail(ctx, r) {
   const hasOpt = r.workouts.some(w => w.groups.some(g => g.items.some(i => i.optional)));
   const root = h(`<div class="stack">
     <section class="card stack">
-      <div class="tags">${r.by === 'Piri' ? '<span class="tag ok">Your routine</span>' : r.custom ? '<span class="tag">Saved by you</span>' : ''}<span class="tag">${esc(r.level)}</span>${r.goal ? `<span class="tag">${esc(r.goal)}</span>` : ''}</div>
+      <div class="tags"><span class="tag">${esc(r.level)}</span>${r.goal ? `<span class="tag">${esc(r.goal)}</span>` : ''}</div>
       <dl class="kv">${r.frequency ? `<dt>How often</dt><dd>${esc(r.frequency)}</dd>` : ''}${r.split ? `<dt>Split</dt><dd>${esc(r.split)}</dd>` : ''}
         ${r.warmup?.note ? `<dt>Warm-up</dt><dd>${esc(r.warmup.note)}</dd>` : ''}${r.finish?.note ? `<dt>Finish</dt><dd>${esc(r.finish.note)}</dd>` : ''}</dl>
       <p style="margin:0">${esc(r.description)}</p>
