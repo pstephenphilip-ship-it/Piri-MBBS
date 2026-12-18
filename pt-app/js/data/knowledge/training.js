@@ -1,6 +1,12 @@
 // Fitness & programme design — Level 3 Diploma syllabus (Units 1, 3 & 4), in our own words.
 import { table, callout, quiz, ex, kb } from './_helpers.js';
 import { HR_ZONES } from './diagrams/systems.js';
+import { PARTNER_STRETCHES } from '../stretches-partner.js';
+import { STRETCHES } from '../stretches.js';
+
+const SOLO_NAME = Object.fromEntries(STRETCHES.map(e => [e.id, e.name]));
+const CONDITION_WORDS = { shoulder: 'shoulder pain or instability', hypermobility: 'hypermobility', knee: 'knee problems', kneereplacement: 'knee replacement', hipreplacement: 'hip replacement', backpain: 'back pain', recentinjury: 'a recent injury here', diabetes1: 'diabetes (check feet)', diabetes2: 'diabetes (check feet)', pregnant: 'pregnancy', osteoporosis: 'osteoporosis' };
+const words = ids => [...new Set(ids.map(id => CONDITION_WORDS[id] || id))].join(', ');
 
 export const TRAINING = [
   {
@@ -412,6 +418,7 @@ ${callout('key', 'Key facts', `<ul>
   <li>Repeat 2–3 rounds, then do the other side.</li>
 </ol>
 
+<p>For a full set of partner stretches, muscle by muscle, see ${kb('programming', 'partner-pnf', 'Partner PNF stretches by muscle')}.</p>
 ${table(['Muscle', 'Position', 'Client pushes (CR / MET)', 'Client pulls (RI / CRAC)'], [
   ['Hamstrings', 'Lying, straight leg raised', 'Heel down towards the floor', 'Leg up towards the chest'],
   ['Hip flexors', 'Half-kneeling, or lying at the edge of a bench', 'Knee forwards / up', 'Glutes squeeze, hip extends'],
@@ -439,6 +446,46 @@ ${quiz([
   ['How does MET differ from PNF contract-relax?', 'MET uses a much lighter contraction (about 10–20% effort) and careful positioning at the first point of tension.'],
   ['Why should a client with high blood pressure not hold their breath during the contraction?', 'Breath-holding while pushing raises blood pressure; keep contractions light and keep breathing.'],
   ['Name one client group who should not use these to increase range.', 'Pregnant or postnatal clients, or clients with hypermobility.'],
+])}`,
+  },
+  {
+    id: 'partner-pnf', group: 'Programme design', title: 'Partner PNF stretches by muscle',
+    summary: 'Nine trainer-assisted stretches: lats, hip flexors, adductors, calves, chest, glutes, glute medius, quads and hamstrings',
+    body: `
+<p>Nine trainer-assisted stretches covering the main muscle groups. Each one is in the exercise bank (Exercises → Stretches → Partner (PNF)) and can be picked as a cool-down stretch; it starts as <strong>contract-relax</strong>. For how CR, CRAC, RI and MET work, see ${kb('programming', 'pnf-met', 'PNF, MET & reciprocal inhibition')}.</p>
+${callout('key', 'The same pattern every time', `<ol>
+<li><strong>Consent and set-up</strong>: explain, agree a stop signal, position them.</li>
+<li><strong>Stretch</strong> to mild tension.</li>
+<li><strong>Push</strong> (CR): they push against you at light effort, nothing moves, 6–10 s, breathing normally.</li>
+<li><strong>Relax</strong> 2–3 s, breathe out, ease into the new range and hold 10–15 s.</li>
+<li><strong>CRAC</strong> (optional): after relaxing, they <em>pull</em> into the new range with the opposite muscle.</li>
+<li>2–3 rounds, then the other side.</li>
+</ol>`)}
+${table(['Muscle', 'Position', 'They push (CR)', 'They pull (CRAC / RI)'], PARTNER_STRETCHES.map(p => [`<strong>${ex(p.id, p.muscle)}</strong>`, p.position.split('.')[0], `"${p.push}"`, `"${p.pull}"`]))}
+${PARTNER_STRETCHES.map(p => `<h3>${p.muscle}: ${ex(p.id, p.name.replace(' (PNF)', ''))}</h3>
+<ul>
+  <li><strong>Client</strong>: ${p.position}</li>
+  <li><strong>You</strong>: ${p.trainer}</li>
+  <li><strong>Stretch</strong>: ${p.stretch}</li>
+  <li><strong>Push (CR)</strong>: "${p.push}"</li>
+  <li><strong>Pull (CRAC)</strong>: "${p.pull}"</li>
+  <li><strong>Watch</strong>: ${p.watch.join('; ')}.</li>
+  ${p.avoidFor.length ? `<li><strong>Not for</strong>: ${words(p.avoidFor)}.</li>` : ''}
+  ${p.cautionFor.length ? `<li><strong>Take care with</strong>: ${words(p.cautionFor)}.</li>` : ''}
+  <li><strong>On their own</strong>: ${ex(p.solo, SOLO_NAME[p.solo] || 'solo version')}.</li>
+</ul>`).join('')}
+${callout('warn', 'Safety', `<ul>
+<li>Hands-on stretching needs <strong>consent</strong> every time, a clear explanation and a stop signal. Offer a solo version if they would rather not.</li>
+<li>Mild tension only, never pain. Pain, tingling or a joint that "catches" means stop.</li>
+<li>Pregnant, postnatal and hypermobile clients: maintenance holds only. The app locks PNF for them.</li>
+<li>High blood pressure or heart conditions: keep the push light and keep breathing.</li>
+</ul>`)}
+${quiz([
+  ['In the partner hamstring stretch, what does the client do in the contract phase?', 'Pushes the heel down into the trainer\'s shoulder, with nothing moving, at light effort for 6–10 s.'],
+  ['Where should your hand go to keep their knee straight in the hamstring stretch?', 'Just above the knee, never on the kneecap.'],
+  ['For the quad stretch lying face down, how do you stop the lower back arching?', 'One hand on the back of the pelvis keeps the hips down (and a small pad under the hips helps stiff backs).'],
+  ['Which partner stretches are not suitable after a hip replacement?', 'The glute and gluteus medius stretches (deep hip flexion and crossing the leg over the body).'],
+  ['In the seated chest stretch, why must the client\'s hands only rest on the head?', 'So the neck isn\'t pulled forwards as the elbows are drawn back.'],
 ])}`,
   },
   {

@@ -48,7 +48,7 @@ export function suggestStretches(w, list, avoid = new Map(), caution = new Map()
   const muscles = new Set(w.main.flatMap(m => EX[m.ex]?.primary || []));
   const pattern = list === 'dynamic' ? 'Dynamic stretch' : 'Static stretch';
   const taken = new Set(w[list].map(x => x.ex).filter(Boolean));
-  const pool = EXERCISES.filter(e => e.pattern === pattern && !taken.has(e.id) && !avoid.has(e.id))
+  const pool = EXERCISES.filter(e => e.pattern === pattern && !e.partner && !taken.has(e.id) && !avoid.has(e.id))   // partner stretches are your choice, never auto-filled
     .map(e => ({ e, score: e.primary.filter(p => [...muscles].some(m => m.toLowerCase().includes(p.toLowerCase().split(' ')[0]) || p.toLowerCase().includes(m.toLowerCase().split(' ')[0]))).length }))
     // Stretches with a caution for this client go last: used only if nothing else is left.
     .sort((a, b) => (caution.has(a.e.id) - caution.has(b.e.id)) || b.score - a.score);
@@ -714,7 +714,13 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.pick) {
       const path = t.dataset.pick;
       const mode = path.includes('dynamic') ? 'Dynamic stretch' : path.includes('statics') ? 'Static stretch' : 'main';
-      return openPicker(client, sc, mode, id => { set(s, path, id); persist(); draw(); });
+      return openPicker(client, sc, mode, id => {
+        set(s, path, id);
+        // A partner PNF stretch starts as contract-relax, unless their health screen rules that out.
+        const m = path.match(/^workout\.statics\.(\d+)\.ex$/), st = m && w.statics[+m[1]];
+        if (st) { const how = EX[id]?.stretchHow, ok = how && !stretchAdvice([...conditionIds(store.getClient(client.id))]).block.has(how); if (ok) { st.how = how; st.hold = STRETCH_METHODS[how].dose; } else if (!EX[id]?.partner && STRETCH_METHODS[st.how]?.partner) { delete st.how; st.hold = STRETCH_METHODS.maintenance.dose; } }
+        persist(); draw();
+      });
     }
     if (t.dataset.rm) { const [list, i] = t.dataset.rm.split('.'); w[list].splice(+i, 1); persist(); return draw(); }
     if (t.dataset.up || t.dataset.down) {

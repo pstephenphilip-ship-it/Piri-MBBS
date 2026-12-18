@@ -7,6 +7,7 @@
 //   avoid[], modify[], monitor[], refer (text), avoidEx[] / cautionEx[] (exercise-bank ids).
 
 import { CBM_EXERCISES } from './exercises-cbm.js';
+import { PARTNER_EXERCISES } from './stretches-partner.js';
 const SUPINE = ['dead-bug', 'crunch', 'glute-bridge', 'hip-thrust', 'bench-press', 'db-bench', 'incline-db-press', 'knees-to-chest', 'hamstring-stretch', 'glute-stretch'];
 const IMPACT = ['squat-jump', 'burpee', 'jumping-jack', 'mountain-climber'];
 const SPINE_FLEX = ['crunch', 'windmills', 'knees-to-chest', 'hanging-knee-raise'];
@@ -327,7 +328,7 @@ for (const c of CONDITIONS) if (c.avoidEx.includes('crunch') || c.cautionEx.incl
 }
 
 // Core, balance and mobility exercises carry their own warnings.
-for (const e of CBM_EXERCISES) {
+for (const e of [...CBM_EXERCISES, ...PARTNER_EXERCISES]) {
   for (const [field, key] of [['avoidFor', 'avoidEx'], ['cautionFor', 'cautionEx']]) for (const id of e[field] || []) {
     const c = CONDITIONS.find(x => x.id === id);
     if (c && !c[key].includes(e.id)) c[key] = [...c[key], e.id];

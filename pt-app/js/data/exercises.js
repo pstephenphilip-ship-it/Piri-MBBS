@@ -15,6 +15,7 @@
 
 import { MORE_EXERCISES } from './exercises-more.js';
 import { STRETCHES } from './stretches.js';
+import { PARTNER_EXERCISES } from './stretches-partner.js';
 import { EXTRA_EXERCISES } from './exercises-extra.js';
 import { CBM_EXERCISES, EXTRA_CATEGORIES, CORE_FUNCTION } from './exercises-cbm.js';
 
@@ -442,11 +443,11 @@ const CAT = {
   'burpee': ['Cardio', 'Quads'], 'jumping-jack': ['Cardio', 'Calves'], 'mountain-climber': ['Cardio', 'Abs'], 'rower-intervals': ['Cardio', 'Back'],
 };
 /** Second layer of filters: equipment, or stretch type inside Stretches. */
-export const STRETCH_TYPES = ['Dynamic', 'Static'];
-export const subOf = e => e.kind === 'stretch' ? (e.pattern === 'Dynamic stretch' ? 'Dynamic' : 'Static') : e.equipment;
+export const STRETCH_TYPES = ['Dynamic', 'Static', 'Partner (PNF)'];
+export const subOf = e => e.kind === 'stretch' ? (e.partner ? 'Partner (PNF)' : e.pattern === 'Dynamic stretch' ? 'Dynamic' : 'Static') : e.equipment;
 
 // All exercises, ordered by main category then name.
-export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...EXTRA_EXERCISES, ...CBM_EXERCISES, ...STRETCHES]
+export const EXERCISES = [...BASE, ...MORE_EXERCISES, ...EXTRA_EXERCISES, ...CBM_EXERCISES, ...STRETCHES, ...PARTNER_EXERCISES]
   .map(e => ({ ...e, fn: e.fn || CORE_FUNCTION[e.id] || '',
     categories: e.kind === 'stretch' ? ['Stretches'] : [...new Set([...(CAT[e.id] || e.categories || ['Uncategorised']), ...(EXTRA_CATEGORIES[e.id] ? [EXTRA_CATEGORIES[e.id]] : [])])] }))
   .sort((a, b) => CATEGORIES.indexOf(a.categories[0]) - CATEGORIES.indexOf(b.categories[0])
