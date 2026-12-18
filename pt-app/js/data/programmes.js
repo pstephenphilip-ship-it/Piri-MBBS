@@ -9,7 +9,7 @@ import { itemMinutes } from './timing.js';
 import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
 import { ageFrom } from '../ui.js';
 import { cardioWeek, cardioSession, CARDIO_BY_ID, impactNote, wantsRun, cardioNotAdvised, cardioLevel } from './cardio.js';
-import { sportProfile, preventionFor, powerSlot, SPEED, athleticDose, matchWeekDays, WEEKDAYS, COMP } from './sport.js';
+import { sportProfile, preventionFor, powerSlot, SPEED, athleticDose, matchWeekDays, enduranceWeekDays, enduranceTaper, WEEKDAYS, COMP } from './sport.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -217,7 +217,9 @@ export function buildProgramme(client) {
   else if (goal === 'fatloss') S = Math.min(days, level === 'beginner' ? 3 : 4);
   else S = Math.min(days, 3);
   if (mode === 'pl') S = Math.min(days, days >= 4 ? 4 : 3);
-  else if (mode === 'endurance') S = Math.min(days, sp.kind === 'hybrid' ? 3 : sp.weeksOut != null && sp.weeksOut >= 0 && sp.weeksOut <= 1 ? 1 : 2);
+  // Around an event (strength side only): taper, race week and recovery.
+  const taper = mode === 'endurance' ? enduranceTaper(sp) : null;
+  if (mode === 'endurance') S = Math.min(days, taper?.phase === 'race' ? 1 : sp.kind === 'hybrid' ? 3 : 2);
   else if (mode === 'season') S = Math.min(days, sp.season === 'Competition / taper' || sp.matchDays.length >= 2 ? 1 : sp.season === 'In-season' ? 2 : sp.season === 'Pre-season' || sp.plays ? 3 : level === 'beginner' ? 3 : 4);
   if (bwOnly && S > 3 && pt < S / 2) { S = 3; why.push('Most sessions are at home with no equipment: 3 full-body days with bodyweight progressions (slower tempo, pauses, single-leg, close to failure). A long resistance band and a door anchor would open up far more exercises.'); }
   // Under 16: every strength session supervised; the other days are active play or sport.
@@ -244,7 +246,9 @@ export function buildProgramme(client) {
   if (seated) why.push('Wheelchair user: seated upper-body days, pulling more than pushing to balance the shoulders after wheeling, rotator cuff work every week, arm-crank cardio.');
   else if (move) why.push(`Strength, balance and mobility plan: ${[goal === 'ageing' ? 'healthy ageing goal' : goal === 'mobility' ? 'moving-better goal' : '', client.training?.template === 'move' ? 'chosen by you' : '', ...I.issues, R.fallsRisk && !I.issues.length ? 'falls risk' : ''].filter(Boolean).join(', ')}. Every session has balance and mobility work, gentle leg strength and cardio for heart health.`);
   else if (mode === 'pl') why.push(`Powerlifting: squat ${S >= 3 ? 'twice' : 'once'}, bench ${S} times and deadlift ${S >= 4 ? 'twice' : 'once'} a week, with paused variations. ${sp.weeksOut != null && sp.weeksOut >= 0 ? `Meet in ${sp.weeksOut} week${sp.weeksOut === 1 ? '' : 's'}: loads are set each week from their estimated max (moderate volume, then heavier singles, then a taper).` : 'No meet date: strength blocks with a 3-week wave. Add the meet date to build to it.'}`);
-  else if (mode === 'endurance') why.push(`${sp.sport}: ${S} short strength session${S === 1 ? '' : 's'} a week with ${sp.sport === 'Swimming' ? 'heavy pulling and leg strength (starts and turns), plus rotator cuff work for the shoulders' : sp.kind === 'hybrid' ? 'heavy lifts at 4–6 reps; their own sessions cover the running and stations' : `heavy, low-rep lifts (3–6 reps)${sp.sport === 'Cycling' ? '' : ', jumps and heavy calf work'}, which improve economy and resilience without bulk`}. Lift on a hard day (their key session first, lifting at least 6 hours later) or after an easy day; never the day before a long session or race.${sp.weeksOut != null && sp.weeksOut >= 0 && sp.weeksOut <= 1 ? ' Race week: one light session only.' : ''}`);
+  else if (mode === 'endurance') why.push(`${sp.sport}: ${S} short strength session${S === 1 ? '' : 's'} a week with ${sp.sport === 'Swimming' ? 'heavy pulling and leg strength (starts and turns), plus rotator cuff work for the shoulders' : sp.kind === 'hybrid' ? 'heavy lifts at 4–6 reps; their own sessions cover the running and stations' : `heavy, low-rep lifts (3–6 reps)${sp.sport === 'Cycling' ? '' : ', jumps and heavy calf work'}, which improve economy and resilience without bulk`}. Lift on a hard day (their key session first, lifting at least 6 hours later) or after an easy day; never the day before a long session or race.`);
+  if (taper) why.push(taper.text);
+  if (mode === 'endurance') why.push(sp.planBy ? `Their ${sp.sport.toLowerCase()} plan comes from ${sp.planBy}: this programme is the strength side only, so agree the week with them.` : `Record who writes their ${sp.sport.toLowerCase()} plan on the lifestyle page: this programme is the strength side only.`);
   else if (mode === 'season' && sp.inSeason) why.push(`${sp.sport}, ${sp.season.toLowerCase()}: ${S === 1 ? 'one short session a week' : 'a full session after the match and a short power session before the next'}, ${level === 'beginner' || young18 ? '2 sets on the main lifts, well short of failure' : '2–3 sets of 3–5 on the main lifts'} to keep strength without soreness on match day. Nothing hard the day before a match.`);
   else if (mode === 'season') why.push(`${sp.sport}, ${sp.season.toLowerCase()}${sp.seasonSet ? '' : ' (season not set)'}: ${level === 'beginner' || young18 ? 'landings and simple jumps first while fresh, then technique and base strength on the main lifts' : sp.season === 'Pre-season' ? `strength turning into power: ${['team', 'court'].includes(sp.kind) ? 'jumps and sprints' : 'jumps, throws and Olympic-lift variations'} first, heavy main lifts at 3–5 reps` : 'building strength and muscle: power work first while fresh, then heavier main lifts at 5–8 reps'}${sp.plays ? `, ${S} days so it fits round their ${sp.sport.split(' /')[0].toLowerCase()} training` : ''}.`);
   else if (S === 4) why.push('4 strength days: upper / lower, so every muscle is trained twice a week with a day to recover.');
@@ -279,12 +283,12 @@ export function buildProgramme(client) {
   const prevent = sp && !move && !seated ? preventionFor(sp) : [];
   const prevCount = new Map();
   const upperDay = name => /Upper|Push|Pull|Seated/.test(name) && !/Bench|Strength [AB]/.test(name);
-  const matchDays = mode === 'season' && sp.inSeason ? matchWeekDays(sp, split.days.length) : [];
+  const matchDays = mode === 'season' && sp.inSeason ? matchWeekDays(sp, split.days.length) : mode === 'endurance' ? enduranceWeekDays(sp, split.days.length) : [];
   const dayTemplate = (name, k) => {
     // Within 2 days of the next match: no hard eccentric hamstring work (Nordics, Romanian deadlifts).
     const nearMatch = name === 'In-season power' || (matchDays[k] && /MD−[12]\b/.test(matchDays[k].label));
     const rot = sp?.kind === 'rotational';
-    let t = DAYS[name].filter(([, slot]) => !(nearMatch && /^hinge/.test(slot))).map(([g, slot, kind]) => [g, slot === 'JUMP' ? powerSlot(level, rot ? 'upper' : 'jump', I.block) : slot === 'UPPER' ? powerSlot(level, 'upper') : slot, kind]);
+    let t = DAYS[name].filter(([, slot, kind]) => !(nearMatch && /^hinge/.test(slot)) && !(taper && (kind === 'power' || slot === 'JUMP'))).map(([g, slot, kind]) => [g, slot === 'JUMP' ? powerSlot(level, rot ? 'upper' : 'jump', I.block) : slot === 'UPPER' ? powerSlot(level, 'upper') : slot, kind]);
     t = t.filter(([g, slot], i) => !(rot && g === 'Power' && t.findIndex(([g2]) => g2 === 'Power') !== i));
     if (mode === 'season' && !sp.inSeason) {
       const power = upperDay(name) ? [['Power', powerSlot(level, 'upper'), 'power']]
@@ -339,6 +343,8 @@ export function buildProgramme(client) {
       else if (mode === 'season' && sp.inSeason && d.role === 'main') Object.assign(d, name === 'In-season power' ? { top: false, sets: '2–3', reps: '3', rest: '2 min', style: 'intent', note: 'Prime: fast and crisp, well short of failure' } : { top: false, sets: '2–3', reps: '3–5', rest: '2–3 min', note: 'Maintenance: heavy but few sets, 2–3 reps in reserve' });
       else if (mode === 'season' && sp.season === 'Off-season' && !young18 && big) Object.assign(d, { reps: '5–8', rest: '2 min' });
       const role = ['power', 'prevention', 'comp'].includes(d.role) ? d.role : d.top ? 'strength' : d.role === 'main' ? 'main' : 'volume';
+      // Taper and race week: about half the sets, same weights. After the event: 2 easy sets.
+      if (taper) Object.assign(d, taper.phase === 'recovery' ? { sets: '2', note: 'After the event: light, well short of failure' } : { sets: String(Math.max(1, Math.round(Math.max(...(String(d.sets).match(/\d+/g) || [2]).map(Number)) / 2))), note: taper.phase === 'race' ? 'Race week: half the sets, same weight, crisp' : 'Taper: half the sets, same weight' });
       cands.push({ ex: id, group: gname, sets: d.sets, reps: d.reps, rest: d.rest, style: d.style, role, ...(d.note && (kind || role === 'comp' || mode) ? { note: d.note } : {}) });
     }
     const mins = it => itemMinutes({ ex: it.ex, sets: it.sets, reps: it.reps, rest: it.rest, style: it.style });
@@ -354,7 +360,8 @@ export function buildProgramme(client) {
     trimCbm();
     // Add exercises while they fit (at least the minimum), then use the low end of set ranges if still over.
     const items = []; let t = 0;
-    for (const it of cands) { const m = mins(it); if (items.length < minN || t + m <= avail()) { items.push(it); t += m; } }
+    // Taper, race week and recovery: the main exercises only, so the session is shorter, not filled with extras.
+    for (const it of cands) { const m = mins(it); if (items.length < minN || (!taper && t + m <= avail())) { items.push(it); t += m; } }
     if (t > avail()) { for (const it of items) if (/–/.test(String(it.sets))) it.sets = String(lowSets(it.sets)); t = items.reduce((x, it) => x + mins(it), 0); }
     const md = matchDays[k];
     const nm = name === 'In-season full' ? 'Match week: full' : name === 'In-season power' ? 'Match week: power' : repeat ? `${name} ${nth}` : name;

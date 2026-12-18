@@ -20,8 +20,8 @@ import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
-import { POWER } from '../data/sport.js';
-import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, cardioAboveLevel, machineWarning, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
+import { POWER, sportProfile } from '../data/sport.js';
+import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, cardioAboveLevel, machineWarning, paceGuide, wantsRun, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -343,6 +343,7 @@ function renderEditor(ctx, client, s) {
         ${m.kit || impactNote(c) ? `<p class="muted small">${esc(m.kit || impactNote(c))}</p>` : ''}
         ${above ? `<div class="mi-why small">⚠ ${esc(above)}: build up with easier structures first unless you know they're ready.</div>` : ''}
         ${mw ? `<div class="mi-why small">⚠ ${esc(mw)}</div>` : ''}
+        ${cm && m.method !== 'run-walk' && (/treadmill|jog|run/i.test(m.machine || '') || (!m.machine && wantsRun(c, sportProfile(c)))) && paceGuide(c, m.method) ? `<p class="muted small">${esc(paceGuide(c, m.method))}</p>` : ''}
         ${cm && m.steps?.length ? `<ol class="cardio-steps">${m.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
         <p class="muted small">Intensity: RPE ${esc(cm.rpe)} · talk test: ${esc(cm.talk.toLowerCase())}${hr?.text ? ` · about ${esc(hr.text)}` : ''}${hr?.note ? ` · ${esc(hr.note)}` : ''}</p>
         <p class="muted small">${esc(cm.cue)}</p>` : ''}`;

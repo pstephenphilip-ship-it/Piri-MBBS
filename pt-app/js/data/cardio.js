@@ -133,7 +133,7 @@ export function cardioEntries(client, { before } = {}) {
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
-export const fmtPace = p => p ? `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, '0')} /km` : '';
+export const fmtPace = p => { if (!p) return ''; const sec = Math.round(p * 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} /km`; };
 
 const addDaysYmd = addDays;
 /** Totals for logged cardio between two dates (from inclusive, to exclusive). */
@@ -178,14 +178,40 @@ export function runWalkStage(client, date) {
   return { stage: cur, why: `Stage ${cur}: ${atCur.length === 1 ? 'one more comfortable session to move up' : 'repeat until 2 sessions feel comfortable'}` };
 }
 
-/** Estimated maximum heart rate (Tanaka: 208 − 0.7 × age) and a bpm range for a method, or null when heart rate isn't a good guide. */
+/** The most recent recorded value of an assessment field, with its date, or null. */
+export function latestValue(client, field) {
+  const xs = (client?.assessments || []).filter(a => num(a.values?.[field]) != null).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return xs.length ? { value: num(xs[0].values[field]), date: xs[0].date || '' } : null;
+}
+
+/**
+ * Estimated maximum heart rate (Tanaka: 208 − 0.7 × age) and a bpm range for a method, or null when heart rate isn't a good guide.
+ * With a resting heart rate recorded, the range uses heart rate reserve (Karvonen), converting the method's %max to %reserve.
+ */
 export function hrTarget(client, method) {
   const age = ageFrom(client?.dob), R = client ? riskProfile(client) : null;
   if (age == null || !method) return null;
   if (R && (R.ids.includes('betablockers') || R.ids.includes('pregnant') || R.ids.includes('heart'))) return { note: 'Use RPE and the talk test: heart rate isn\'t a reliable guide here (medication, pregnancy or a heart condition).' };
   const max = Math.round(208 - 0.7 * age);
+  const rest = latestValue(client, 'rhr')?.value;
+  if (rest && rest >= 35 && rest < max - 40) {
+    // %max ≈ 0.64 × %reserve + 37 (Swain), so %reserve = (%max − 37) / 0.64.
+    const [lo, hi] = method.hr.map(p => { const rr = Math.min(100, Math.max(20, (p - 37) / 0.64)); return Math.round(rest + (max - rest) * rr / 100); });
+    return { max, lo, hi, rest, text: `${lo}–${hi} bpm (heart rate reserve from a resting HR of ${rest} and an estimated max of ${max})` };
+  }
   const [lo, hi] = method.hr.map(p => Math.round(max * p / 100));
-  return { max, lo, hi, text: `${lo}–${hi} bpm (${method.hr[0]}–${method.hr[1]}% of an estimated max of ${max})` };
+  return { max, lo, hi, text: `${lo}–${hi} bpm (${method.hr[0]}–${method.hr[1]}% of an estimated max of ${max}; record resting HR for a more personal range)` };
+}
+
+// Running paces from a recent 5 km time, as seconds per km added to 5 km pace: [from, to].
+const PACE_OFFSET = { recovery: [90, 120], steady: [60, 90], long: [60, 90], 'machine-circuit': null, fartlek: [60, 90], 'easy-int': [20, 40], tempo: [15, 25], 'aerobic-int': [-5, 5], pyramid: [-5, 5], hiit: [-20, -10] };
+/** An optional running pace guide from their latest 5 km test, or ''. */
+export function paceGuide(client, methodId) {
+  const t = latestValue(client, 'run5kTime'), off = PACE_OFFSET[methodId];
+  if (!t || !off) return '';
+  const p = t.value / 5, at = s => fmtPace(p + s / 60).replace(' /km', '');
+  const surge = methodId === 'fartlek' ? `; surges about ${at(10)}–${at(25)}` : '';
+  return `Running pace guide from their 5 km (${fmtPace(p)}${t.date ? `, ${t.date}` : ''}): ${['easy-int', 'tempo', 'aerobic-int', 'pyramid', 'hiit'].includes(methodId) ? 'hard parts' : 'about'} ${at(off[0])}–${at(off[1])} /km${surge}. Effort comes first: slow down on hills, heat or a bad day.`;
 }
 
 /** Low-impact kit note when running isn't advised yet (pregnancy, after birth until cleared), or ''. */

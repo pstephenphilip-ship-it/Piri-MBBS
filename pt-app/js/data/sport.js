@@ -36,10 +36,13 @@ export function sportProfile(client, date = today()) {
   const hours = num(L.sportHours), km = num(L.sportKm);
   const eventDate = L.eventDate || '';
   const weeksOut = eventDate ? weeksUntil(date, eventDate) : null;
+  const daysOut = eventDate ? Math.round((new Date(eventDate + 'T12:00:00') - new Date(date + 'T12:00:00')) / 864e5) : null;
+  const longDay = WEEKDAYS.indexOf(L.longDay);
   const season = SEASONS.includes(L.season) ? L.season : 'Off-season';
   return {
     sport: sport || 'their sport', kind, season, seasonSet: SEASONS.includes(L.season), position: L.position || '',
-    matchDays, teamDays, hours, km, eventDate, weeksOut,
+    matchDays, teamDays, hours, km, eventDate, weeksOut, daysOut,
+    keyDays: idx(L.keyDays), longDay: longDay >= 0 ? longDay : null, distance: L.eventDistance || '', planBy: (L.runPlanBy || '').trim(),
     endurance: ENDURANCE_KINDS.has(kind),
     plays: teamDays.length > 0 || (hours ?? 0) >= 2 || (km ?? 0) >= 10,
     inSeason: ['In-season', 'Competition / taper'].includes(season),
@@ -134,6 +137,39 @@ export function matchWeekDays(sp, n) {
     if (power) out.push({ day: power.d, label: `MD−${power.before}`, full: false });
   }
   return out;
+}
+
+/**
+ * Endurance athletes: which days suit strength work around their own training. Hard sessions (key days)
+ * are the best days (after the session, or 6+ hours apart: keep hard days hard); otherwise an easy day.
+ * Never the long-session day or the day before it or before a key session. Returns [{ day, label }].
+ */
+export function enduranceWeekDays(sp, n) {
+  const K = sp?.keyDays || [], Ld = sp?.longDay;
+  if ((!K.length && Ld == null) || !n) return [];
+  const before = d => (d + 1) % 7;
+  const bad = new Set([...(Ld != null ? [Ld, (Ld + 6) % 7] : []), ...K.map(k => (k + 6) % 7).filter(d => !K.includes(d))]);
+  const cands = [0, 1, 2, 3, 4, 5, 6].filter(d => !bad.has(d)).map(d => ({ d, key: K.includes(d), afterLong: Ld != null && d === before(Ld) }))
+    .sort((a, b) => (b.key - a.key) || (a.afterLong - b.afterLong) || a.d - b.d);
+  const out = [];
+  for (const c of cands) {
+    if (out.length >= n) break;
+    if (out.some(o => Math.min(Math.abs(o.day - c.d), 7 - Math.abs(o.day - c.d)) < 2)) continue;
+    out.push({ day: c.d, label: c.key ? 'a hard session day: after it, or 6+ hours apart' : c.afterLong ? 'the day after the long session: keep it light' : 'an easy day' });
+  }
+  return out.sort((a, b) => a.day - b.day);
+}
+
+/** The taper and recovery around an endurance event, for the strength side only: null, or { phase, text }. */
+export function enduranceTaper(sp) {
+  if (!sp?.endurance || sp.daysOut == null) return null;
+  const long = /marathon|ultra|70\.3|full|ironman/i.test(sp.distance) && !/half/i.test(sp.distance);
+  const taperWeeks = long ? 3 : /half/i.test(sp.distance) || /70\.3/.test(sp.distance) ? 2 : 1;
+  const d = sp.daysOut;
+  if (d < 0 && d >= -14) return { phase: 'recovery', text: `${-d} day${d === -1 ? '' : 's'} after their event: 1–2 weeks of mobility and light strength (2 sets, well short of failure, no jumps) before building again.` };
+  if (d >= 0 && d <= 7) return { phase: 'race', text: 'Race week: one short strength session 4+ days before the event, about half the usual sets, nothing new and no jumps.' };
+  if (d > 7 && d <= taperWeeks * 7) return { phase: 'taper', text: `Taper (${Math.ceil(d / 7)} week${Math.ceil(d / 7) === 1 ? '' : 's'} out${sp.distance ? `, ${sp.distance}` : ''}): about half the sets, the same weights, no plyometrics.` };
+  return null;
 }
 
 /** Powerlifting competition lifts and their paused variations. */

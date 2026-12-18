@@ -134,6 +134,21 @@ export const TESTS = [
       if (!lb || age == null || !['Male', 'Female'].includes(c?.sex)) return r('Needs weight (BMI test), date of birth and sex');
       return r(`VO₂ max ≈ ${round(132.853 - 0.0769 * lb - 0.3877 * age + 6.315 * (c.sex === 'Male' ? 1 : 0) - 3.2649 * t - 0.1565 * hr)} ml/kg/min`, 'ok');
     } },
+  { id: 'run5k', short: '5 km run', name: '5 km run (or parkrun)', group: 'Fitness', done: ['run5kTime'],
+    why: 'For runners: a simple, repeatable benchmark that also sets their training paces. Retest every 6–8 weeks.',
+    how: 'A timed 5 km at their best steady effort (a parkrun works well), after a 10-minute warm-up. Record the time in minutes: 27:30 is 27.5.',
+    fields: [{ id: 'run5kTime', label: 'Time', unit: 'min', step: 0.1 }],
+    careful: { asthma: 'Have the reliever inhaler to hand.', older: 'Only for experienced runners; otherwise use the Rockport walk.', hypertension: 'Only if blood pressure is controlled; a steady effort, not a sprint finish.', diabetes1: 'Check blood glucose before and after.', diabetes2: 'Check blood glucose before and after if on insulin or sulfonylureas.', postnatal: 'Only once they are cleared to return to running.', knee: 'Only if running is comfortable for them now.' },
+    not: {
+      pregnant: 'No maximal tests in pregnancy: use the talk test instead.',
+      heart: 'Heart condition: no fitness test that pushes the heart rate up.',
+      betablockers: 'A hard effort test is not advised: use the 6-minute walk and RPE instead.',
+      longcovid: 'Long COVID: no maximal tests; use the 6-minute walk at a comfortable pace.',
+      copd: 'Lung condition: use the 6-minute walk, not a maximal test.',
+      recentinjury: 'Recent injury: wait until their physio is happy with running.',
+      hipreplacement: 'Joint replacement: running tests are not advised; use the Rockport walk.', kneereplacement: 'Joint replacement: running tests are not advised; use the Rockport walk.',
+    },
+    result: v => { const t = num(v.run5kTime); if (!t) return null; const ms = x => { const sec = Math.round(x * 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }; return r(`${ms(t)} · pace ${ms(t / 5)} /km`, 'ok'); } },
   { id: 'sixmin', short: '6-min walk', name: '6-minute walk', group: 'Fitness',
     why: 'Everyday walking capacity, for older or deconditioned clients.',
     how: 'Walk back and forth along a measured 20–30 m course for 6 minutes. Rests allowed; the clock keeps running.',
@@ -247,6 +262,8 @@ export function recommendTests(client, conditionIds = []) {
   for (const sid of client.goal?.secondary || []) extra.push(...(GOAL_BY_ID[sid]?.priority || []));
   if (age != null && age >= 65 && !priority.includes('chair')) extra.push('chair', 'balance');
   if (!priority.includes('bp')) priority.unshift('bp');
+  // Runners: the 5 km test sets their paces.
+  if (/run|triathlon|parkrun|athletics/i.test(client.lifestyle?.values?.sport || '') || /\b(run|running|jog|5 ?k|10 ?k|parkrun|marathon)\b/i.test(`${client.goal?.success || ''} ${client.goal?.why || ''}`)) extra.push('run5k');
   // Where the aerobic test isn't suitable, the 6-minute walk takes its place (unless that is set aside too).
   const swap = id => id === 'aerobic' && Object.keys(TEST_BY_ID.aerobic.not || {}).some(c => conds.has(c)) && !Object.keys(TEST_BY_ID.sixmin.not || {}).some(c => conds.has(c)) ? ['aerobic', 'sixmin'] : [id];
   priority = priority.flatMap(swap); extra = extra.flatMap(swap);

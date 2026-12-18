@@ -6,7 +6,7 @@ import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { shortDate, parseYmd } from './calendar.js';
 import { esc, h, chevron } from '../ui.js';
 import { addDays, mondayOf, ymd } from '../data/weekly.js';
-import { cardioEntries, cardioTotals, fmtPace, runWalkStage, stageText, CARDIO_BY_ID } from '../data/cardio.js';
+import { cardioEntries, cardioTotals, fmtPace, runWalkStage, stageText, CARDIO_BY_ID, latestValue } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 const kg = v => `${+(+v).toFixed(1)} kg`;
@@ -54,6 +54,10 @@ function cardioSection(client) {
   const runs = xs.filter(e => e.run && e.method !== 'run-walk' && e.pace && e.km >= 1);
   const best = runs.length ? runs.reduce((a, b) => b.pace < a.pace ? b : a) : null;
   const name = e => CARDIO_BY_ID[e.method]?.name.replace(/ \(.*\)$/, '') || e.machine || 'Cardio';
+  // 5 km test: shown with a retest prompt after 8 weeks (only once they run).
+  const t5 = latestValue(client, 'run5kTime'), age5 = t5?.date ? Math.round((Date.parse(today) - Date.parse(t5.date)) / 864e5) : null;
+  const test5 = t5 ? `<p class="small" style="margin:0"><strong>5 km test:</strong> ${esc(fmtPace(t5.value / 5))} (${esc(fmtPace(t5.value).replace(' /km', ''))})${t5.date ? `, ${esc(shortDate(t5.date))}` : ''}.${age5 != null && age5 >= 56 ? ` <span class="tag warn">Retest due</span> <a class="link" href="#/clients/${client.id}/assessments">Record a new one</a>` : ''}</p>`
+    : runs.length >= 3 ? `<p class="small muted" style="margin:0">They're running regularly: a 5 km test (or parkrun) on the Assessments page sets their training paces.</p>` : '';
   return `<section class="card stack cardio-prog">
     <div class="sec-head"><h3>Cardio</h3><span class="meta">${xs.length} session${xs.length === 1 ? '' : 's'} logged</span></div>
     <div class="tiles-row">
@@ -63,6 +67,7 @@ function cardioSection(client) {
     </div>
     <div><div class="small muted">Minutes a week (last 6 weeks; the line is 150 min)</div>
       <div class="cw-bars">${weeks.map(w => `<div class="cw-col" title="${esc(shortDate(w.m))}: ${w.mins} min${w.km ? `, ${w.km} km` : ''}"><span class="cw-bar"><b style="height:${Math.round(w.mins / maxM * 100)}%"></b><i style="bottom:${Math.round(150 / maxM * 100)}%"></i></span><span class="cw-val tnum">${w.mins}</span><span class="cw-lab">${esc(parseYmd(w.m).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</span></div>`).join('')}</div></div>
+    ${test5}
     <div class="table-wrap"><table class="perf-full"><thead><tr><th>Date</th><th>Session</th><th>Time</th><th>km</th><th>Pace</th><th>HR</th><th>RPE</th></tr></thead><tbody>
       ${xs.slice(0, 10).map(e => `<tr><td><a href="#/clients/${client.id}/sessions/${e.sessionId}">${esc(parseYmd(e.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</a></td><td>${e.stage ? `Run–walk ${e.stage}` : esc(name(e))}${e.pain ? ' <span class="tag warn">niggle</span>' : ''}</td><td>${e.mins ? `${e.mins}′` : '–'}</td><td>${e.km ?? '–'}</td><td>${e.pace ? esc(fmtPace(e.pace).replace(' /km', '')) : '–'}</td><td>${e.hr ?? '–'}</td><td>${e.rpe ?? '–'}</td></tr>`).join('')}
     </tbody></table></div>
