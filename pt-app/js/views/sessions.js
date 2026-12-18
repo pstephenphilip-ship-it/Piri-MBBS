@@ -13,7 +13,7 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment, riskProfile } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, autoRamp, adaptRampItem } from '../data/warmups.js';
-import { clientLevel, METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet, levelOnly } from '../data/methods.js';
+import { clientLevel, METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet, levelOnly, SET_TYPES, setType } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
@@ -422,19 +422,28 @@ function renderEditor(ctx, client, s) {
           <a class="small" href="#/clients/${client.id}/progress/${m.ex}">Full history (${past.length})</a></div>
       </div>`;
     };
+    // Notes for sets you changed yourself: what to do, and a warning when it's above their experience.
+    const setNotes = m => {
+      const ids = [...new Set((m.log || []).map((r, j) => r.type && r.type !== 'straight' && r.type !== m.tech ? setType(m, j) : '').filter(Boolean))];
+      return ids.map(id => { const v = SET_TYPES[id], no = v.tech ? techOk().get(v.tech) : '', sets = m.log.map((r, j) => setType(m, j) === id ? j + 1 : 0).filter(Boolean);
+        return `<div class="mi-why small">${no ? '⚠ ' : ''}<strong>Set ${sets.join(', ')}: ${esc(v.name)}.</strong> ${esc(v.cue || '')}${no ? ` ${levelOnly(no) ? 'Above their experience: your call, so watch their form.' : `Not advised: ${esc(no)}.`}` : ''}</div>`; }).join('');
+    };
     const setLog = (m, i, last) => {
       const plannedKg = (String(m.load || '').match(/[\d.]+(?=\s*kg)/i) || [''])[0];
       const tech = TECHNIQUES[m.tech];
-      const ls = j => last ? last.sets[j] || last.sets.at(-1) : null;
-      const lastTxt = j => { const x = last?.sets[j]; return x ? `${x.kg == null ? 'BW' : +x.kg.toFixed(2)}×${x.reps}` : '–'; };
+      // Warm-up sets aren't in last time's working sets, so line rows up by working-set number.
+      const wk = j => setType(m, j) === 'warmup' ? -1 : m.log.slice(0, j).filter((r, k) => setType(m, k) !== 'warmup').length;
+      const ls = j => last && wk(j) >= 0 ? last.sets[wk(j)] || last.sets.at(-1) : null;
+      const lastTxt = j => { const x = wk(j) >= 0 ? last?.sets[wk(j)] : null; return x ? `${x.kg == null ? 'BW' : +x.kg.toFixed(2)}×${x.reps}` : '–'; };
       return `<div class="set-log ${last ? 'has-last' : ''}">
         ${last ? `<div class="mi-last small"><span class="gp-k">Last time</span> ${esc(shortDate(last.date))}: <strong class="tnum">${esc(last.summary)}</strong></div>` : ''}
         <div class="set-log-head small"><span>Set</span>${last ? '<span>Last</span>' : ''}<span>kg</span><span>Reps</span><span></span></div>
-        ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}${tech?.mark && j === m.log.length - 1 ? `<small class="set-tech">${esc(tech.mark)}</small>` : ''}</span>
+        ${m.log.map((r, j) => `<div class="set-row"><span class="set-n">${j + 1}${SET_TYPES[setType(m, j)].mark ? `<small class="set-tech ${setType(m, j) === 'warmup' ? 'warm' : ''}">${esc(SET_TYPES[setType(m, j)].mark)}</small>` : ''}<select class="set-type" data-set-type="${i}.${j}" aria-label="Set ${j + 1} type">${Object.entries(SET_TYPES).map(([k, v]) => { const no = v.tech ? techOk().get(v.tech) : '', warn = levelOnly(no); return `<option value="${k}" ${setType(m, j) === k ? 'selected' : ''} ${no && !warn && setType(m, j) !== k ? 'disabled' : ''}>Set ${j + 1}: ${esc(v.name)}${warn ? ' · ⚠ ' + esc(no.toLowerCase()) : no ? ' · not advised: ' + esc(no) : ''}</option>`; }).join('')}</select></span>
           ${last ? `<span class="set-last tnum">${esc(lastTxt(j))}</span>` : ''}
           <input data-k="workout.main.${i}.log.${j}.kg" value="${esc(r.kg)}" inputmode="decimal" placeholder="${esc(plannedKg || (ls(j)?.kg != null ? String(+ls(j).kg.toFixed(2)) : 'BW'))}" aria-label="Set ${j + 1} weight in kg">
           <input data-k="workout.main.${i}.log.${j}.reps" value="${esc(r.reps)}" inputmode="numeric" placeholder="${esc(repsForSet(m.reps, j))}" aria-label="Set ${j + 1} reps">
           <button type="button" class="icon-btn sm" data-rm-set="${i}.${j}" aria-label="Remove set ${j + 1}">✕</button></div>`).join('')}
+        ${setNotes(m)}
         <div class="set-log-foot"><button type="button" class="btn sm" data-add-set="${i}">+ Set</button>
           <label class="check"><input type="checkbox" data-k="workout.main.${i}.done" ${m.done ? 'checked' : ''}><span>Done</span></label></div>
         ${m.actual && !(m.log || []).some(r => r.reps) ? `<p class="muted small" style="margin:0">Earlier note: ${esc(m.actual)}</p>` : ''}
@@ -655,6 +664,10 @@ function renderEditor(ctx, client, s) {
       else prescribe();
       persist(); draw(); if (e.target.value) toast(`Applied: ${METHOD_BY_ID[e.target.value].name}`); return;
     }
+    if (e.target.matches('[data-set-type]')) {
+      const [i, j] = e.target.dataset.setType.split('.').map(Number); const m = s.workout.main[i];
+      m.log[j].type = e.target.value; persist(); draw(); return;
+    }
     if (e.target.matches('[data-tech]')) {
       const m = s.workout.main[+e.target.dataset.tech]; const id = e.target.value;
       if (id) setTech(m, id, true, recommendMethods(store.getClient(client.id)).plan.primary); else { delete m.tech; m.techBy = 'you'; }   // "none" is a choice too
@@ -664,7 +677,7 @@ function renderEditor(ctx, client, s) {
     if (e.target.dataset.k === 'title' && s.kind === 'workout' && !s.workout.ramp?.type) { persist(); draw(); return; }
     if (e.target.matches('[data-copy]') && e.target.value) {
       const p = sessionsOf(client.id).find(x => x.id === e.target.value);
-      const w = structuredClone(p.workout); if (w.ramp) w.ramp.checked = {}; w.main.forEach(m => { m.actual = ''; m.done = false; if (m.log) m.log = m.log.map(() => ({ kg: '', reps: '' })); });
+      const w = structuredClone(p.workout); if (w.ramp) w.ramp.checked = {}; w.main.forEach(m => { m.actual = ''; m.done = false; if (m.log) m.log = m.log.map(r => ({ ...(r.type ? { type: r.type } : {}), kg: '', reps: '' })); });
       if (!w.main.some(m => m.block)) w.main.push(...s.workout.main.filter(m => m.block));   // keep today's core, balance & mobility
       s.workout = w; if (!s.title) s.title = p.title; persist(); draw(); toast('Copied: adjust the loads for today');
     }
@@ -737,7 +750,7 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.useLast) {
       const m = w.main[+t.dataset.useLast];
       const last = exerciseHistory(store.getClient(client.id), m.ex, { exclude: s.id, before: s.date })[0];
-      m.log = last.sets.map((x, j) => ({ kg: x.kg ?? '', reps: m.log[j]?.reps || '' }));
+      m.log = last.sets.map((x, j) => ({ kg: x.kg ?? '', reps: m.log[j]?.reps || '', ...(m.log[j]?.type ? { type: m.log[j].type } : {}) }));
       m.sets = String(m.log.length);
       if (!m.load && last.top.kg) m.load = `${last.top.kg} kg`;
       persist(); draw(); return toast('Filled in last session\'s weights');

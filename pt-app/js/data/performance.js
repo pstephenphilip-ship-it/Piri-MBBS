@@ -14,7 +14,7 @@ function parseLegacy(text) {
 
 /** The sets actually performed for one main-workout item. */
 export function setsOf(item) {
-  const logged = (item.log || []).map(r => ({ kg: num(r.kg), reps: num(r.reps) })).filter(r => r.reps != null && r.reps > 0);
+  const logged = (item.log || []).filter(r => r.type !== 'warmup').map(r => ({ kg: num(r.kg), reps: num(r.reps) })).filter(r => r.reps != null && r.reps > 0);   // warm-ups don't count
   return logged.length ? logged : parseLegacy(item.actual);
 }
 

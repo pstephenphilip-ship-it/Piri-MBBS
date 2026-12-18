@@ -259,6 +259,20 @@ export const TECHNIQUES = {
     byGoal: { strength: { sets: '3', reps: '4-6-8', rest: '2–3 min' }, sport: { sets: '3', reps: '4-6-8', rest: '2–3 min' } } },
   triangle: { name: 'Triangle pyramid', method: 'triangle', extra: 0, cue: 'Build up to the top set of 8, then take load off again.', dose: { sets: '5', reps: '12-10-8-10-12', rest: '90 s' } },
 };
+/** What a single set can be. Techniques come from TECHNIQUES; pyramids are whole-exercise schemes, so they aren't here. */
+export const SET_TYPES = {
+  straight: { name: 'Normal set', mark: '' },
+  warmup: { name: 'Warm-up set', mark: 'W', cue: 'Lighter, not counted as a working set.' },
+  ...Object.fromEntries(['drop', 'rest-pause', 'cluster', 'forced', 'negatives'].map(id => [id, { name: TECHNIQUES[id].name, mark: TECHNIQUES[id].mark || 'Neg', cue: TECHNIQUES[id].cue.replace(/^Last set: (.)/, (_, c) => c.toUpperCase()), tech: id }])),
+};
+/** The type of set j: your choice on that set, else the exercise's technique on the last set (or every set for cluster/negatives). */
+export function setType(m, j) {
+  const r = m.log?.[j];
+  if (r?.type && SET_TYPES[r.type]) return r.type;
+  const n = m.log?.length || parseInt(m.sets) || 1;
+  if (m.tech === 'cluster' || m.tech === 'negatives') return m.tech;
+  return TECHNIQUES[m.tech]?.mark && j === n - 1 ? m.tech : 'straight';
+}
 // Techniques an intermediate client may use (the rest need advanced experience).
 const INTER_TECH = new Set(['drop', 'pyramid-up', 'pyramid-down']);
 

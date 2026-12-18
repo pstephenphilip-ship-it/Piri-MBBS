@@ -48,7 +48,7 @@ const weeksBetween = (a, b) => Math.round((parse(b) - parse(a)) / (7 * 864e5));
 const plannedSets = m => { const n = (String(m.sets || '').match(/\d+/g) || []).map(Number); return n.length ? Math.round(n.reduce((a, b) => a + b) / n.length) : 0; };
 /** Working sets for one exercise: logged sets in a completed session, else the plan. */
 export function setsOf(m, completed) {
-  if (completed) { const logged = (m.log || []).filter(r => r.reps || r.kg).length; return logged || (m.done ? plannedSets(m) : 0); }
+  if (completed) { const logged = (m.log || []).filter(r => (r.reps || r.kg) && r.type !== 'warmup').length; return logged || (m.done ? plannedSets(m) : 0); }
   return plannedSets(m);
 }
 

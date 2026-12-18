@@ -2,7 +2,7 @@
 // session length (supersets, circuits, drop sets… as the client allows).
 import { EXERCISES } from './exercises.js';
 import { riskProfile } from './screening.js';
-import { METHOD_BY_ID, TECHNIQUES, applyMethod, recommendMethods, prescribeGoal, addTechniques } from './methods.js';
+import { METHOD_BY_ID, TECHNIQUES, setType, applyMethod, recommendMethods, prescribeGoal, addTechniques } from './methods.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 const COMPOUND = new Set(['Squat', 'Lunge', 'Hinge', 'Push', 'Pull']);
@@ -42,7 +42,9 @@ export function itemMinutes(m) {
   const n = setsOf(m), rest = secs(m.rest, 60);
   let t = 0;
   for (let j = 0; j < n; j++) t += workSecs(m, j) + (j < n - 1 ? rest : 0);
-  if (TECHNIQUES[m.tech]) t += TECHNIQUES[m.tech].extra;                 // the extra mini-sets
+  const own = (m.log || []).some(r => r.type);
+  if (own) for (let j = 0; j < n; j++) { const id = setType(m, j); if (TECHNIQUES[id]) t += TECHNIQUES[id].extra * (id === 'cluster' ? 1 / n : 1); }   // set-by-set choices
+  else if (TECHNIQUES[m.tech]) t += TECHNIQUES[m.tech].extra;                 // the extra mini-sets
   else if (/drop set|rest-pause|forced reps/i.test(m.scheme || '')) t += 45;   // older plans
   return (t + 45) / 60;
 }
