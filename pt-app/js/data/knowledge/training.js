@@ -139,7 +139,7 @@ ${table(['Goal', 'Intensity', 'Reps', 'Sets', 'Rest', 'Frequency per muscle'], [
 ${table(['', 'Health', 'Improving fitness'], [
   ['Frequency', 'Most days (150 min/week)', '3–5 sessions a week'],
   ['Intensity', 'Moderate (RPE about 12–13 on 6–20; 3–6 METs)', 'Moderate to vigorous (about 60–90% max heart rate)'],
-  ['Time', '10+ minute bouts, building to 30 min', '20–60 minutes'],
+  ['Time', 'Any amount counts (no minimum bout length); build to 150 min a week, e.g. 30 min on 5 days', '20–60 minutes'],
   ['Type', 'Rhythmic, large-muscle activity', 'Continuous, interval or fartlek'],
 ])}
 
@@ -242,13 +242,14 @@ ${table(['Structure', 'Typical session', 'Who it suits'], [
   <li>Estimated maximum heart rate (MHR) = <strong>220 − age</strong>. This can be wrong by 10–12 bpm either way; <strong>208 − (0.7 × age)</strong> (Tanaka) is more accurate in older adults.</li>
   <li><strong>Karvonen formula</strong> (heart rate reserve): target HR = ((MHR − resting HR) × % intensity) + resting HR. More individual because it accounts for fitness.</li>
 </ul>
-${table(['Zone', '% MHR', 'Feels like'], [
-  ['Recovery / light', '50–60%', 'Easy, can chat freely'],
-  ['Moderate (aerobic base)', '60–70%', 'Comfortable; can talk in sentences'],
-  ['Aerobic / tempo', '70–80%', 'Breathing harder; short sentences'],
-  ['Threshold', '80–90%', 'Hard; a few words only'],
-  ['Maximal', '90–100%', 'Very hard; short intervals only'],
+${table(['Zone', '% MHR', 'RPE (0–10)', 'Feels like'], [
+  ['1. Recovery', '50–60%', '2–3', 'Easy, can chat freely'],
+  ['2. Aerobic base (steady state)', '60–70%', '4–5', 'Comfortable; full sentences'],
+  ['3. Moderate', '70–80%', '6', 'Breathing harder; short sentences'],
+  ['4. Tempo / threshold', '80–90%', '7–8', 'Hard; a few words only'],
+  ['5. Maximal', '90–100%', '9–10', 'Very hard; short intervals only (go by RPE: heart rate lags in short reps)'],
 ])}
+<p>The cardio structures in the app use these same zones: steady state is zone 2, tempo is low zone 4, long intervals reach zone 4–5.</p>
 <p>Example: a 40-year-old with a resting HR of 70 working at 70%: MHR 180; Karvonen = ((180 − 70) × 0.7) + 70 = <strong>147 bpm</strong>.</p>
 
 ${HR_ZONES}

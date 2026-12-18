@@ -1198,3 +1198,13 @@ body.sheet-open { overflow: hidden; }
 .cw-bar i { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted, #888); }
 .cw-lab { color: var(--muted, #888); white-space: nowrap; }
 .wk-cardio { display: block; }
+
+/* Cardio item on a phone: machine and minutes side by side, the intensity summary full width so it isn't cut off. */
+@media (max-width: 520px) {
+  .detail-grid.three.cardio-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail-grid.three.cardio-head > :first-child { grid-column: auto; }
+  .detail-grid.three.cardio-head > :last-child { grid-column: 1 / -1; }
+}
+/* Keep focused fields clear of the sticky "Mark session completed" bar. */
+.sess .main-item :is(select, input, textarea) { scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 90px); }
+html { scroll-padding-bottom: calc(var(--tabbar-h, 0px) + 90px); }

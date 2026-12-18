@@ -21,7 +21,7 @@ export const CARDIO_METHODS = [
     bestFor: 'The day after a hard session, deload weeks, low-energy days.', warm: 0, cool: 0, min: 10, steady: true,
     cue: 'Keep it genuinely easy: you should finish feeling better than when you started.' },
   { id: 'steady', name: 'Steady state (zone 2)', family: 'Aerobic base', level: 'beginner', hard: false,
-    what: 'The same moderate pace for the whole session.', rpe: '4–6', hr: [60, 72], talk: 'Can talk in sentences, but not sing',
+    what: 'The same moderate pace for the whole session.', rpe: '4–5', hr: [60, 70], talk: 'Can talk in full sentences, but not sing',
     bestFor: 'Building an aerobic base, heart health, beginners, fat loss alongside strength training. Most cardio should be this.', warm: 3, cool: 3, min: 15, steady: true,
     cue: 'Settle into a pace you could hold for an hour. If you can only say a few words, slow down.' },
   { id: 'long', name: 'Long steady', family: 'Aerobic base', level: 'intermediate', hard: false,
@@ -34,7 +34,7 @@ export const CARDIO_METHODS = [
     surge: [30, 90], every: [180, 240],
     cue: 'Every 3–4 minutes, pick up the pace for 30–90 seconds (to the next lamp post, the end of a song), then ease back until breathing settles.' },
   { id: 'easy-int', name: 'Easy intervals', family: 'Intervals', level: 'beginner', hard: false,
-    what: 'Short bursts of brisk work with longer easy recoveries (e.g. walk–jog).', rpe: '6–7 work, 3–4 easy', hr: [70, 80], talk: 'Short sentences during the work',
+    what: 'Short bursts of brisk work with longer easy recoveries (e.g. walk–jog).', rpe: '6 brisk, 3 easy', hr: [70, 80], talk: 'Short sentences during the brisk parts',
     bestFor: 'Beginners moving beyond steady cardio; walk–jog progressions; fat loss.', warm: 5, cool: 3, min: 15,
     work: 60, rest: 120, reps: [4, 8], add: 1,
     cue: 'Brisk, not flat out: you should feel ready for the next one when the easy part ends.' },
@@ -77,7 +77,7 @@ export const CARDIO_METHODS = [
     bestFor: 'New and returning runners; anyone whose goal is to run 5 km or a parkrun.', warm: 5, cool: 3, min: 20,
     cue: 'Run slowly enough to talk in short sentences. Move up a stage after 2 comfortable sessions (RPE 6 or less, no pain); repeat a stage after a hard one (RPE 8+) or any niggle; drop back one stage after 2+ weeks off.' },
   { id: 'machine-circuit', name: 'Cardio machine circuit', family: 'Mixed pace', level: 'beginner', hard: false,
-    what: 'Rotating through 3–4 machines at a steady effort (cross training).', rpe: '5–6', hr: [65, 75], talk: 'Can talk in sentences',
+    what: 'Rotating through 3–4 machines at a steady effort (cross training).', rpe: '4–5', hr: [60, 70], talk: 'Can talk in sentences',
     bestFor: 'Variety, spreading the load across different joints, clients who get bored.', warm: 3, cool: 3, min: 20, steady: true,
     cue: 'Same effort on each machine; change machines every 5–8 minutes.' },
 ];
@@ -112,7 +112,7 @@ export function cardioAboveLevel(method, client) {
 }
 
 /* ---------- Logged cardio ---------- */
-const RUN_MACHINES = /treadmill|jog|run/i;
+const RUN_MACHINES = /treadmill|jog|run|track|hill/i;
 /**
  * Every logged cardio item, newest first: { date, sessionId, method, machine, mins, km, hr, rpe, pain, stage, run, pace }.
  * An item counts when it was ticked done or has a time, distance or RPE recorded.
@@ -192,6 +192,7 @@ export function hrTarget(client, method) {
   const age = ageFrom(client?.dob), R = client ? riskProfile(client) : null;
   if (age == null || !method) return null;
   if (R && (R.ids.includes('betablockers') || R.ids.includes('pregnant') || R.ids.includes('heart'))) return { note: 'Use RPE and the talk test: heart rate isn\'t a reliable guide here (medication, pregnancy or a heart condition).' };
+  if (['hiit', 'sit', 'tabata'].includes(method.id)) return { note: 'Go by RPE only: heart rate can\'t catch up in reps this short.' };
   const max = Math.round(208 - 0.7 * age);
   const rest = latestValue(client, 'rhr')?.value;
   if (rest && rest >= 35 && rest < max - 40) {
@@ -225,13 +226,25 @@ export function impactNote(client) {
   return '';
 }
 
-const IMPACT_MACHINES = /treadmill|jog|stair/i;
+const IMPACT_MACHINES = /treadmill|jog|run|track|hill|stair/i;
 /** A warning when a high-impact machine is chosen for someone who should keep cardio low impact, or ''. */
 export function machineWarning(machine, client, method) {
-  if (!client || !machine || !IMPACT_MACHINES.test(machine)) return '';
+  if (!machine) return '';
+  // All-out sprints need something that stops when they do.
+  if (['sit', 'tabata'].includes(method) && /treadmill/i.test(machine)) return 'All-out sprints aren\'t safe on a treadmill: use a bike, air bike, rower or a hill.';
+  if (!client || !IMPACT_MACHINES.test(machine)) return '';
   const note = impactNote(client);
   if (!note) return '';
-  return /stair/i.test(machine) ? 'Stair climbers load the knees: a bike or cross-trainer is kinder on the joints.' : method === 'run-walk' ? '' : 'Walking only on this, no running: see the low-impact note above.';
+  return /stair/i.test(machine) ? 'Stair climbers load the knees: a bike or cross-trainer is kinder on the joints.' : method === 'run-walk' ? '' : /walk/i.test(machine) || /treadmill/i.test(machine) ? 'Walking only on this, no running: see the low-impact note above.' : 'Running isn\'t advised for them yet: see the low-impact note above.';
+}
+
+/** Practical notes for a cardio item from the client's health screen (asthma, sight loss), or []. */
+export function cardioNotes(client, machine = '') {
+  if (!client) return [];
+  const ids = riskProfile(client).ids, out = [];
+  if (ids.includes('asthma')) out.push('Asthma: a longer, gradual warm-up (built in), reliever inhaler to hand; in cold, dry air cover the mouth and nose or train indoors.');
+  if (ids.includes('visual')) out.push(/treadmill/i.test(machine) ? 'Visual impairment: stand alongside, safety clip on, and agree a cue to slow or stop.' : /run|jog|walk|track|hill|cycl/i.test(machine) ? 'Visual impairment: a guide with a tether, or a clear, familiar route; agree the cues before starting.' : 'Visual impairment: talk them on and off the machine and agree a cue to slow or stop.');
+  return out;
 }
 
 /** Why a method isn't advised for this client, or ''. */
@@ -261,9 +274,11 @@ export function cardioNotAdvised(method, client) {
 }
 
 /** Warm-up and cool-down minutes: shorter after strength work (already warm) or when time is short. */
-function ends(m, mins, finisher) {
+function ends(m, mins, finisher, longWarm) {
   let warm = m.warm, cool = m.cool;
   if (finisher) warm = Math.min(warm, 3);
+  // Asthma: a longer, gradual warm-up (also after strength work).
+  if (longWarm && m.id !== 'recovery') warm = Math.max(warm, finisher ? 5 : 10);
   if (mins - warm - cool < 8) { warm = Math.min(warm, 3); cool = Math.min(cool, 2); }
   return { warm, cool };
 }
@@ -279,10 +294,19 @@ export function cardioFits(id, mins, finisher = false) {
  * grow through a training block (week) and halve in a deload week. `finisher`: after strength work, so a
  * shorter warm-up. Returns { method, mins, steps: [{ label, text }], summary }.
  */
-export function cardioSession(methodId, mins, { week = 1, block = 1, deload = false, finisher = false, stage = 1 } = {}) {
+export function cardioSession(methodId, mins, opts = {}) {
+  const plan = buildSession(methodId, mins, opts);
+  // Only call it a deload when the deload actually changed the session.
+  if (opts.deload) {
+    const normal = buildSession(methodId, mins, { ...opts, deload: false });
+    if (JSON.stringify(normal.steps) === JSON.stringify(plan.steps)) plan.summary = normal.summary;
+  }
+  return plan;
+}
+function buildSession(methodId, mins, { week = 1, block = 1, deload = false, finisher = false, stage = 1, longWarm = false } = {}) {
   const m = CARDIO_BY_ID[methodId] || CARDIO_BY_ID.steady;
   mins = Math.max(5, Math.round(+mins || m.min));
-  const { warm, cool } = ends(m, mins, finisher);
+  const { warm, cool } = ends(m, mins, finisher, longWarm);
   const steps = [];
   const main = Math.max(3, mins - warm - cool);
   if (warm) steps.push({ label: 'Warm-up', text: `${warm} min easy, building to steady (RPE 3–4)${m.hard && warm >= 5 ? '; finish with 2–3 short pick-ups' : ''}` });
@@ -340,9 +364,11 @@ export function cardioSession(methodId, mins, { week = 1, block = 1, deload = fa
     const fit = Math.max(2, Math.floor((main * 60 + rest) / (work + rest)));
     reps = Math.min(m.reps[1], reps, fit);
     if (deload) reps = Math.max(2, Math.ceil(reps / 2));
-    steps.push({ label: m.name, text: `${reps} × ${fmt(work)} hard (RPE ${m.rpe.split(' ')[0]}) / ${fmt(rest)} easy` });
+    // Easy intervals are brisk work and walking, not "hard".
+    const [on, off] = m.hard ? ['hard', 'easy'] : ['brisk or jog', 'walk'];
+    steps.push({ label: m.name, text: `${reps} × ${fmt(work)} ${on} (RPE ${m.rpe.split(' ')[0]}) / ${fmt(rest)} ${off}` });
     then(Math.round((reps * (work + rest) - rest) / 60));
-    summary = `${m.name}: ${reps} × ${fmt(work)} / ${fmt(rest)} easy`;
+    summary = `${m.name}: ${reps} × ${fmt(work)} ${m.hard ? '' : 'brisk '}/ ${fmt(rest)} ${off}`.replace('  ', ' ');
   }
   if (cool) steps.push({ label: 'Cool-down', text: `${cool} min easy, letting the heart rate come down` });
   return { method: m.id, mins, steps, summary: summary + (deload ? ' (deload: lighter)' : '') };
@@ -360,7 +386,7 @@ export function cardioWeek(client, slots, goal = client.goal?.primary || 'health
     fitness: { intermediate: ['aerobic-int', 'tempo', 'pyramid'], advanced: ['aerobic-int', 'tempo', 'hiit', 'sit'] },
     fatloss: { intermediate: ['hiit', 'pyramid', 'aerobic-int'], advanced: ['hiit', 'aerobic-int', 'tabata'] },
     sport: { intermediate: ['hiit', 'aerobic-int'], advanced: ['hiit', 'sit'] },
-  }[goal] || { intermediate: ['aerobic-int', 'fartlek'], advanced: ['aerobic-int', 'tempo'] };
+  }[goal] || { intermediate: ['aerobic-int', 'tempo'], advanced: ['aerobic-int', 'tempo'] };
   // Two hard sessions only when there are 4+ cardio sessions in the week (fitness goal); otherwise one.
   const maxHard = level === 'beginner' ? 0 : slots.length >= 4 && goal === 'fitness' && !riskProfile(client).ids.includes('hypertension') ? 2 : 1;
   const kindOf = slot => (typeof slot === 'string' ? slot : slot.kind) || 'day';
@@ -394,7 +420,8 @@ export function planCardio(m, client, date, deload) {
   if (m.type !== 'cardio' || !m.method || !CARDIO_BY_ID[m.method]) return m;
   const b = client ? blockInfo(client, date) : { week: 1 };
   if (m.method === 'run-walk' && !m.stage && client) { const r = runWalkStage(client, date); m.stage = r.stage; m.stageWhy = r.why; }
-  const plan = cardioSession(m.method, m.mins, { week: Math.max(1, b.week || 1), block: Math.max(1, b.blockNo || 1), deload: deload ?? !!b.deload, finisher: !!m.finisher, stage: m.stage });
+  const longWarm = !!client && riskProfile(client).ids.includes('asthma');
+  const plan = cardioSession(m.method, m.mins, { longWarm, week: Math.max(1, b.week || 1), block: Math.max(1, b.blockNo || 1), deload: deload ?? !!b.deload, finisher: !!m.finisher, stage: m.stage });
   m.mins = plan.mins; m.steps = plan.steps; m.level = plan.summary;
   return m;
 }

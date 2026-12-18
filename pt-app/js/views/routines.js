@@ -157,7 +157,7 @@ function renderMethods(ctx, openId) {
     ${LEVELS.map(l => `<section class="card"><div class="sec-head"><h3>${LEVEL_LABEL[l]}</h3><span class="meta">${intro[l]}</span></div>
       <div class="method-list">${METHODS.filter(m => m.level === l).map(card).join('')}${l === 'intermediate' ? card({ id: 'split', ...SPLIT, family: 'Programme' }) : ''}</div></section>`).join('')}
     <section class="card" id="cardio"><div class="sec-head"><h3>Cardio</h3><span class="meta">Mostly easy, a little hard.</span></div>
-      <p class="muted small">Plans keep about 80% of cardio easy (steady state, fartlek) and add one or two harder sessions only for clients with the experience and a health screen that allows it. Interval reps build through a training block and halve in the deload week. Pick a structure on any cardio item in a workout; the steps scale to the minutes set.</p>
+      <p class="muted small">Plans keep about 80% of cardio easy (steady state, with fartlek for variety: moderate, with short surges) and add one or two harder sessions only for clients with the experience and a health screen that allows it. Interval reps build through a training block and halve in the deload week. Pick a structure on any cardio item in a workout; the steps scale to the minutes set.</p>
       <div class="method-list">${CARDIO_METHODS.map(cardioCard).join('')}</div></section>
   </div>`));
   if (openId) ctx.el.querySelector('#m-' + openId)?.scrollIntoView({ block: 'center' });

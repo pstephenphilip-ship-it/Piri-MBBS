@@ -434,6 +434,7 @@ const CAT = {
   'ohp': ['Shoulders'], 'db-shoulder-press': ['Shoulders'], 'lateral-raise': ['Shoulders'], 'reverse-fly': ['Shoulders', 'Back'], 'face-pull': ['Shoulders', 'Back'],
   'biceps-curl': ['Arms'], 'hammer-curl': ['Arms'], 'triceps-pushdown': ['Arms'], 'overhead-triceps-extension': ['Arms'], 'bench-dip': ['Arms', 'Chest'],
   'calf-raise': ['Calves'],
+  'single-leg-calf-raise': ['Calves'], 'side-lying-hip-abduction': ['Hamstrings', 'Balance'], 'lateral-step-down': ['Quads'],
   'ez-bar-curl': ['Arms'], 'cable-curl': ['Arms'], 'preacher-curl': ['Arms'], 'incline-db-curl': ['Arms'],
   'db-pullover': ['Back', 'Chest'], 'shrug': ['Back', 'Shoulders'],
   'smith-incline-press': ['Chest', 'Shoulders'], 'cable-fly': ['Chest'], 'machine-shoulder-press': ['Shoulders'], 'front-raise': ['Shoulders'],

@@ -57,14 +57,15 @@ const ADD = ['Groin', ['copenhagen-short', 'copenhagen-plank']];
 const NECK = ['Neck', ['neck-isometric']];
 const CUFF = ['Rotator cuff', ['cable-external-rotation', 'face-pull']];
 const SOLEUS = ['Calves', ['seated-calf-raise', 'calf-raise']];
+const HIPS = ['Hips (side)', ['side-lying-hip-abduction', 'lateral-step-down', 'side-plank']];
 const ANTIROT = ['Core', ['pallof-press', 'suitcase-carry']];
 const ROT = ['Rotation', ['med-ball-rotational-throw', 'cable-woodchop', 'landmine-rotation']];
 const PREVENT = {
   Football: [HAM, ADD, SOLEUS], Hockey: [HAM, ADD], 'Gaelic games': [HAM, ADD], Rugby: [NECK, HAM, ADD], 'Basketball / netball': [SOLEUS, ADD, HAM],
   'Tennis / racket sports': [CUFF, ADD, ANTIROT], Cricket: [CUFF, HAM, ANTIROT], Golf: [ANTIROT, ROT, CUFF],
   'Boxing / combat sports': [NECK, ROT, CUFF],
-  Running: [SOLEUS, HAM], Cycling: [ANTIROT, HAM], Triathlon: [SOLEUS, CUFF], Swimming: [CUFF, ANTIROT], Rowing: [ANTIROT, HAM],
-  'Hyrox / functional fitness': [SOLEUS, HAM],
+  Running: [HIPS, HAM, SOLEUS], Cycling: [ANTIROT, HAM], Triathlon: [HIPS, CUFF, SOLEUS], Swimming: [CUFF, ANTIROT], Rowing: [ANTIROT, HAM],
+  'Hyrox / functional fitness': [SOLEUS, HIPS, HAM],
 };
 /** Injury-prevention items for the sport: [group, candidates] pairs. */
 export const preventionFor = sp => (sp && PREVENT[sp.sport]) || [];
@@ -103,6 +104,9 @@ export function athleticDose(id) {
   if (['copenhagen-short', 'copenhagen-plank'].includes(id)) return { sets: '2–3', reps: '15–30 s each side', rest: '45 s', style: 'standard', note: 'Prevention: groin strength' };
   if (id === 'neck-isometric') return { sets: '2', reps: '10 s each direction', rest: '30 s', style: 'standard', note: 'Prevention: build up the push gradually' };
   if (['cable-external-rotation', 'face-pull'].includes(id)) return { sets: '2–3', reps: '12–15', rest: '45 s', style: 'standard', note: 'Prevention: shoulder health' };
+  if (id === 'single-leg-calf-raise') return { sets: '3', reps: '10–15 each side', rest: '60 s', style: 'slow', note: 'Heavy calves, one leg at a time: pause at the top, slow lowering; add a dumbbell when 15 is easy' };
+  if (id === 'side-lying-hip-abduction') return { sets: '2–3', reps: '12–20 each side', rest: '45 s', style: 'standard', note: 'Prevention: side-hip strength keeps the pelvis level when running' };
+  if (id === 'lateral-step-down') return { sets: '2–3', reps: '8–12 each side', rest: '60 s', style: 'slow', note: 'Prevention: knee over toes, hips level' };
   if (['seated-calf-raise', 'calf-raise'].includes(id)) return { sets: '3', reps: '8–15', rest: '60 s', style: 'slow', note: 'Heavy calves: pause at the top, slow lowering' };
   if (['pallof-press', 'suitcase-carry'].includes(id)) return { sets: '3', reps: id === 'suitcase-carry' ? '20–30 m each side' : '8–10 each side', rest: '45 s', style: 'standard', note: 'Prevention: resist the twist' };
   if (['med-ball-rotational-throw', 'cable-woodchop', 'landmine-rotation'].includes(id)) return { sets: '3', reps: '5–6 each side', rest: '60 s', style: 'explosive', note: 'Rotational power from the hips' };

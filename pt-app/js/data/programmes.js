@@ -77,8 +77,9 @@ const DAYS = {
   'Squat & Press': [['Squat', 'plSquat2'], ['Bench', 'plBench'], ['Shoulders', 'vpush'], ['Back', 'hpull2'], ['Arms', 'tri2']],
   'Pull & Bench': [['Deadlift', 'plDead2'], ['Bench', 'plBench2'], ['Back', 'hpull'], ['Abs', 'plCore'], ['Arms', 'curl']],
   // Endurance athletes: heavy, low-rep legs, jumps and calves; little upper-body volume.
-  'Strength A': [['Legs', 'squat'], ['Hips', 'hinge2'], ['Power', 'JUMP', 'power'], ['Calves', ['calf-raise'], 'prevention'], ['Single leg', 'lunge'], ['Pull', 'hpull']],
-  'Strength B': [['Hips', 'hinge'], ['Single leg', 'lunge2'], ['Power', 'JUMP', 'power'], ['Calves', ['seated-calf-raise', 'calf-raise'], 'prevention'], ['Legs', 'squat2'], ['Push', 'hpush'], ['Pull', 'vpull']],
+  // Heavy lifts first while fresh, then jumps, calves and single-leg work.
+  'Strength A': [['Legs', 'squat'], ['Hips', 'hinge2'], ['Power', 'JUMP', 'power'], ['Calves', ['single-leg-calf-raise', 'calf-raise'], 'prevention'], ['Single leg', 'lunge'], ['Pull', 'hpull']],
+  'Strength B': [['Hips', 'hinge'], ['Legs', 'squat2'], ['Power', 'JUMP', 'power'], ['Calves', ['seated-calf-raise', 'single-leg-calf-raise', 'calf-raise'], 'prevention'], ['Single leg', 'lunge2'], ['Push', 'hpush'], ['Pull', 'vpull']],
   'Swim Strength A': [['Back', 'vpull'], ['Legs', 'squat'], ['Chest', 'hpush'], ['Rotator cuff', 'cuff', 'prevention'], ['Hips', 'hinge2'], ['Power', 'JUMP', 'power'], ['Back', 'hpull2']],
   'Swim Strength B': [['Back', 'hpull'], ['Hips', 'hinge'], ['Single leg', 'lunge'], ['Rotator cuff', 'cuff', 'prevention'], ['Rear delts', 'rear'], ['Shoulders', 'vpushEasy']],
   // In season: a full session after the match and a short power session before the next.
@@ -246,7 +247,7 @@ export function buildProgramme(client) {
   if (seated) why.push('Wheelchair user: seated upper-body days, pulling more than pushing to balance the shoulders after wheeling, rotator cuff work every week, arm-crank cardio.');
   else if (move) why.push(`Strength, balance and mobility plan: ${[goal === 'ageing' ? 'healthy ageing goal' : goal === 'mobility' ? 'moving-better goal' : '', client.training?.template === 'move' ? 'chosen by you' : '', ...I.issues, R.fallsRisk && !I.issues.length ? 'falls risk' : ''].filter(Boolean).join(', ')}. Every session has balance and mobility work, gentle leg strength and cardio for heart health.`);
   else if (mode === 'pl') why.push(`Powerlifting: squat ${S >= 3 ? 'twice' : 'once'}, bench ${S} times and deadlift ${S >= 4 ? 'twice' : 'once'} a week, with paused variations. ${sp.weeksOut != null && sp.weeksOut >= 0 ? `Meet in ${sp.weeksOut} week${sp.weeksOut === 1 ? '' : 's'}: loads are set each week from their estimated max (moderate volume, then heavier singles, then a taper).` : 'No meet date: strength blocks with a 3-week wave. Add the meet date to build to it.'}`);
-  else if (mode === 'endurance') why.push(`${sp.sport}: ${S} short strength session${S === 1 ? '' : 's'} a week with ${sp.sport === 'Swimming' ? 'heavy pulling and leg strength (starts and turns), plus rotator cuff work for the shoulders' : sp.kind === 'hybrid' ? 'heavy lifts at 4–6 reps; their own sessions cover the running and stations' : `heavy, low-rep lifts (3–6 reps)${sp.sport === 'Cycling' ? '' : ', jumps and heavy calf work'}, which improve economy and resilience without bulk`}. Lift on a hard day (their key session first, lifting at least 6 hours later) or after an easy day; never the day before a long session or race.`);
+  else if (mode === 'endurance') why.push(`${sp.sport}: ${S} short strength session${S === 1 ? '' : 's'} a week with ${sp.sport === 'Swimming' ? 'heavy pulling and leg strength (starts and turns), plus rotator cuff work for the shoulders' : sp.kind === 'hybrid' ? 'heavy lifts at 4–6 reps; their own sessions cover the running and stations' : `heavy lifts (${level === 'beginner' ? '6–8 reps while they learn them, 4–6 later' : '4–6 reps'})${sp.sport === 'Cycling' ? '' : ', jumps, heavy single-leg calf work and side-hip strength'}, which improve economy and resilience without bulk`}. Lift on a hard day (their key session first, lifting at least 6 hours later) or after an easy day; never the day before a long session or race.`);
   if (taper) why.push(taper.text);
   if (mode === 'endurance') why.push(sp.planBy ? `Their ${sp.sport.toLowerCase()} plan comes from ${sp.planBy}: this programme is the strength side only, so agree the week with them.` : `Record who writes their ${sp.sport.toLowerCase()} plan on the lifestyle page: this programme is the strength side only.`);
   else if (mode === 'season' && sp.inSeason) why.push(`${sp.sport}, ${sp.season.toLowerCase()}: ${S === 1 ? 'one short session a week' : 'a full session after the match and a short power session before the next'}, ${level === 'beginner' || young18 ? '2 sets on the main lifts, well short of failure' : '2–3 sets of 3–5 on the main lifts'} to keep strength without soreness on match day. Nothing hard the day before a match.`);
@@ -283,12 +284,14 @@ export function buildProgramme(client) {
   const prevent = sp && !move && !seated ? preventionFor(sp) : [];
   const prevCount = new Map();
   const upperDay = name => /Upper|Push|Pull|Seated/.test(name) && !/Bench|Strength [AB]/.test(name);
+  // Experienced runners already land thousands of times a week: low pogo hops from the start, even as lifting beginners.
+  const runnerPogo = mode === 'endurance' && level === 'beginner' && sp.kind !== 'hybrid' && sp.sport !== 'Cycling' && sp.sport !== 'Swimming' && cLevel !== 'beginner' && !avoid.has('pogo-hop');
   const matchDays = mode === 'season' && sp.inSeason ? matchWeekDays(sp, split.days.length) : mode === 'endurance' ? enduranceWeekDays(sp, split.days.length) : [];
   const dayTemplate = (name, k) => {
     // Within 2 days of the next match: no hard eccentric hamstring work (Nordics, Romanian deadlifts).
     const nearMatch = name === 'In-season power' || (matchDays[k] && /MD−[12]\b/.test(matchDays[k].label));
     const rot = sp?.kind === 'rotational';
-    let t = DAYS[name].filter(([, slot, kind]) => !(nearMatch && /^hinge/.test(slot)) && !(taper && (kind === 'power' || slot === 'JUMP'))).map(([g, slot, kind]) => [g, slot === 'JUMP' ? powerSlot(level, rot ? 'upper' : 'jump', I.block) : slot === 'UPPER' ? powerSlot(level, 'upper') : slot, kind]);
+    let t = DAYS[name].filter(([, slot, kind]) => !(nearMatch && /^hinge/.test(slot)) && !(taper && (kind === 'power' || slot === 'JUMP'))).map(([g, slot, kind]) => [g, slot === 'JUMP' ? (runnerPogo ? ['pogo-hop', 'drop-landing'] : powerSlot(level, rot ? 'upper' : 'jump', I.block)) : slot === 'UPPER' ? powerSlot(level, 'upper') : slot, kind]);
     t = t.filter(([g, slot], i) => !(rot && g === 'Power' && t.findIndex(([g2]) => g2 === 'Power') !== i));
     if (mode === 'season' && !sp.inSeason) {
       const power = upperDay(name) ? [['Power', powerSlot(level, 'upper'), 'power']]
@@ -297,7 +300,8 @@ export function buildProgramme(client) {
       t = [...power, ...t];
     }
     if (prevent.length) {
-      const per = mode ? 2 : 1, n = prevent.length;
+      // Endurance athletes: one prevention item a day (short sessions); other athletes two.
+      const per = mode === 'endurance' && sp.kind !== 'hybrid' ? 1 : mode ? 2 : 1, n = prevent.length;
       const picks = [...new Set(Array.from({ length: n }, (_, j) => (k * per + j) % n))].map(i => prevent[i])
         .filter(([g]) => !(nearMatch && g === 'Hamstrings') && !(g === 'Calves' && t.some(([tg]) => tg === g)) && (prevCount.get(g) || 0) < 2)
         .slice(0, per);
@@ -318,7 +322,7 @@ export function buildProgramme(client) {
     // Repeated days (push / pull / legs × 2): a heavy day and a lighter day with different exercises.
     const zone = repeat && goal === 'muscle' ? (nth === 1 ? 'heavy' : 'light') : null;
     const dayKit = withYou ? ptKit : kit;
-    let cbm = move ? { core: 1, balance: 2, mobility: 2 } : seated ? { core: 1, balance: 0, mobility: 1 } : { core: L <= 30 || (lifting && L < 75) ? 1 : 2, balance: 0, mobility: 0 };
+    let cbm = move ? { core: 1, balance: 2, mobility: 2 } : seated ? { core: 1, balance: 0, mobility: 1 } : { core: L <= 30 || (lifting && L < 75) || (mode === 'endurance' && sp.kind !== 'hybrid') ? 1 : 2, balance: 0, mobility: 0 };
     if (hyper) cbm = { ...cbm, mobility: 0, balance: Math.max(cbm.balance, 1) };
     let cardio = finisherAt.has(k) ? finisherMins : 0;
     // Candidate items in priority order with their doses.
@@ -361,7 +365,9 @@ export function buildProgramme(client) {
     // Add exercises while they fit (at least the minimum), then use the low end of set ranges if still over.
     const items = []; let t = 0;
     // Taper, race week and recovery: the main exercises only, so the session is shorter, not filled with extras.
-    for (const it of cands) { const m = mins(it); if (items.length < minN || (!taper && t + m <= avail())) { items.push(it); t += m; } }
+    // Endurance athletes: short sessions (6 exercises at most) so the lifting doesn't eat into their training.
+    const maxN = mode === 'endurance' && sp.kind !== 'hybrid' ? 6 : Infinity;
+    for (const it of cands) { const m = mins(it); if (items.length >= maxN) break; if (items.length < minN || (!taper && t + m <= avail())) { items.push(it); t += m; } }
     if (t > avail()) { for (const it of items) if (/–/.test(String(it.sets))) it.sets = String(lowSets(it.sets)); t = items.reduce((x, it) => x + mins(it), 0); }
     const md = matchDays[k];
     const nm = name === 'In-season full' ? 'Match week: full' : name === 'In-season power' ? 'Match week: power' : repeat ? `${name} ${nth}` : name;
@@ -474,7 +480,7 @@ export function buildProgramme(client) {
   // Cardio that didn't fit into a training day: planned as their own sessions on other days, not dropped.
   const ownRun = runner && !methods.includes('run-walk') && !cardioNotAdvised(CARDIO_BY_ID['run-walk'], client);
   const ownCardio = short > 0 && !youngAge ? { sessions: short, mins: ownRun ? 30 : cLevel === 'beginner' ? 20 : 30, method: ownRun ? 'run-walk' : 'steady',
-    how: `${short} × ${ownRun ? 'run–walk (their current stage)' : `${cLevel === 'beginner' ? '20–30' : '30'} min steady cardio (brisk walk, bike, swim or a machine; RPE 4–6)`} on days without a workout${cardioKit ? `. ${cardioKit}` : ''}` } : null;
+    how: `${short} × ${ownRun ? 'run–walk (their current stage)' : `${cLevel === 'beginner' ? '20–30' : '30'} min steady cardio (brisk walk, bike, swim or a machine; RPE 4–5)`} on days without a workout${cardioKit ? `. ${cardioKit}` : ''}` } : null;
   if (methods.length && R.referral.length) why.push(`Cardio kept steady for ${R.referral.join(', ')}: anything harder only if their healthcare team advises it${R.ids.includes('longcovid') ? '. Agree pacing with their long COVID service, and note how they feel a day or two after each session' : ''}.`);
   if (sp && /run|marathon|triathlon|athletics|hyrox|parkrun/i.test(sp.sport) && R.ids.includes('postnatal') && !R.postnatalOk) why.push('After birth: no running yet. Return to running is usually from about 12 weeks after a pelvic health check; until then their own sessions are walking, cycling, cross-trainer or swimming. Refer to a pelvic health physio.');
   if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to their own sessions to fit ${L} minutes`);

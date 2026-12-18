@@ -124,6 +124,16 @@ export function goalPlan(client, level) {
     notes.push('Neurological condition: controlled reps at moderate loads, no fast or maximal efforts.');
   }
   if (risk?.noFatLoss) finisher = null;
+  // Endurance athletes training for their sport: the same heavy, low-rep strength as their programme, no circuits or finishers.
+  const spE = client ? sportProfile(client) : null;
+  let why = P.why, methodsE = null;
+  if (spE?.endurance && (spE.plays || (spE.km == null && spE.hours == null)) && !has(['pregnant', 'young']) && !(has(['postnatal']) && !risk?.postnatalOk)) {
+    main = level === 'beginner' ? { sets: '2–3', reps: '6–8', rest: '2 min' } : { sets: '3', reps: '4–6', rest: '2–3 min' };
+    acc = { sets: '2', reps: '8–12', rest: '60–90 s' }; style = 'standard'; accStyle = 'standard'; top = null; finisher = null;
+    why = `Strength for ${spE.sport.toLowerCase()}: heavy, low-rep lifts with full rest and no circuits; their own training covers the fitness.`;
+    methodsE = ['straight'];
+    notes.push(`${spE.sport}: ${main.sets} × ${main.reps} on the main lifts${level === 'beginner' ? ' while they learn them, heavier (4–6) later' : ''}, accessories 2 × 8–12, no conditioning finishers.`);
+  }
 
   const sideMethods = side.flatMap(g => GOAL_RX[g].methods.slice(0, 2));
   const methods = [...new Set([...P.methods, ...sideMethods])];
@@ -154,7 +164,7 @@ export function goalPlan(client, level) {
     if (TIMED[e.pattern]) { d.reps = TIMED[e.pattern]; if (e.pattern !== 'Core') d.style = 'steady'; else if (d.style === 'explosive' || d.style === 'eccentric') d.style = 'standard'; }
     return d;
   };
-  return { primary, side, main, acc, style, accStyle, top, finisher, notes, methods, why: P.why, sets: main.sets, reps: main.reps, rest: main.rest, forItem };
+  return { primary, side, main, acc, style, accStyle, top, finisher, notes, methods: methodsE || methods, why, sets: main.sets, reps: main.reps, rest: main.rest, forItem };
 }
 
 /** Dose every exercise in a list for the client's goals (sets, reps, rest, rep style). */

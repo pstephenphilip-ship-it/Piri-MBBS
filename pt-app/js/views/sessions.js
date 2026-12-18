@@ -21,10 +21,10 @@ import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
 import { POWER, sportProfile } from '../data/sport.js';
-import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, cardioAboveLevel, machineWarning, paceGuide, wantsRun, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
+import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, cardioAboveLevel, machineWarning, cardioNotes, paceGuide, wantsRun, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
-export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
+export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog', 'Outdoor run', 'Track', 'Hill reps', 'Outdoor cycling', 'Swimming'];
 const KIND = { workout: 'Workout', catchup: 'Catch-up' };
 const FEEL = ['Great', 'Good', 'OK', 'Tired', 'Unwell / in pain'];
 const PROGRESS = ['On track', 'Ahead', 'Behind', 'Achieved', 'Needs revising'];
@@ -64,7 +64,7 @@ export function workoutFromRoutine(routine, index, avoid = new Map(), client = n
     notes: [gr.name, i.role === 'strength' ? 'Strength: work up to a top set' : i.role === 'main' ? 'Same weight each set; stop with 2–3 reps in reserve' : '', i.note].filter(Boolean).join(' · '),
   })));
   if (day.cardio) w.main.push({ type: 'cardio', machine: '', mins: day.cardio.mins, level: day.cardio.how, ...(day.cardio.method ? { method: day.cardio.method } : {}), ...(day.cardio.finisher ? { finisher: true } : {}), ...(day.cardio.kit ? { kit: day.cardio.kit } : {}) });
-  else if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, method: 'steady', finisher: true, level: 'Steady, RPE 5–6' });
+  else if (fin.cardio) w.main.push({ type: 'cardio', machine: '', mins: fin.cardio, method: 'steady', finisher: true, level: 'Steady, RPE 4–5' });
   if (routine.auto && client) { const have = new Set(w.main.map(m => m.ex)); w.main.push(...planCbm(client, { counts: day.cbm, skip: have, slot: index }).items); }
   if (routine.warmup?.mins) w.ramp.mins = routine.warmup.mins;
   w.cooldown.mins = fin.cooldown ?? 5;
@@ -163,7 +163,9 @@ function create(client, kind, extra = {}) {
 export function renderSessions(ctx, client, params) {
   const [a, b] = params;
   if (a === 'new' && b === 'programme' && client.programme) {
-    const p = client.programme, idx = params[2] != null ? +params[2] : nextProgrammeIndex(client);
+    const p = client.programme, want = params[2] != null ? +params[2] : nextProgrammeIndex(client);
+    // An out-of-range or broken link falls back to the next workout.
+    const idx = Number.isInteger(want) && p.routine.workouts[want] ? want : nextProgrammeIndex(client);
     const day = p.routine.workouts[idx];
     const s = create(client, 'workout', { title: day.name, programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } });
     s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); autoDeload(client, s); upsert(client.id, s);
@@ -325,7 +327,7 @@ function renderEditor(ctx, client, s) {
     const nOf = m => w.main.filter(x => !!x.block === !!m.block).indexOf(m) + 1;
     const mainItem = (m, i) => m.type === 'cardio' ? `<li class="main-item card">
         <div class="mi-head"><span class="slot-n">${nOf(m)}</span><strong class="grow">Cardio</strong>${moveBtns(i)}</div>
-        <div class="detail-grid three">
+        <div class="detail-grid three cardio-head">
           <label class="field"><span>Machine</span>${sel(`workout.main.${i}.machine`, CARDIO)}</label>
           <label class="field"><span>Minutes</span>${inp(`workout.main.${i}.mins`, 'type="number" min="1" inputmode="numeric"')}</label>
           <label class="field"><span>Intensity / intervals</span>${inp(`workout.main.${i}.level`, 'placeholder="e.g. 30 s hard / 60 s easy × 6"')}</label>
@@ -343,6 +345,7 @@ function renderEditor(ctx, client, s) {
         ${m.kit || impactNote(c) ? `<p class="muted small">${esc(m.kit || impactNote(c))}</p>` : ''}
         ${above ? `<div class="mi-why small">⚠ ${esc(above)}: build up with easier structures first unless you know they're ready.</div>` : ''}
         ${mw ? `<div class="mi-why small">⚠ ${esc(mw)}</div>` : ''}
+        ${cardioNotes(c, m.machine).map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
         ${cm && m.method !== 'run-walk' && (/treadmill|jog|run/i.test(m.machine || '') || (!m.machine && wantsRun(c, sportProfile(c)))) && paceGuide(c, m.method) ? `<p class="muted small">${esc(paceGuide(c, m.method))}</p>` : ''}
         ${cm && m.steps?.length ? `<ol class="cardio-steps">${m.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
         <p class="muted small">Intensity: RPE ${esc(cm.rpe)} · talk test: ${esc(cm.talk.toLowerCase())}${hr?.text ? ` · about ${esc(hr.text)}` : ''}${hr?.note ? ` · ${esc(hr.note)}` : ''}</p>
@@ -637,6 +640,12 @@ function renderEditor(ctx, client, s) {
         persist(); return draw();
       }
       if (/^workout\.main\.\d+\.(res\.mins|res\.km|machine)$/.test(e.target.dataset.k)) { persist(); return draw(); }
+      // A new date can fall in a different block week: re-plan planned cardio items (not ones already logged).
+      if (e.target.dataset.k === 'date' && s.workout?.main?.some(m => m.type === 'cardio' && m.method)) {
+        const cl = store.getClient(client.id);
+        for (const m of s.workout.main) if (m.type === 'cardio' && m.method && !m.done && !m.res?.mins && m.stageWhy !== 'Stage chosen by you') { if (m.method === 'run-walk') delete m.stage; planCardio(m, cl, s.date, s.workout.deload ? true : undefined); }
+        persist(); return draw();
+      }
       if (/^workout\.main\.\d+\.(sets|style|reps|rest)$/.test(e.target.dataset.k) || /^(duration|workout\.cooldown\.mins)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
     if (e.target.matches('[data-method]')) {

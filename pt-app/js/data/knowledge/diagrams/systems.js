@@ -272,8 +272,8 @@ function zones() {
   const Z = [
     [50, 60, 'z1', 'Recovery', '2–3', 'Chat or sing', '90–108', 'Recovery'],
     [60, 70, 'z2', 'Aerobic base', '4–5', 'Full sentences', '108–126', 'Endurance base'],
-    [70, 80, 'z3', 'Tempo', '6–7', 'Short sentences', '126–144', 'Aerobic fitness'],
-    [80, 90, 'z4', 'Threshold', '8', 'A few words', '144–162', 'Lactate threshold'],
+    [70, 80, 'z3', 'Moderate', '6', 'Short sentences', '126–144', 'Aerobic fitness'],
+    [80, 90, 'z4', 'Tempo / threshold', '7–8', 'A few words', '144–162', 'Lactate threshold'],
     [90, 100, 'z5', 'Maximal', '9–10', 'Can\'t talk', '162–180', 'VO₂ max, speed'],
   ];
   const rows = ['Zone', '% of max HR', 'RPE (0–10)', 'Talk test', 'Age 40 (bpm)', 'Main benefit'];
