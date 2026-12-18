@@ -11,7 +11,8 @@ import { planCbm, cbmDose, ladderHint, nextStep, prevStep, BLOCK_LABEL, guard, s
 import { blockInfo, deloadSignals, applyDeload, clearDeloadMarks, DELOAD_RULES } from '../data/weekly.js';
 import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
-import { screening, latestAssessment, riskProfile } from '../data/screening.js';
+import { screening, latestAssessment, riskProfile, conditionIds } from '../data/screening.js';
+import { STRETCH_METHODS, STRETCH_ORDER, stretchAdvice, PARTNER_NOTE } from '../data/stretching.js';
 import { RAMPS, RAMP_TYPES, PHASES, autoRamp, adaptRampItem } from '../data/warmups.js';
 import { clientLevel, METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet, levelOnly, SET_TYPES, setType } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
@@ -311,11 +312,24 @@ function renderEditor(ctx, client, s) {
       while (m.log.length < want) m.log.push({ kg: '', reps: '' });
       while (m.log.length > want && m.log.length > 1 && !m.log.at(-1).kg && !m.log.at(-1).reps) m.log.pop();
     }
-    const stretchRow = (list, i, kind) => `<li class="slot">
-      <span class="slot-n">${i + 1}</span>
+    // How each cool-down stretch is done: a plain hold, or PNF / MET / RI (see data/stretching.js).
+    const sAdv = stretchAdvice([...conditionIds(store.getClient(client.id))]);
+    const stretchHow = i => {
+      const st = w.statics[i]; if (!st.ex) return '';
+      const id = STRETCH_METHODS[st.how] ? st.how : 'maintenance', M = STRETCH_METHODS[id];
+      const opts = STRETCH_ORDER.map(k => { const no = sAdv.block.get(k); return `<option value="${k}" ${k === id ? 'selected' : ''} ${no && k !== id ? 'disabled' : ''}>${esc(STRETCH_METHODS[k].name)}${STRETCH_METHODS[k].partner ? ' (partner)' : ''}${no ? ' · not advised' : sAdv.warn.has(k) ? ' · ⚠' : ''}</option>`; }).join('');
+      const warn = sAdv.block.get(id) || sAdv.warn.get(id);
+      return `<div class="slot-how"><select class="slot-how-sel" data-stretch-how="${i}" aria-label="How to do this stretch">${opts}</select>
+        ${id !== 'maintenance' ? `<p class="small muted" style="margin:0">${esc(M.cue)}</p>` : ''}
+        ${M.partner ? `<p class="small muted" style="margin:0">${esc(PARTNER_NOTE)}</p>` : ''}
+        ${warn ? `<div class="mi-why small">⚠ ${esc(warn)}.</div>` : sAdv.block.size && i === w.statics.findIndex(x => x.ex) ? `<p class="small muted" style="margin:0">Other methods locked: ${esc([...new Set(sAdv.block.values())].join('; '))}.</p>` : ''}</div>`;
+    };
+    const stretchRow = (list, i, kind) => `<li class="slot ${kind === 'stat' && w[list][i].ex ? 'has-how' : ''}">
+      <div class="slot-line"><span class="slot-n">${i + 1}</span>
       <div class="slot-main">${exBtn(`workout.${list}.${i}.ex`, kind === 'dyn' ? 'Choose a dynamic stretch' : 'Choose a static stretch')}</div>
       <input class="slot-dose" data-k="workout.${list}.${i}.${kind === 'dyn' ? 'reps' : 'hold'}" value="${esc(w[list][i][kind === 'dyn' ? 'reps' : 'hold'])}" aria-label="${kind === 'dyn' ? 'Reps' : 'Hold'}">
-      <button type="button" class="icon-btn sm" data-rm="${list}.${i}" aria-label="Remove">✕</button></li>`;
+      <button type="button" class="icon-btn sm" data-rm="${list}.${i}" aria-label="Remove">✕</button></div>
+      ${kind === 'stat' ? stretchHow(i) : ''}</li>`;
     const cardio = (key, n, label) => `<section class="card stack">
       <h3><span class="step-n">${n}</span>${label}</h3>
       <div class="detail-grid three">
@@ -662,6 +676,13 @@ function renderEditor(ctx, client, s) {
       if (!e.target.value) { s.workout.main.forEach(m => { delete m.group; delete m.scheme; }); s.workout.main = s.workout.main.filter(m => !m.auto); }
       else prescribe();
       persist(); draw(); if (e.target.value) toast(`Applied: ${METHOD_BY_ID[e.target.value].name}`); return;
+    }
+    if (e.target.matches('[data-stretch-how]')) {
+      const st = s.workout.statics[+e.target.dataset.stretchHow], id = e.target.value;
+      const was = STRETCH_METHODS[st.how || 'maintenance'];
+      if (id === 'maintenance') delete st.how; else st.how = id;
+      if (!st.hold || st.hold === was?.dose || /^\d+\s*s$/.test(st.hold)) st.hold = STRETCH_METHODS[id].dose;   // keep a hold you typed yourself
+      persist(); draw(); return;
     }
     if (e.target.matches('[data-set-type]')) {
       const [i, j] = e.target.dataset.setType.split('.').map(Number); const m = s.workout.main[i];

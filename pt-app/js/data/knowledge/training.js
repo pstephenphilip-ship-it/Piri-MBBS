@@ -350,7 +350,7 @@ ${table(['Type', 'Description', 'When to use'], [
   ['<strong>Ballistic</strong>', 'Bouncing or swinging beyond the normal range using momentum', 'Generally not recommended; only for specific sports, with experience. Triggers the stretch reflex and risks injury'],
   ['<strong>Active</strong>', 'The person holds the stretch using their own muscles (often the antagonist)', 'Any time; builds control'],
   ['<strong>Passive</strong>', 'An external force (partner, strap, gravity, machine) holds the stretch', 'Developmental work; relaxed cool-downs. Partners must apply force slowly and communicate'],
-  ['<strong>PNF</strong> (proprioceptive neuromuscular facilitation)', 'Stretch, then contract the stretched muscle isometrically for about 6–10 s, relax, then stretch further (contract-relax)', 'Fastest ROM gains; trained clients, with a competent partner'],
+  ['<strong>PNF</strong> (proprioceptive neuromuscular facilitation)', 'Stretch, then contract the stretched muscle isometrically for about 6–10 s, relax, then stretch further (contract-relax)', 'Fastest ROM gains; trained clients, with a competent partner. See ' + kb('programming', 'pnf-met', 'PNF, MET & reciprocal inhibition')],
 ])}
 <p>Long static stretches (over about 60 s) just before power or strength work can slightly reduce performance, so use dynamic stretches in warm-ups. Short static stretches to correct a specific restriction (e.g. tight calves before squats) are fine.</p>
 
@@ -371,6 +371,74 @@ ${quiz([
   ['Which type of stretching suits a warm-up best?', 'Dynamic stretching.'],
   ['Why is ballistic stretching generally not recommended?', 'It uses momentum past the normal range, triggering the stretch reflex and increasing injury risk.'],
   ['Briefly describe PNF stretching.', 'Stretch the muscle, contract it isometrically against resistance, relax, then stretch it further.'],
+])}`,
+  },
+  {
+    id: 'pnf-met', group: 'Programme design', title: 'PNF, MET & reciprocal inhibition',
+    summary: 'Contract-relax, CRAC, RI and muscle energy technique: what they are and how to coach them',
+    body: `
+<p>These are <strong>contraction-based stretches</strong>: the client tightens a muscle during the stretch, so the target muscle then lets you take it further than a plain hold would. They are used in cool-downs or separate flexibility sessions to <strong>increase range of movement</strong> in muscles that are tight, such as hamstrings, hip flexors, calves and chest.</p>
+
+<h3>The terms</h3>
+${table(['Term', 'What it means', 'In one line'], [
+  ['<strong>PNF</strong>', 'Proprioceptive neuromuscular facilitation. The umbrella name for stretches that use muscle contractions. It came from rehabilitation and is now common in sport and PT.', 'Stretch + contract + relax'],
+  ['<strong>CR</strong>: contract-relax', 'Stretch the target muscle, the client contracts <em>that same muscle</em> isometrically against your resistance, relaxes, and you move into the new range. Sometimes called <em>hold-relax</em> or <em>post-isometric relaxation</em> (PIR).', 'Push into the trainer, then go further'],
+  ['<strong>RI</strong>: reciprocal inhibition', 'When a muscle contracts, its opposite muscle (antagonist) is reflexively told to relax. In an RI stretch the client contracts the <em>opposite</em> muscle to pull further into the stretch. No partner is needed.', 'Pull yourself further in'],
+  ['<strong>CRAC</strong>: contract-relax-antagonist-contract', 'Contract-relax, then the client contracts the opposite muscle to move further. It combines CR and RI.', 'Push, relax, pull further'],
+  ['<strong>MET</strong>: muscle energy technique', 'From osteopathy. The same idea as CR (or RI), but with a <strong>much lighter</strong> contraction, about 10–20% effort, and precise positioning at the first point of tension. Gentle enough for most clients. (Not the same as METs, the units of exercise intensity.)', 'A light contract-relax'],
+])}
+
+<h3>Why they work</h3>
+<ul>
+  <li><strong>Autogenic inhibition</strong>: tension in a muscle is sensed by its Golgi tendon organs (${kb('physiology', 'nervous-system', 'see the nervous system')}), which help it relax after a contraction. This is the traditional explanation for CR.</li>
+  <li><strong>Reciprocal inhibition</strong>: contracting the agonist relaxes the antagonist. This is the reason RI and the last phase of CRAC help.</li>
+  <li><strong>Stretch tolerance</strong>: research suggests the main reason for the gain is that the nervous system becomes more <em>tolerant</em> of the stretch, rather than the muscle getting longer there and then. Regular practice over weeks is what lasts.</li>
+</ul>
+${callout('key', 'Key facts', `<ul>
+<li>Contractions are <strong>isometric</strong> (no movement) and <strong>sub-maximal</strong>: MET 10–20%, PNF about 20–50%. Hard contractions add little and increase risk.</li>
+<li>Contract 5–10 s, relax 2–3 s, then move into the new range and hold 10–15 s.</li>
+<li>2–3 rounds per muscle, 2–3 times a week.</li>
+<li>Use after training or in a separate session, not just before power or heavy strength work.</li>
+</ul>`)}
+
+<h3>Coaching it: supine hamstring example</h3>
+<ol>
+  <li><strong>Explain and get consent</strong> for hands-on work, and agree a stop signal.</li>
+  <li>Client lies on their back, the other leg straight on the floor. Lift the straight leg until they feel <strong>mild tension</strong> in the hamstrings. Support the leg at the ankle or calf, not behind the knee.</li>
+  <li><strong>CR / MET</strong>: "Push your heel down into my shoulder, gently, about a quarter of your effort… keep breathing." Hold 6–10 s (MET: 10–20% effort, 5–10 s).</li>
+  <li>"Relax, breathe out." Wait 2–3 s, then slowly lift the leg into the new range and hold 10–15 s.</li>
+  <li><strong>CRAC</strong>: after relaxing, "Now lift your leg towards you yourself" (hip flexors and quads contract), then hold the new range.</li>
+  <li><strong>RI on their own</strong>: lying with a strap, they actively lift the leg higher using the hip flexors and hold 6–10 s, without pulling hard on the strap.</li>
+  <li>Repeat 2–3 rounds, then do the other side.</li>
+</ol>
+
+${table(['Muscle', 'Position', 'Client pushes (CR / MET)', 'Client pulls (RI / CRAC)'], [
+  ['Hamstrings', 'Lying, straight leg raised', 'Heel down towards the floor', 'Leg up towards the chest'],
+  ['Hip flexors', 'Half-kneeling, or lying at the edge of a bench', 'Knee forwards / up', 'Glutes squeeze, hip extends'],
+  ['Calves', 'Lying or sitting, leg straight', 'Toes away (point the foot)', 'Toes towards the shin'],
+  ['Chest', 'Seated or standing, arms out to the side', 'Arms forwards against your hands', 'Squeeze the shoulder blades back'],
+  ['Adductors', 'Seated butterfly, or lying with legs apart', 'Knees together', 'Knees out (glutes and abductors)'],
+])}
+
+${callout('warn', 'Safety and scope', `<ul>
+<li>These are for <strong>tight but healthy</strong> muscles. Pain, recent injury or a joint that won't move normally needs referral, not stretching.</li>
+<li><strong>Pregnancy and postnatal, hypermobility</strong>: don't aim to increase range; stay with maintenance stretches.</li>
+<li><strong>High blood pressure or heart conditions</strong>: keep contractions light (MET level) and keep breathing; holding the breath while pushing raises blood pressure.</li>
+<li><strong>Osteoporosis</strong>: gentle pressure only; no forced spinal bending or twisting.</li>
+<li><strong>Joint replacements</strong>: stay within the movement limits they were given after surgery.</li>
+<li>Always move slowly, watch their face and breathing, and stop at mild tension, never pain.</li>
+</ul>`)}
+
+${callout('pt', 'In the app', `<p>In a workout's <strong>Static stretches</strong>, pick a method for each stretch: maintenance, developmental, RI, MET, CR or CRAC. The cue appears under the stretch, the hold is filled in, and methods that don't suit the client's health screen are locked or carry a warning. The same list is in Library → Methods.</p>`)}
+
+${quiz([
+  ['What does PNF stand for?', 'Proprioceptive neuromuscular facilitation.'],
+  ['In contract-relax, which muscle contracts?', 'The muscle being stretched, isometrically, against the trainer\'s resistance.'],
+  ['What is reciprocal inhibition?', 'When a muscle contracts, its opposite muscle relaxes. An RI stretch uses the opposite muscle to pull further into the stretch.'],
+  ['What does CRAC add to contract-relax?', 'After relaxing, the client contracts the opposite (antagonist) muscle to move further into the stretch.'],
+  ['How does MET differ from PNF contract-relax?', 'MET uses a much lighter contraction (about 10–20% effort) and careful positioning at the first point of tension.'],
+  ['Why should a client with high blood pressure not hold their breath during the contraction?', 'Breath-holding while pushing raises blood pressure; keep contractions light and keep breathing.'],
+  ['Name one client group who should not use these to increase range.', 'Pregnant or postnatal clients, or clients with hypermobility.'],
 ])}`,
   },
   {

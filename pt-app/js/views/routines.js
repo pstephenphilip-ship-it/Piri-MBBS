@@ -9,6 +9,7 @@ import { EXERCISES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT } from '../data/methods.js';
 import { CARDIO_METHODS, cardioSession } from '../data/cardio.js';
+import { STRETCH_METHODS, STRETCH_ORDER, PARTNER_NOTE } from '../data/stretching.js';
 import { esc, h, toast, chevron } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -163,6 +164,12 @@ function renderMethods(ctx, openId) {
     <section class="card" id="cardio"><div class="sec-head"><h3>Cardio</h3><span class="meta">Mostly easy, a little hard.</span></div>
       <p class="muted small">Plans keep about 80% of cardio easy (steady state, with fartlek for variety: moderate, with short surges) and add one or two harder sessions only for clients with the experience and a health screen that allows it. Interval reps build through a training block and halve in the deload week. Pick a structure on any cardio item in a workout; the steps scale to the minutes set.</p>
       <div class="method-list">${CARDIO_METHODS.map(cardioCard).join('')}</div></section>
+    <section class="card" id="stretching"><div class="sec-head"><h3>Stretching</h3><span class="meta">Holds, PNF, MET and RI.</span></div>
+      <p class="muted small">Pick one for any stretch in a workout's cool-down. Contraction-based methods (RI, MET, CR, CRAC) increase range faster than plain holds; they aren't used to push range in pregnancy, postnatally or with hypermobility. <a href="#/knowledge/programming/pnf-met">How they work</a>.</p>
+      <div class="method-list">${STRETCH_ORDER.map(id => { const m = STRETCH_METHODS[id]; return `<details class="method-card" id="m-s-${id}" ${'s-' + id === openId ? 'open' : ''}>
+        <summary><div class="grow"><div class="title">${esc(m.name)}</div><div class="sub">${esc(m.what)}</div></div><span class="tag">${m.partner ? 'Partner' : 'Solo'}</span></summary>
+        <div class="method-body"><p><strong>Dose:</strong> ${esc(m.dose)}</p><p>${esc(m.cue)}</p>${m.partner ? `<p class="muted small">${esc(PARTNER_NOTE)}</p>` : ''}</div>
+      </details>`; }).join('')}</div></section>
   </div>`));
   if (openId) ctx.el.querySelector('#m-' + openId)?.scrollIntoView({ block: 'center' });
 }

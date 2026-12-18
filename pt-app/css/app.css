@@ -1245,3 +1245,10 @@ html { scroll-padding-bottom: calc(var(--tabbar-h, 0px) + 90px); }
 .set-n:has(.set-type:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .set-tech.warm { background: var(--muted); }
 .set-log-head span:first-child::after { content: ' ▾'; font-size: 9px; }
+
+/* Static stretch rows: the stretch on one line, how to do it underneath. */
+.slot { flex-direction: column; align-items: stretch; }
+.slot-line { display: flex; align-items: center; gap: 8px; }
+.slot-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 0 4px 30px; }
+.slot-how-sel { width: 100%; min-width: 0; max-width: 340px; min-height: 36px; padding: 6px 10px; font-size: 14px; }
+.slot.has-how { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
