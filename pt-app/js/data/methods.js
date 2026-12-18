@@ -644,9 +644,16 @@ export function clientLevel(client) {
   return { level, auto, why, conditions: ids };
 }
 
-/** Reason a method isn't advised for this client, or ''. */
+/**
+ * Reason a method isn't advised for this client, or ''. Health reasons come first (they block);
+ * "Needs … experience" is only about their level, so the trainer can still choose it with a warning.
+ */
 export function notAdvisedReason(meth, level, ids, avoid = new Map()) {
-  if (rank(meth.level) > rank(level)) return `Needs ${meth.level} experience`;
+  return healthReason(meth, ids, avoid) || (rank(meth.level) > rank(level) ? `Needs ${meth.level} experience` : '');
+}
+/** True when a not-advised reason is only about experience (a warning, not a block). */
+export const levelOnly = r => /^Needs \w+ experience$/.test(r || '');
+function healthReason(meth, ids, avoid) {
   const has = list => list.find(id => ids.includes(id));
   if ((meth.failure || meth.fatiguing) && has(STRAIN)) {
     const id = has(STRAIN);
@@ -726,7 +733,7 @@ export function recommendMethods(client) {
   for (const m of METHODS) { const r = notAdvisedReason(m, level, ids, avoid); if (r) notAdvised.set(m.id, r); }
   const recommended = [...recs].filter(([id]) => !notAdvised.has(id)).map(([id, reason]) => ({ method: METHOD_BY_ID[id], reason }));
   const chosen = client.training?.method;
-  const def = chosen && METHOD_BY_ID[chosen] && !notAdvised.has(chosen) ? chosen : recommended[0]?.method.id || 'straight';
+  const def = chosen && METHOD_BY_ID[chosen] && (!notAdvised.has(chosen) || levelOnly(notAdvised.get(chosen))) ? chosen : recommended[0]?.method.id || 'straight';
 
   let split = null;
   if (days >= 4 && rank(level) >= 1) split = { text: `${days} days a week: use a split routine`, routines: days >= 6 ? (level === 'advanced' ? ['ppl-6', 'arnold-split'] : ['ppl-6', 'ppl-3']) : days >= 5 ? ['bro-split', 'ppl-3', 'upper-lower'] : ['upper-lower', 'phul', 'five-three-one'] };

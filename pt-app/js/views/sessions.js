@@ -13,7 +13,7 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment, riskProfile } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, autoRamp, adaptRampItem } from '../data/warmups.js';
-import { clientLevel, METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
+import { clientLevel, METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet, levelOnly } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
@@ -387,6 +387,7 @@ function renderEditor(ctx, client, s) {
           ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
           ${m.block && m.why ? `<div class="mi-why small muted">Why: ${esc(m.why)}</div>` : ''}
           ${tech ? `<div class="mi-tech small"><strong>${esc(tech.name)}</strong> ${esc(tech.cue)}${spotterNote(m) ? `<span class="mi-spot">⚠ ${esc(spotterNote(m))}</span>` : ''}</div>` : ''}
+          ${tech && techOk().get(m.tech) ? `<div class="mi-why small">⚠ ${levelOnly(techOk().get(m.tech)) ? `Above their experience (${esc(techOk().get(m.tech).toLowerCase())}): your call, so watch their form and keep it to one or two sets.` : `Not advised: ${esc(techOk().get(m.tech))}.`}</div>` : ''}
           ${setLog(m, i, last)}
           <details class="mi-plan" data-plan-i="${i}" ${planItems.has(m) ? 'open' : ''}><summary class="small">Edit plan: sets, reps, load, rest, rep style, technique</summary>
             <div class="detail-grid four">
@@ -397,7 +398,7 @@ function renderEditor(ctx, client, s) {
             </div>
             <label class="field mi-style"><span>Rep style</span><select data-k="workout.main.${i}.style"><option value="">Not set</option>${Object.entries(REP_STYLES).map(([k, v]) => `<option value="${k}" ${m.style === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
               ${st ? `<small class="muted">${esc(st.cue)}</small>` : ''}</label>
-            <label class="field mi-style"><span>Technique</span><select data-tech="${i}"><option value="">None (straight sets)</option>${Object.entries(TECHNIQUES).map(([k, v]) => { const no = techOk().get(k); return `<option value="${k}" ${m.tech === k ? 'selected' : ''} ${no && m.tech !== k ? 'disabled' : ''}>${esc(v.name)}${no ? ` · not advised: ${esc(no)}` : ''}</option>`; }).join('')}</select>
+            <label class="field mi-style"><span>Technique</span><select data-tech="${i}"><option value="">None (straight sets)</option>${Object.entries(TECHNIQUES).map(([k, v]) => { const no = techOk().get(k), warnOnly = levelOnly(no); return `<option value="${k}" ${m.tech === k ? 'selected' : ''} ${no && !warnOnly && m.tech !== k ? 'disabled' : ''}>${esc(v.name)}${warnOnly ? ` · ⚠ ${esc(no.toLowerCase())}` : no ? ` · not advised: ${esc(no)}` : ''}</option>`; }).join('')}</select>
               <small class="muted">${tech ? (m.techBy === 'you' ? 'Chosen by you.' : 'Suggested for the goals.') : 'Drop sets, rest-pause, cluster sets, forced reps, negatives or pyramids on this exercise.'}</small></label>
             ${inp(`workout.main.${i}.notes`, 'class="mi-notes" placeholder="Coaching notes (cues, regression)…"')}
           </details>
@@ -475,7 +476,7 @@ function renderEditor(ctx, client, s) {
       const rec = recommendMethods(store.getClient(client.id));
       const recIds = new Set(rec.recommended.map(x => x.method.id));
       const cur = METHOD_BY_ID[w.method];
-      const opt = m => { const no = rec.notAdvised.get(m.id); return `<option value="${m.id}" ${w.method === m.id ? 'selected' : ''} ${no && w.method !== m.id ? 'disabled' : ''}>${esc(m.name)}${m.id === rec.default ? ' (recommended)' : recIds.has(m.id) ? ' (suits)' : ''}${no ? ` · not advised: ${esc(no)}` : ''}</option>`; };
+      const opt = m => { const no = rec.notAdvised.get(m.id); return `<option value="${m.id}" ${w.method === m.id ? 'selected' : ''} ${no && !levelOnly(no) && w.method !== m.id ? 'disabled' : ''}>${esc(m.name)}${m.id === rec.default ? ' (recommended)' : recIds.has(m.id) ? ' (suits)' : ''}${levelOnly(no) ? ` · ⚠ ${esc(no.toLowerCase())}` : no ? ` · not advised: ${esc(no)}` : ''}</option>`; };
       const plan = rec.plan, g = GOAL_BY_ID[plan.primary];
       const dose = d => `<span class="tnum">${esc(d.sets)} × ${esc(d.reps)}</span> <span class="muted">· rest ${esc(d.rest)}</span>`;
       const styleTag = id => REP_STYLES[id] ? `<span class="tag" title="${esc(REP_STYLES[id].cue)}">${esc(REP_STYLES[id].name)}</span>` : '';
@@ -517,7 +518,7 @@ function renderEditor(ctx, client, s) {
           ${LEVELS.map(l => `<optgroup label="${LEVEL_LABEL[l]}">${METHODS.filter(m => m.level === l).map(opt).join('')}</optgroup>`).join('')}
         </select></label>
         ${cur ? `<p class="muted small method-what">${esc(cur.what)}${w.main.some(m => m.ex) ? ` <button type="button" class="link" data-apply-method>Re-apply</button>` : ''}</p>` : ''}
-        ${cur && rec.notAdvised.has(cur.id) ? `<div class="banner warn small"><strong>Not advised:</strong> ${esc(rec.notAdvised.get(cur.id))}.</div>` : ''}
+        ${cur && rec.notAdvised.has(cur.id) ? (levelOnly(rec.notAdvised.get(cur.id)) ? `<div class="banner warn small"><strong>Above their experience:</strong> ${esc(cur.name)} is ${cur.level === "advanced" ? "an" : "a"} ${esc(cur.level)} method. It's your call: start lighter than usual and watch their form.</div>` : `<div class="banner warn small"><strong>Not advised:</strong> ${esc(rec.notAdvised.get(cur.id))}.</div>`) : ''}
       </div>`;
     };
     const cbmHtml = () => {

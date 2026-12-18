@@ -21,7 +21,7 @@ import { GOALS, GOAL_BY_ID, TESTS, TEST_BY_ID, recommendTests, testDone, metricO
 import { screening, conditionIds, setupStatus, latestAssessment, planHold } from '../data/screening.js';
 import { CONDITION_BY_ID } from '../data/considerations.js';
 import { EXERCISES } from '../data/exercises.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, REP_STYLES, recommendMethods } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT, REP_STYLES, recommendMethods, levelOnly } from '../data/methods.js';
 import { ROUTINES } from '../data/routines.js';
 import { refreshProgramme } from '../data/programmes.js';
 import { planCbm, progressions } from '../data/cbm.js';
@@ -702,7 +702,7 @@ function renderTraining(ctx, c) {
           ${LEVELS.map(l => `<option value="${l}" ${t.level === l ? 'selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('')}</select></label>
         <label class="field"><span>Default method for new workouts</span><select data-t="method">
           <option value="">Automatic: ${esc(rec.recommended[0]?.method.name || 'Multiple (straight) sets')}</option>
-          ${METHODS.map(m => `<option value="${m.id}" ${t.method === m.id ? 'selected' : ''} ${rec.notAdvised.has(m.id) ? 'disabled' : ''}>${esc(m.name)}${rec.notAdvised.has(m.id) ? ' · not advised' : ''}</option>`).join('')}</select></label>
+          ${METHODS.map(m => `<option value="${m.id}" ${t.method === m.id ? 'selected' : ''} ${rec.notAdvised.has(m.id) && !levelOnly(rec.notAdvised.get(m.id)) && t.method !== m.id ? 'disabled' : ''}>${esc(m.name)}${levelOnly(rec.notAdvised.get(m.id)) ? ` · ⚠ ${esc(rec.notAdvised.get(m.id).toLowerCase())}` : rec.notAdvised.has(m.id) ? ' · not advised' : ''}</option>`).join('')}</select></label>
       </div>
       <ul class="ex-list small">${rec.levelWhy.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
     </section>
