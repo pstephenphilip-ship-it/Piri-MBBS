@@ -69,7 +69,8 @@ export const preventionFor = sp => (sp && PREVENT[sp.sport]) || [];
 /* ---------- power and speed ---------- */
 // Jump training builds in stages: landings, then low-intensity (extensive) jumps, then high-intensity.
 const PLYO = {
-  beginner: ['drop-landing', 'pogo-hop', 'squat-jump'],
+  // Beginners: landing mechanics and low, springy hops only; jumps for height or distance come at intermediate.
+  beginner: ['drop-landing', 'pogo-hop'],
   intermediate: ['box-jump', 'broad-jump', 'pogo-hop', 'squat-jump'],
   advanced: ['depth-jump', 'box-jump', 'broad-jump', 'lateral-hop-stick'],
 };
@@ -79,7 +80,7 @@ const OLY = ['hang-high-pull', 'push-press', 'kb-swing'];
 export function powerSlot(level, kind = 'jump', block = 1) {
   if (kind === 'upper') return UPPER_POWER;
   if (kind === 'oly') return OLY;
-  // First block for anyone new to jumping: landing mechanics before height.
+  // Landings before height: beginners stay on landings and low hops; intermediates start a block with landings and a box jump.
   const stage = level === 'advanced' ? 'advanced' : level === 'intermediate' && block > 1 ? 'intermediate' : level === 'intermediate' ? ['box-jump', 'drop-landing', 'pogo-hop'] : 'beginner';
   return Array.isArray(stage) ? stage : PLYO[stage];
 }

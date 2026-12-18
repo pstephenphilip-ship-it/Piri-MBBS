@@ -13,13 +13,14 @@ import * as store from '../store.js';
 import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening, latestAssessment, riskProfile } from '../data/screening.js';
 import { RAMPS, RAMP_TYPES, PHASES, autoRamp, adaptRampItem } from '../data/warmups.js';
-import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
+import { clientLevel, METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, REP_STYLES, TECHNIQUES, heavyEligible, recommendMethods, applyMethod, prescribeGoal, addTechniques, setTech, techAdvice, spotterNote, repsForSet } from '../data/methods.js';
 import { GOAL_BY_ID } from '../data/assessments.js';
 import { estimate, fitToTime, defaultLength } from '../data/timing.js';
 import { esc, h, toast, confirmButton } from '../ui.js';
 import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
+import { POWER } from '../data/sport.js';
 import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -248,7 +249,13 @@ function renderEditor(ctx, client, s) {
   const inp = (path, attrs = '') => `<input data-k="${path}" value="${esc(get(s, path) ?? '')}" ${attrs}>`;
   const area = (path, ph = '') => `<textarea data-k="${path}" placeholder="${esc(ph)}">${esc(get(s, path) ?? '')}</textarea>`;
   const sel = (path, opts, blank = 'Select…') => `<select data-k="${path}"><option value="">${blank}</option>${opts.map(o => `<option ${o === get(s, path) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  const flag = id => sc.avoid.has(id) ? `<span class="tag danger" title="${esc(sc.avoid.get(id).join(', '))}">Avoid</span>` : sc.caution.has(id) ? `<span class="tag warn" title="${esc(sc.caution.get(id).join(', '))}">Caution</span>` : '';
+  // Above the client's level (a prompt, not a block): jumps and explosive moves say to teach landings first.
+  const LV = ['Beginner', 'Intermediate', 'Advanced'], cLevel = clientLevel(store.getClient(client.id)).level;
+  const aboveLevel = id => { const e = EX[id]; if (!e || LV.indexOf(e.level) <= LV.indexOf(cLevel[0].toUpperCase() + cLevel.slice(1))) return '';
+    const jump = POWER.has(id) || ['burpee', 'squat-jump', 'jumping-jack', 'lateral-hop-stick'].includes(id);
+    return `${e.name} is ${e.level.toLowerCase()}; ${client.name.split(' ')[0]} is ${cLevel}.${jump ? ' Teach landings first (drop landings, low pogo hops), or use a low-impact version.' : ' Check they have the basics, or use an easier version.'}`; };
+  const flag = id => sc.avoid.has(id) ? `<span class="tag danger" title="${esc(sc.avoid.get(id).join(', '))}">Avoid</span>` : sc.caution.has(id) ? `<span class="tag warn" title="${esc(sc.caution.get(id).join(', '))}">Caution</span>`
+    : aboveLevel(id) ? `<span class="tag warn" title="${esc(aboveLevel(id))}">Above level</span>` : '';
   const exBtn = (path, placeholder) => {
     const id = get(s, path); const e = EX[id];
     return `<button type="button" class="ex-pick ${e ? 'set' : ''}" data-pick="${path}">${e ? esc(e.name) : esc(placeholder)}</button>${e ? flag(id) : ''}${e ? `<a class="ex-open" href="#/exercises/${id}" aria-label="Open ${esc(e.name)}">ⓘ</a>` : ''}`;
@@ -368,6 +375,7 @@ function renderEditor(ctx, client, s) {
         </button>` : `<div class="mi-head"><span class="slot-n">${nOf(m)}</span><div class="grow slot-main">${exBtn(`workout.main.${i}.ex`, 'Choose an exercise')}</div>${moveBtns(i)}</div>`}
         ${open && m.ex ? `<div class="mi-body">
           <div class="mi-tools"><span class="mi-tool-l"><button type="button" class="ex-pick set" data-pick="workout.main.${i}.ex">Swap exercise</button><a class="ex-open" href="#/exercises/${m.ex}" aria-label="How to do ${esc(e.name)}">ⓘ</a></span>${moveBtns(i)}</div>
+          ${aboveLevel(m.ex) && !sc.avoid.has(m.ex) ? `<div class="mi-why small">⚠ ${esc(aboveLevel(m.ex))}</div>` : ''}
           ${m.scheme ? `<div class="mi-scheme small">${esc(m.scheme)}</div>` : ''}
           ${m.block && m.why ? `<div class="mi-why small muted">Why: ${esc(m.why)}</div>` : ''}
           ${tech ? `<div class="mi-tech small"><strong>${esc(tech.name)}</strong> ${esc(tech.cue)}${spotterNote(m) ? `<span class="mi-spot">⚠ ${esc(spotterNote(m))}</span>` : ''}</div>` : ''}
@@ -433,7 +441,7 @@ function renderEditor(ctx, client, s) {
       const auto = autoRamp(s.title, w.main.map(m => EX[m.ex]), P);
       const type = RAMPS[w.ramp.type] ? w.ramp.type : auto, R = RAMPS[type];
       const jumpRisk = ['squat-jump', 'burpee', 'jumping-jack'].map(id => sc.avoid.get(id) || sc.caution.get(id)).find(Boolean);
-      const rules = { avoid: sc.avoid, caution: sc.caution, noJump: !!jumpRisk || P.gentle.length > 0 || P.fallsRisk, noFloor: P.floorHard || P.nonAmbulant };
+      const rules = { avoid: sc.avoid, caution: sc.caution, noJump: !!jumpRisk || P.gentle.length > 0 || P.fallsRisk, noPlyo: clientLevel(store.getClient(client.id)).level === 'beginner', noFloor: P.floorHard || P.nonAmbulant };
       const first = w.main.find(m => m.ex && EX[m.ex]);
       const count = PHASES.reduce((n, [ph]) => n + R[ph].length, 0);
       const ticked = PHASES.reduce((n, [ph]) => n + R[ph].filter((_, j) => w.ramp.checked[`${type}_${ph}_${j}`]).length, 0);
