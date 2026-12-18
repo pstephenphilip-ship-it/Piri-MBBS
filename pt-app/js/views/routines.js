@@ -3,17 +3,18 @@
 //   #/routines/for/:clientId   library, choosing a programme for a client
 //   #/routines/:id             one routine: workouts, exercises, assign to a client
 import * as store from '../store.js';
+import { openNext } from './progedit.js';
 import { ROUTINES, routineExerciseIds } from '../data/routines.js';
 import { EXERCISES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
 import { METHODS, METHOD_BY_ID, LEVELS, LEVEL_LABEL, SPLIT } from '../data/methods.js';
 import { CARDIO_METHODS, cardioSession } from '../data/cardio.js';
-import { esc, h, toast, chevron, confirmButton } from '../ui.js';
+import { esc, h, toast, chevron } from '../ui.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 let forClient = null; // client id when choosing a programme from a client file
 
-export const allRoutines = () => [...ROUTINES, ...store.listCustomRoutines()];
+export const allRoutines = () => ROUTINES;
 export const libraryTabs = active => `<nav class="seg lib-tabs" aria-label="Library">
   <a href="#/exercises" class="${active === 'exercises' ? 'active' : ''}">Exercises</a>
   <a href="#/routines" class="${active === 'routines' ? 'active' : ''}">Routines</a>
@@ -42,8 +43,8 @@ function renderList(ctx) {
   ctx.el.append(h(`<div class="stack">
     ${libraryTabs('routines')}
     ${c ? `<div class="banner ok">Choosing a programme for <strong>${esc(c.name)}</strong>. Open a routine and tap <em>Assign</em>. <a href="#/clients/${c.id}" data-cancel-for>Cancel</a></div>` : ''}
-    <p class="muted small">Ready-made programmes to assign to a client. Their next workout can then be planned in one tap, with exercises, sets and reps filled in.</p>
-    ${[['Starter programmes', list.filter(r => !r.custom && !FAMOUS.has(r.id)), true], ['Well-known programmes', list.filter(r => FAMOUS.has(r.id)), true], ['Saved by you', list.filter(r => r.custom), false]].filter(([, xs]) => xs.length).map(([title, xs, open]) => `<details class="lib-sec" ${open ? 'open' : ''}><summary><h3>${title}</h3><span class="meta">${xs.length}</span></summary>
+    <p class="muted small">Ready-made templates to assign to a client. Each client gets their own copy, which you can customise on their Training tab (or tap <em>Assign and customise</em>). Their next workout can then be planned in one tap.</p>
+    ${[['Starter programmes', list.filter(r => !FAMOUS.has(r.id)), true], ['Well-known programmes', list.filter(r => FAMOUS.has(r.id)), true]].filter(([, xs]) => xs.length).map(([title, xs, open]) => `<details class="lib-sec" ${open ? 'open' : ''}><summary><h3>${title}</h3><span class="meta">${xs.length}</span></summary>
     <div class="routine-grid">${xs.map(r => {
       const sc = c ? screening(c) : null;
       const flagged = sc ? routineExerciseIds(r).filter(id => sc.avoid.has(id)).length : 0;
@@ -84,7 +85,6 @@ function renderDetail(ctx, r) {
       ${hasOpt ? '<p class="small muted" style="margin:0">Faded exercises are swap options from a longer menu: they are not added to a planned session, but you can swap them in.</p>' : ''}
       <div class="btn-row">
         <button type="button" class="btn primary" data-assign>${c ? `Assign to ${esc(c.name.split(' ')[0])}` : 'Assign to a client'}</button>
-        ${r.custom ? '<button type="button" class="btn danger" data-del>Delete</button>' : ''}
       </div>
     </section>
     ${r.workouts.map((w, wi) => `<details class="card r-workout" ${r.workouts.length <= 3 || wi === 0 ? 'open' : ''}>
@@ -94,8 +94,6 @@ function renderDetail(ctx, r) {
   </div>`);
   ctx.el.append(root);
   root.querySelector('[data-assign]').addEventListener('click', () => assignSheet(r));
-  const del = root.querySelector('[data-del]');
-  if (del) confirmButton(del, 'Tap again to delete', () => { store.deleteCustomRoutine(r.id); toast('Routine deleted'); location.hash = '#/routines'; });
 }
 
 function assignSheet(r) {
@@ -107,7 +105,8 @@ function assignSheet(r) {
     <label class="field"><span>Client</span><select name="client"><option value="">Select…</option>${clients.map(c => `<option value="${c.id}" ${c.id === pre ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Start with</span><select name="start">${r.workouts.map((w, i) => `<option value="${i}">${esc(w.name)}</option>`).join('')}</select></label>
     <div data-info></div>
-    <button class="btn primary" type="submit">Assign</button>
+    <p class="muted small" style="margin:0">This is a template: the client gets their own copy, which you can change on their Training tab without affecting the library.</p>
+    <div class="btn-row"><button class="btn primary" type="submit">Assign</button><button class="btn" type="submit" data-then-edit>Assign and customise</button></div>
   </form></div>`);
   document.body.append(back);
   const f = back.querySelector('form');
@@ -129,10 +128,11 @@ function assignSheet(r) {
   f.elements.client.addEventListener('change', info); info();
   f.addEventListener('submit', e => {
     e.preventDefault();
+    const edit = !!e.submitter?.hasAttribute('data-then-edit');
     const id = f.elements.client.value; if (!id) { toast('Choose a client'); return; }
     store.updateClient(id, { programme: { routine: JSON.parse(JSON.stringify(r)), assigned: new Date().toISOString(), startIndex: +f.elements.start.value } });
     forClient = null; close(); toast(`${r.name} assigned`);
-    location.hash = `#/clients/${id}/sessions`;
+    if (edit) { openNext.client = id; location.hash = `#/clients/${id}/training`; } else location.hash = `#/clients/${id}/sessions`;
   });
 }
 

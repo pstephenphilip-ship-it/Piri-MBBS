@@ -27,7 +27,7 @@ import { refreshProgramme } from '../data/programmes.js';
 import { planCbm, progressions } from '../data/cbm.js';
 import { syncStatus, onStatus } from '../sync.js';
 import { renderSessions, nextProgrammeIndex } from './sessions.js';
-import { editProgramme } from './progedit.js';
+import { editProgramme, openNext } from './progedit.js';
 import { renderProgress } from './progress.js';
 import { TYPES, shortDate, timeRange, eventTitle, ymd } from './calendar.js';
 import { esc, h, chevron, toast, fmtDate, initials, ageFrom, confirmButton } from '../ui.js';
@@ -731,6 +731,7 @@ function renderTraining(ctx, c) {
     editProgramme(sec, store.getClient(c.id), () => ctx.rerender());
     sec.scrollIntoView({ block: 'start' });
   }));
+  if (openNext.client === c.id) { openNext.client = null; ctx.el.querySelector('[data-edit-prog]')?.click(); }
   ctx.el.querySelector('[data-auto-prog]')?.addEventListener('click', () => {
     store.updateClient(c.id, { programme: null }); toast('Automatic plan on'); ctx.rerender();
   });

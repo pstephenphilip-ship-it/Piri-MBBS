@@ -7,6 +7,9 @@ import { EXERCISES, CATEGORIES } from '../data/exercises.js';
 import { screening } from '../data/screening.js';
 import { esc, h, toast } from '../ui.js';
 
+/** Set by the routine library's "Assign and customise": open the editor for this client next. */
+export const openNext = { client: null };
+
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 const LIFTS = EXERCISES.filter(e => e.kind !== 'stretch');
 const catOf = id => EX[id]?.categories?.[0] || 'Other';

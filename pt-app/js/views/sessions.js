@@ -284,8 +284,7 @@ function renderEditor(ctx, client, s) {
       <div class="sess-actions">
         ${done ? '<button type="button" class="btn" data-reopen>Reopen</button>' : '<button type="button" class="btn primary" data-complete>Mark session completed</button>'}
         <button type="button" class="btn danger" data-del>Delete</button>
-      </div>
-      ${s.kind === 'workout' && s.workout.main.some(m => m.ex) ? '<button type="button" class="btn block" data-save-routine>Save this workout to the routine library</button>' : ''}`;
+      </div>`;
     root.querySelectorAll('[data-del]').forEach(btn => confirmButton(btn, 'Tap again to delete', () => {
       saveSessions(client.id, sessionsOf(client.id).filter(x => x.id !== s.id)); toast('Session deleted'); location.hash = `#/clients/${client.id}/sessions`;
     }));
@@ -759,15 +758,6 @@ function renderEditor(ctx, client, s) {
     if (t.dataset.addSlot) { const l = t.dataset.addSlot; w[l].push(l === 'dynamic' ? { ex: '', reps: '10 each side' } : { ex: '', hold: '15 s' }); persist(); return draw(); }
     if (t.dataset.suggest) { suggest(t.dataset.suggest); persist(); draw(); return toast('Suggested from the muscles in the main workout'); }
     if (t.hasAttribute('data-complete')) return complete();
-    if (t.hasAttribute('data-save-routine')) {
-      const name = (s.title || 'Workout') + ' (' + client.name.split(' ')[0] + ')';
-      const id = 'custom-' + Date.now().toString(36);
-      store.saveCustomRoutine({ id, custom: true, name, by: 'You', level: 'Custom', goal: '', frequency: '', split: 'Single workout',
-        description: `Saved from ${client.name}'s session on ${shortDate(s.date)}.`,
-        warmup: { ramp: s.workout.ramp?.type || '' }, finish: { cooldown: +s.workout.cooldown.mins || 5, statics: s.workout.statics.length },
-        workouts: [{ name: s.title || 'Workout', groups: [{ name: 'Main', items: s.workout.main.filter(m => m.ex).map(m => ({ ex: m.ex, sets: m.sets, reps: m.reps, rest: m.rest, note: m.notes || '' })) }] }] });
-      return toast('Saved to the routine library');
-    }
     if (t.hasAttribute('data-reopen')) { s.status = 'Planned'; persist(); return draw(); }
   });
 

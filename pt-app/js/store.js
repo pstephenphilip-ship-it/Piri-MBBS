@@ -25,6 +25,7 @@ function load() {
   try { db = JSON.parse(readRaw()) || { clients: [] }; }
   catch { db = { clients: [] }; }
   db.clients = (db.clients || []).map(migrate);
+  delete db.routines;
   return db;
 }
 
@@ -152,17 +153,8 @@ export function deleteEvents(ids) {
   save(db);
 }
 
-/* ---- Custom routines (saved by the trainer; built-ins live in data/routines.js) ---- */
-export function listCustomRoutines() { return load().routines || []; }
-export function saveCustomRoutine(r) {
-  const db = load(); db.routines = db.routines || [];
-  const i = db.routines.findIndex(x => x.id === r.id);
-  if (i >= 0) db.routines[i] = r; else db.routines.push(r);
-  save(db); return r;
-}
-export function deleteCustomRoutine(id) {
-  const db = load(); db.routines = (db.routines || []).filter(r => r.id !== id); save(db);
-}
+// Trainer-saved routines were removed: the library holds templates only, and each client's
+// copy is edited on their Training tab. Old saved routines are dropped on load.
 
 export function exportAll() {
   return JSON.stringify(load(), null, 2);
