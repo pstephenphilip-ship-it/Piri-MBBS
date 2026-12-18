@@ -152,7 +152,7 @@ export function applyDeload(w) {
     const sets = plannedSets(m) || 3;
     m.sets = String(Math.max(1, Math.round(sets / 2)));
     if (TECHNIQUES[m.tech] && ['drop', 'rest-pause', 'forced', 'negatives', 'cluster'].includes(m.tech)) { delete m.tech; m.techBy = 'you'; }
-    if (m.log) m.log = m.log.filter((r, j) => j < +m.sets || r.kg || r.reps);
+    if (m.log) m.log = m.log.filter((r, j) => j < +m.sets || r.kg || r.reps).map(r => TECHNIQUES[r.type] ? { ...r, type: 'straight' } : r);   // no set-by-set techniques either
     const kg = parseFloat((String(m.load || '').match(/[\d.]+(?=\s*kg)/i) || [])[0]);
     if (/deload|lighter/i.test(m.load || '')) { /* already lightened */ } else if (kg) m.load = `${Math.round(kg * 0.9 * 2) / 2} kg (deload)`; else if (!/deload/i.test(m.load || '')) m.load = [m.load, '~10% lighter'].filter(Boolean).join(', ');
     m.deloaded = true; n++;
