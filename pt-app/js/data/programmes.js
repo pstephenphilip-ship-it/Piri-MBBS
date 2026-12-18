@@ -8,7 +8,7 @@ import { clientLevel, goalPlan, heavyEligible } from './methods.js';
 import { itemMinutes } from './timing.js';
 import { muscleWeights, weeklyTarget, GROUPS, blockInfo } from './weekly.js';
 import { ageFrom } from '../ui.js';
-import { cardioWeek, cardioSession, CARDIO_BY_ID, impactNote, wantsRun, cardioNotAdvised } from './cardio.js';
+import { cardioWeek, cardioSession, CARDIO_BY_ID, impactNote, wantsRun, cardioNotAdvised, cardioLevel } from './cardio.js';
 import { sportProfile, preventionFor, powerSlot, SPEED, athleticDose, matchWeekDays, WEEKDAYS, COMP } from './sport.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -266,7 +266,9 @@ export function buildProgramme(client) {
     : '';
   const F = frame(L, gentle, hyper);
   const finisherMins = L <= 30 ? 10 : L <= 45 ? 15 : 20;
-  const cardioDayMins = Math.min(30, L - F.warm - F.cool);
+  // A cardio day uses the session (less a little core and mobility): up to 30 min for cardio beginners, up to 60 min otherwise.
+  const cLevel = cardioLevel(client).level;
+  const cardioDayMins = Math.max(20, Math.min(cLevel === 'beginner' ? 30 : 60, Math.floor((L - 3 * CBM_MIN) / 5) * 5));
   const cardioDays = Math.min(extra, cardioN);
   let wantFinishers = Math.max(0, cardioN - extra);
 
@@ -304,6 +306,7 @@ export function buildProgramme(client) {
   const finisherOrder = split.days.map((n, k) => k).sort((x, y) => (/Upper|Push|Pull|Seated/.test(split.days[y]) - /Upper|Push|Pull|Seated/.test(split.days[x])) || x - y);
   const finisherAt = new Set(finisherOrder.slice(0, wantFinishers));
   let movedCardio = 0;
+  const cardioFirst = (goal === 'fatloss' || goal === 'fitness') && !move && !seated;
   const workouts = split.days.map((name, k) => {
     const withYou = k < pt;
     const nth = (count.get(name) || 0) + 1; count.set(name, nth);
@@ -339,13 +342,16 @@ export function buildProgramme(client) {
       cands.push({ ex: id, group: gname, sets: d.sets, reps: d.reps, rest: d.rest, style: d.style, role, ...(d.note && (kind || role === 'comp' || mode) ? { note: d.note } : {}) });
     }
     const mins = it => itemMinutes({ ex: it.ex, sets: it.sets, reps: it.reps, rest: it.rest, style: it.style });
-    const minN = Math.min(cands.length, move || seated || L <= 30 ? 3 : 4);
+    let minN = Math.min(cands.length, move || seated || L <= 30 ? 3 : 4);
     const avail = () => L - F.warm - F.cool - (cbm.core + cbm.balance + cbm.mobility) * CBM_MIN - cardio;
-    const need = cands.slice(0, minN).reduce((t, it) => t + mins(it), 0);
-    // Too tight: move the cardio finisher to another day, then trim core/balance/mobility.
-    if (avail() < need && cardio) { cardio = 0; movedCardio++; }
+    const need = () => cands.slice(0, minN).reduce((t, it) => t + mins(it), 0);
     const floor = move ? { core: 0, balance: 1, mobility: 1 } : { core: 1, balance: 0, mobility: 0 };
-    for (const b of ['mobility', 'core', 'balance']) while (avail() < need && cbm[b] > floor[b]) cbm[b]--;
+    const trimCbm = () => { for (const b of ['mobility', 'core', 'balance']) while (avail() < need() && cbm[b] > floor[b]) cbm[b]--; };
+    // Too tight. Fitness and fat-loss goals keep the cardio: trim core/mobility and drop to 3 exercises first.
+    // Otherwise the cardio finisher moves to their own sessions first.
+    if (avail() < need() && cardio && cardioFirst) { trimCbm(); if (avail() < need() && minN > 3) minN = 3; }
+    if (avail() < need() && cardio) { cardio = 0; movedCardio++; }
+    trimCbm();
     // Add exercises while they fit (at least the minimum), then use the low end of set ranges if still over.
     const items = []; let t = 0;
     for (const it of cands) { const m = mins(it); if (items.length < minN || t + m <= avail()) { items.push(it); t += m; } }
@@ -457,10 +463,14 @@ export function buildProgramme(client) {
   // Cardio actually scheduled, and the rest as walks on other days.
   const finishers = out.filter(w => !w.cardioDay && w.cardio).length;
   const scheduled = cardioDays + finishers, short = cardioN - scheduled;
-  if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${[cardioDays ? `${cardioDays} cardio day${cardioDays === 1 ? '' : 's'} (${cardioDayMins} min)` : '', finishers ? `${finishers} × ${finisherMins} min after strength` : '', short > 0 ? `plus ${short} × 20–30 min brisk walk${short === 1 ? '' : 's'} on other days` : ''].filter(Boolean).join(', ')}.${methods.length ? ` ${cardioMix(methods, level === 'beginner')}` : ''}${cardioKit ? ` ${cardioKit}` : ''}`);
+  if (cardioN) why.push(`Cardio ${cardioN}× a week for ${all.includes('fatloss') ? 'fat loss' : all.includes('fitness') ? 'fitness' : 'heart health'}: ${[cardioDays ? `${cardioDays} cardio day${cardioDays === 1 ? '' : 's'} (${cardioDayMins} min)` : '', finishers ? `${finishers} × ${finisherMins} min after strength` : '', short > 0 ? `plus ${short} on their own on other days (below)` : ''].filter(Boolean).join(', ')}.${methods.length ? ` ${cardioMix(methods, cLevel === 'beginner')}` : ''}${cardioKit ? ` ${cardioKit}` : ''}`);
+  // Cardio that didn't fit into a training day: planned as their own sessions on other days, not dropped.
+  const ownRun = runner && !methods.includes('run-walk') && !cardioNotAdvised(CARDIO_BY_ID['run-walk'], client);
+  const ownCardio = short > 0 && !youngAge ? { sessions: short, mins: ownRun ? 30 : cLevel === 'beginner' ? 20 : 30, method: ownRun ? 'run-walk' : 'steady',
+    how: `${short} × ${ownRun ? 'run–walk (their current stage)' : `${cLevel === 'beginner' ? '20–30' : '30'} min steady cardio (brisk walk, bike, swim or a machine; RPE 4–6)`} on days without a workout${cardioKit ? `. ${cardioKit}` : ''}` } : null;
   if (methods.length && R.referral.length) why.push(`Cardio kept steady for ${R.referral.join(', ')}: anything harder only if their healthcare team advises it${R.ids.includes('longcovid') ? '. Agree pacing with their long COVID service, and note how they feel a day or two after each session' : ''}.`);
   if (sp && /run|marathon|triathlon|athletics|hyrox|parkrun/i.test(sp.sport) && R.ids.includes('postnatal') && !R.postnatalOk) why.push('After birth: no running yet. Return to running is usually from about 12 weeks after a pelvic health check; until then their own sessions are walking, cycling, cross-trainer or swimming. Refer to a pelvic health physio.');
-  if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to fit ${L} minutes`);
+  if (movedCardio) fitNotes.push(`cardio moved off ${movedCardio} strength day${movedCardio === 1 ? '' : 's'} to their own sessions to fit ${L} minutes`);
   if (move) why.push('Also aim for a daily walk: about 150 minutes of moderate activity a week in total.');
   if (hyper) why.push('Hypermobility: mobility work replaced by control through the range (slow lowering, end-range holds, balance); no static stretching.');
   // Conditions outside Level 3 scope: built only after clearance, and checked against their healthcare team's guidance.
@@ -478,6 +488,7 @@ export function buildProgramme(client) {
     warmup: { mins: F.warm, dynamic: 3, note: seated ? 'Seated warm-up: arm crank or wheeling, shoulder circles, band pull-aparts' : move || gentle ? 'Gentle RAMP warm-up: longer raise, supported, no jumping' : 'RAMP warm-up matched to the day' },
     finish: { cooldown: F.cooldown, statics: F.statics, note: `${F.cooldown} min cool-down${F.statics ? `, ${F.statics} static stretches` : ', no static stretching'}` },
     workouts: out,
+    ...(ownCardio ? { ownCardio } : {}),
   };
 }
 

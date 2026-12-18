@@ -114,6 +114,9 @@ export function screening(client) {
     const runner = /run|marathon|triathlon|athletics|hyrox|parkrun/i.test(client.lifestyle?.values?.sport || '');
     alerts.push({ level: runner ? 'refer' : 'caution', text: `After birth: no running or jumping yet (it needs 12+ weeks, the postnatal check cleared and no pelvic floor symptoms). Return to running is usually from about 12 weeks after a pelvic health check${runner ? ': refer to a pelvic health physio and record the outcome on the health page before running is planned' : ''}.` });
   }
+  // A runner with a recent injury: their physio guides the return to running; the PT records it.
+  if (conds.includes('recentinjury') && (/run|marathon|triathlon|athletics|hyrox|parkrun/i.test(client.lifestyle?.values?.sport || '') || /\b(run|running|jog|jogging|5 ?k|10 ?k|parkrun|couch to)\b/i.test(`${client.goal?.success || ''} ${client.goal?.why || ''}`)))
+    alerts.push({ level: 'caution', text: 'Recent injury and a running goal: the return to running is guided by their physio. Keep cardio low impact until then, and record their go-ahead on the health page.' });
   if (conds.includes('pregnant') && +v.weeks >= 16) alerts.push({ level: 'caution', text: `${v.weeks} weeks pregnant: avoid lying flat on the back for long.` });
 
   const conditions = conditionIds(client).map(id => CONDITION_BY_ID[id]);

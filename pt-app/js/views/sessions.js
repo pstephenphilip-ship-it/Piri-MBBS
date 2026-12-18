@@ -21,7 +21,7 @@ import { ymd, parseYmd, shortDate } from './calendar.js';
 import { exerciseHistory, fmtSets } from '../data/performance.js';
 import { planLoads, progressionAdvice, weekPhase } from '../data/loading.js';
 import { POWER } from '../data/sport.js';
-import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
+import { CARDIO_METHODS, CARDIO_BY_ID, cardioNotAdvised, cardioAboveLevel, machineWarning, hrTarget, planCardio, impactNote, RUN_WALK, stageText, fmtPace } from '../data/cardio.js';
 
 const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const CARDIO = ['Treadmill', 'Upright bike', 'Recumbent bike', 'Cross-trainer', 'Rowing machine', 'Stair climber', 'Air bike', 'SkiErg', 'Arm crank ergometer', 'Outdoor walk / jog'];
@@ -334,11 +334,15 @@ function renderEditor(ctx, client, s) {
     // Cardio structure: the method (steady, fartlek, intervals...), its steps and the intensity target.
     const cardioPlan = (m, i) => {
       const c = store.getClient(client.id), cm = CARDIO_BY_ID[m.method], hr = cm ? hrTarget(c, cm) : null;
-      const opts = CARDIO_METHODS.map(x => { const why = cardioNotAdvised(x, c); return `<option value="${x.id}" ${x.id === m.method ? 'selected' : ''} ${why && x.id !== m.method ? 'disabled' : ''}>${esc(x.name)}${why ? ` (${esc(why)})` : ''}</option>`; }).join('');
+      // Health reasons rule a structure out; being above their cardio experience is only a warning (your call).
+      const opts = CARDIO_METHODS.map(x => { const why = cardioNotAdvised(x, c), warn = why ? '' : cardioAboveLevel(x, c); return `<option value="${x.id}" ${x.id === m.method ? 'selected' : ''} ${why && x.id !== m.method ? 'disabled' : ''}>${esc(x.name)}${why ? ` (${esc(why)})` : warn ? ` (⚠ ${esc(warn.replace(/^Above their cardio experience/, 'above their experience'))})` : ''}</option>`; }).join('');
+      const above = cm && !cardioNotAdvised(cm, c) ? cardioAboveLevel(cm, c) : '', mw = machineWarning(m.machine, c, m.method);
       const stage = m.method === 'run-walk' ? `<label class="field"><span>Run–walk stage</span><select data-k="workout.main.${i}.stage">${RUN_WALK.map((st, j) => `<option value="${j + 1}" ${+m.stage === j + 1 ? 'selected' : ''}>${j + 1}: ${esc(stageText(j + 1))}</option>`).join('')}</select></label>
         ${m.stageWhy ? `<p class="muted small">${esc(m.stageWhy)}</p>` : ''}` : '';
       return `<label class="field"><span>Structure</span><select data-k="workout.main.${i}.method"><option value="">Your own (type it above)</option>${opts}</select></label>${stage}
         ${m.kit || impactNote(c) ? `<p class="muted small">${esc(m.kit || impactNote(c))}</p>` : ''}
+        ${above ? `<div class="mi-why small">⚠ ${esc(above)}: build up with easier structures first unless you know they're ready.</div>` : ''}
+        ${mw ? `<div class="mi-why small">⚠ ${esc(mw)}</div>` : ''}
         ${cm && m.steps?.length ? `<ol class="cardio-steps">${m.steps.map(st => `<li><strong>${esc(st.label)}:</strong> ${esc(st.text)}</li>`).join('')}</ol>
         <p class="muted small">Intensity: RPE ${esc(cm.rpe)} · talk test: ${esc(cm.talk.toLowerCase())}${hr?.text ? ` · about ${esc(hr.text)}` : ''}${hr?.note ? ` · ${esc(hr.note)}` : ''}</p>
         <p class="muted small">${esc(cm.cue)}</p>` : ''}`;
@@ -631,7 +635,7 @@ function renderEditor(ctx, client, s) {
         if (m.method) planCardio(m, store.getClient(client.id), s.date, !!s.workout.deload); else delete m.steps;
         persist(); return draw();
       }
-      if (/^workout\.main\.\d+\.res\.(mins|km)$/.test(e.target.dataset.k)) { persist(); return draw(); }
+      if (/^workout\.main\.\d+\.(res\.mins|res\.km|machine)$/.test(e.target.dataset.k)) { persist(); return draw(); }
       if (/^workout\.main\.\d+\.(sets|style|reps|rest)$/.test(e.target.dataset.k) || /^(duration|workout\.cooldown\.mins)$/.test(e.target.dataset.k) || e.target.dataset.k.startsWith('workout.ramp.checked')) { persist(); draw(); }
     }
     if (e.target.matches('[data-method]')) {

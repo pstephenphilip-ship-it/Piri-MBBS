@@ -672,7 +672,8 @@ function renderTraining(ctx, c) {
           ${w.cardio ? `<p class="small" style="margin:6px 0 0"><strong>Cardio ${esc(w.cardio.mins)} min:</strong> ${esc(w.cardio.how)}</p>` : ''}
           ${w.cbm ? `<p class="small muted" style="margin:6px 0 0">Plus ${esc(Object.entries(w.cbm).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', '))}, chosen when the session is planned.</p>` : ''}
           <div class="btn-row" style="margin-top:8px"><a class="btn sm ${i === nextI ? 'primary' : ''}" href="#/clients/${c.id}/sessions/new/programme/${i}">Plan this workout</a></div>
-        </details>`).join('')}</div>`
+        </details>`).join('')}</div>
+        ${p.routine.ownCardio ? `<p class="small" style="margin:8px 0 0"><strong>Cardio on their own:</strong> ${esc(p.routine.ownCardio.how)}. Log them as a session with a cardio item so they count on the Week and Progress pages.</p>` : ''}`
         : `${holdNote(c)}<p class="muted" style="margin:0">${c.goal?.primary ? 'No programme.' : 'Set a goal and a programme is built automatically.'}</p>`}
       <div class="btn-row" style="margin-top:10px">
         ${p && !p.auto && c.goal?.primary ? '<button type="button" class="btn sm primary" data-auto-prog>Use the automatic plan</button>' : ''}
