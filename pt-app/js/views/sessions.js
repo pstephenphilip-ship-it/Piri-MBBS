@@ -175,12 +175,14 @@ function create(client, kind, extra = {}) {
 export function renderSessions(ctx, client, params) {
   const [a, b] = params;
   if (a === 'new' && b === 'programme' && client.programme) {
-    const p = client.programme, want = params[2] != null ? +params[2] : nextProgrammeIndex(client);
+    const fill = params.includes('fill'), rest = params.slice(2).filter(x => x !== 'fill');
+    const p = client.programme, want = rest[0] != null ? +rest[0] : nextProgrammeIndex(client);
     // An out-of-range or broken link falls back to the next workout.
     const idx = Number.isInteger(want) && p.routine.workouts[want] ? want : nextProgrammeIndex(client);
     const day = p.routine.workouts[idx];
     // Starts empty: the editor offers "Fill from the programme" so the PT chooses.
     const s = create(client, 'workout', { title: day.name, programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } });
+    if (fill) { const dur = s.duration; fillFromProgramme(client, s); s.duration = dur; upsert(client.id, s); }
     location.replace(`#/clients/${client.id}/sessions/${s.id}`); return;
   }
   if (a === 'new' && KIND[b]) { const s = create(client, b); location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
@@ -225,7 +227,7 @@ function renderList(ctx, client) {
   ctx.el.append(h(`<div class="stack narrow">
     ${client.programme ? (() => { const i = nextProgrammeIndex(client); const day = client.programme.routine.workouts[i];
       return `<div class="card prog-next"><div class="grow"><div class="muted small">${esc(client.programme.routine.name)} · next up</div><strong>${esc(day.name)}</strong></div>
-        <a class="btn primary" href="#/clients/${client.id}/sessions/new/programme">Plan ${esc(day.name)}</a></div>`; })() : ''}
+        <div class="btn-row"><a class="btn primary" href="#/clients/${client.id}/sessions/new/programme">Plan ${esc(day.name)}</a><a class="btn" href="#/clients/${client.id}/sessions/new/programme/fill">Pre-filled ${esc(day.name)}</a></div></div>`; })() : ''}
     <div class="btn-row">
       <a class="btn ${client.programme ? '' : 'primary'}" href="#/clients/${client.id}/sessions/new/workout">+ ${client.programme ? 'Blank workout' : 'Plan a workout'}</a>
       <a class="btn" href="#/clients/${client.id}/sessions/new/catchup">+ Catch-up</a>
@@ -573,8 +575,6 @@ function renderEditor(ctx, client, s) {
     const pc = store.getClient(client.id), pp = pc.programme;
     const fillDay = pp ? pp.routine.workouts[s.programme && s.programme.assigned === pp.assigned && pp.routine.workouts[s.programme.index] ? s.programme.index : nextProgrammeIndex(pc)] : null;
     return `
-      ${empty ? `<div class="card fill-prog stack"><div><strong>This workout is empty.</strong> <span class="muted small">Add exercises below${prev.length ? ', copy a previous workout' : ''}${fillDay ? ' or fill it from the programme' : ', or use “Suggest for this client” for core, balance and mobility'}.</span></div>
-        ${fillDay ? `<div class="btn-row"><button type="button" class="btn sm primary" data-fill-prog>Auto-fill: ${esc(fillDay.name)}</button></div>` : ''}</div>` : ''}
       ${empty && prev.length ? `<div class="card copy-prev"><label class="field"><span>Start from a previous workout</span><select data-copy><option value="">Choose…</option>${prev.slice(0, 10).map(p => `<option value="${p.id}">${esc(shortDate(p.date))}${p.title ? ' · ' + esc(p.title) : ''} (${p.workout.main.length} items)</option>`).join('')}</select></label></div>` : ''}
       ${avoided.length ? `<div class="banner danger small"><strong>Check:</strong> ${esc(avoided.join(', '))} ${avoided.length === 1 ? 'is' : 'are'} on this client's avoid list.</div>` : ''}
       ${rampHtml()}
@@ -583,7 +583,9 @@ function renderEditor(ctx, client, s) {
         ${methodHtml()}
         <p class="muted small" style="margin:0">Mix machines, free weights and bodyweight exercises, and/or cardio.${mix ? ` <strong>Current mix:</strong> ${esc(mix)}.` : ''}</p>
         <ol class="main-list">${w.main.map((m, i) => m.block ? '' : mainItem(m, i)).join('')}</ol>
-        <div class="btn-row"><button type="button" class="btn sm primary" data-add-ex>+ Exercise</button><button type="button" class="btn sm" data-add-cardio>+ Cardio</button></div>
+        ${fillDay && !w.main.some(m => !m.block) ? `<div class="fill-prog"><button type="button" class="btn primary" data-fill-prog>Use the planned ${esc(fillDay.name)} workout</button>
+          <small class="muted">Fills in the ${esc(fillDay.name)} day from ${esc(pp.routine.name)}: exercises, sets, reps, rest, cardio and stretches. Or build it yourself below.</small></div>` : ''}
+        <div class="btn-row"><button type="button" class="btn sm ${fillDay && !w.main.some(m => !m.block) ? '' : 'primary'}" data-add-ex>+ Exercise</button><button type="button" class="btn sm" data-add-cardio>+ Cardio</button></div>
       </section>
       ${cbmHtml()}
       ${cardio('cooldown', 4, 'Cool-down: cardio machine')}
