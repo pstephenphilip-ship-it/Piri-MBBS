@@ -206,7 +206,7 @@ function openSheet(ctx, ev, fromClient = false) {
       <div data-clash></div>
       <div class="btn-row"><button class="btn primary" type="submit">${isNew ? 'Book' : 'Save'}</button>${!isNew ? `<button type="button" class="btn danger" data-del>Delete</button>` : ''}</div>
       ${!isNew && e.series ? '<button type="button" class="btn sm danger" data-del-series>Delete this and all later repeats</button>' : ''}
-      ${!isNew && e.clientId ? `<div class="btn-row"><a class="btn sm primary" data-go href="#/clients/${e.clientId}/sessions/event/${e.id}">${e.type === 'checkup' ? 'Catch-up report' : 'Plan workout / report'}</a><a class="btn sm" data-go href="#/clients/${e.clientId}">Client file</a></div>` : ''}
+      ${!isNew && e.clientId ? `<div class="btn-row"><a class="btn sm primary" data-go href="#/clients/${e.clientId}/sessions/event/${e.id}">${e.type === 'checkup' ? 'Catch-up report' : 'Plan workout / report'}</a>${e.type !== 'checkup' && store.getClient(e.clientId)?.programme ? `<a class="btn sm" data-go href="#/clients/${e.clientId}/sessions/event/${e.id}/fill">Pre-filled workout</a>` : ''}<a class="btn sm" data-go href="#/clients/${e.clientId}">Client file</a></div>` : ''}
     </form>
   </div>`);
   document.body.append(back);

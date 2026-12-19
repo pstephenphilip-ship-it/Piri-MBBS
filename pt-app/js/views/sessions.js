@@ -195,6 +195,10 @@ export function renderSessions(ctx, client, params) {
       s = create(client, ev.type === 'checkup' ? 'catchup' : 'workout', { eventId: ev.id, date: ev.date, start: ev.start, title: ev.focus || (prog ? p.routine.workouts[idx].name : ''),
         ...(prog ? { programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } } : {}) });
     }
+    // "…/fill" uses the planned programme day, but never overwrites exercises already planned.
+    if (s && params[2] === 'fill' && s.kind === 'workout' && !s.workout.main.some(m => !m.block)) {
+      const dur = s.duration; if (fillFromProgramme(client, s)) { s.duration = dur; upsert(client.id, s); }
+    }
     if (s) { location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
   }
   if (a) { const s = sessionsOf(client.id).find(x => x.id === a); if (s) return renderEditor(ctx, client, s); }
@@ -234,7 +238,7 @@ function renderList(ctx, client) {
     </div>
     ${booked.length ? `<section><div class="section-title">Booked, not planned yet</div><ul class="agenda">${booked.map(e => `
       <li class="agenda-due"><span class="grow"><strong>${esc(shortDate(e.date))} · ${esc(e.start)}</strong><span class="sub">${e.type === 'checkup' ? 'Check-up' : 'Training'}${e.focus ? ' · ' + esc(e.focus) : ''}</span></span>
-      <a class="btn sm" href="#/clients/${client.id}/sessions/event/${e.id}">${e.type === 'checkup' ? 'Start report' : 'Plan it'}</a></li>`).join('')}</ul></section>` : ''}
+      <span class="btn-row booked-btns"><a class="btn sm" href="#/clients/${client.id}/sessions/event/${e.id}">${e.type === 'checkup' ? 'Start report' : 'Plan it'}</a>${e.type !== 'checkup' && client.programme ? `<a class="btn sm" href="#/clients/${client.id}/sessions/event/${e.id}/fill">Pre-filled</a>` : ''}</span></li>`).join('')}</ul></section>` : ''}
     <section><div class="section-title">Sessions (${list.length})</div>
     ${list.length ? `<ul class="list">${list.map(s => `<li><a href="#/clients/${client.id}/sessions/${s.id}">
       <div class="grow"><div class="title">${esc(shortDate(s.date))}${s.start ? ' · ' + esc(s.start) : ''}</div><div class="sub">${esc(summary(s))}</div></div>
