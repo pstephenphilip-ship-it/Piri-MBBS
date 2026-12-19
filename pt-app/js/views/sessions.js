@@ -154,9 +154,20 @@ function autoDeload(client, s) {
   for (const m of s.workout.main) if (m.type === 'cardio') planCardio(m, client, s.date, deload);
 }
 
+/** Fill an empty workout with a programme day (the session's own day, else the next one). */
+export function fillFromProgramme(client, s) {
+  const p = client.programme; if (!p) return false;
+  const linked = s.programme && s.programme.assigned === p.assigned && p.routine.workouts[s.programme.index];
+  const idx = linked ? s.programme.index : nextProgrammeIndex(client);
+  s.programme = { assigned: p.assigned, routineId: p.routine.id, index: idx };
+  if (!s.title) s.title = p.routine.workouts[idx].name;
+  s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); autoDeload(client, s);
+  return true;
+}
+
 function create(client, kind, extra = {}) {
   const s = { id: newId(), kind, date: ymd(new Date()), start: '', title: '', status: 'Planned', created: new Date().toISOString(), report: {}, ...extra };
-  if (kind === 'workout') { s.duration = defaultLength(client, extra.eventId && store.listEvents().find(e => e.id === extra.eventId)); s.workout = blankWorkout(); if (!extra.programme) { s.workout.method = recommendMethods(client).default; s.workout.main = planCbm(client, { date: s.date }).items; } } else s.catchup = { goals: {} };
+  if (kind === 'workout') { s.duration = defaultLength(client, extra.eventId && store.listEvents().find(e => e.id === extra.eventId)); s.workout = blankWorkout(); if (!extra.programme) s.workout.method = recommendMethods(client).default; } else s.catchup = { goals: {} };
   upsert(client.id, s);
   return s;
 }
@@ -168,8 +179,8 @@ export function renderSessions(ctx, client, params) {
     // An out-of-range or broken link falls back to the next workout.
     const idx = Number.isInteger(want) && p.routine.workouts[want] ? want : nextProgrammeIndex(client);
     const day = p.routine.workouts[idx];
+    // Starts empty: the editor offers "Fill from the programme" so the PT chooses.
     const s = create(client, 'workout', { title: day.name, programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } });
-    s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); autoDeload(client, s); upsert(client.id, s);
     location.replace(`#/clients/${client.id}/sessions/${s.id}`); return;
   }
   if (a === 'new' && KIND[b]) { const s = create(client, b); location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
@@ -181,7 +192,6 @@ export function renderSessions(ctx, client, params) {
       const idx = prog ? nextProgrammeIndex(client) : null;
       s = create(client, ev.type === 'checkup' ? 'catchup' : 'workout', { eventId: ev.id, date: ev.date, start: ev.start, title: ev.focus || (prog ? p.routine.workouts[idx].name : ''),
         ...(prog ? { programme: { assigned: p.assigned, routineId: p.routine.id, index: idx } } : {}) });
-      if (prog) { s.workout = workoutFromRoutine(p.routine, idx, screening(client).avoid, client); autoDeload(client, s); upsert(client.id, s); }
     }
     if (s) { location.replace(`#/clients/${client.id}/sessions/${s.id}`); return; }
   }
@@ -560,7 +570,11 @@ function renderEditor(ctx, client, s) {
     const mix = mixOf(w);
     const avoided = [...w.main, ...w.statics].filter(m => m.ex && sc.avoid.has(m.ex)).map(m => EX[m.ex].name);
 
+    const pc = store.getClient(client.id), pp = pc.programme;
+    const fillDay = pp ? pp.routine.workouts[s.programme && s.programme.assigned === pp.assigned && pp.routine.workouts[s.programme.index] ? s.programme.index : nextProgrammeIndex(pc)] : null;
     return `
+      ${empty ? `<div class="card fill-prog stack"><div><strong>This workout is empty.</strong> <span class="muted small">Add exercises below${prev.length ? ', copy a previous workout' : ''}${fillDay ? ' or fill it from the programme' : ', or use “Suggest for this client” for core, balance and mobility'}.</span></div>
+        ${fillDay ? `<div class="btn-row"><button type="button" class="btn sm primary" data-fill-prog>Auto-fill: ${esc(fillDay.name)}</button></div>` : ''}</div>` : ''}
       ${empty && prev.length ? `<div class="card copy-prev"><label class="field"><span>Start from a previous workout</span><select data-copy><option value="">Choose…</option>${prev.slice(0, 10).map(p => `<option value="${p.id}">${esc(shortDate(p.date))}${p.title ? ' · ' + esc(p.title) : ''} (${p.workout.main.length} items)</option>`).join('')}</select></label></div>` : ''}
       ${avoided.length ? `<div class="banner danger small"><strong>Check:</strong> ${esc(avoided.join(', '))} ${avoided.length === 1 ? 'is' : 'are'} on this client's avoid list.</div>` : ''}
       ${rampHtml()}
@@ -743,6 +757,11 @@ function renderEditor(ctx, client, s) {
         const lvl = recommendMethods(store.getClient(client.id)).level;
         w.main.push({ type: 'ex', ex: id, block: b, load: '', ...cbmDose(id, lvl) }); openItems.add(w.main.at(-1)); persist(); draw();
       }, { area });
+    }
+    if (t.hasAttribute('data-fill-prog')) {
+      const dur = s.duration;
+      if (fillFromProgramme(store.getClient(client.id), s)) { if (dur) s.duration = dur; persist(); draw(); toast(`Filled from the programme: ${s.title}`); }
+      return;
     }
     if (t.hasAttribute('data-suggest-cbm')) {
       const keep = w.main.filter(m => m.block && (m.log || []).some(r => r.reps || r.kg));
