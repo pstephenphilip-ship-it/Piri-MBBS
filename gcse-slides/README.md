@@ -31,6 +31,8 @@ From now on, every new build script, spec note and finished deck is saved here.
 
 `aqa-chemistry/` holds the two-hour lesson decks for AQA GCSE Chemistry (8462), in the same style as the Biology decks (Arial, plain shapes, a PDF with every deck, Higher content tagged in red). They reuse `aqa-maths/maths_lesson.js`. `aqa-chemistry/chem_common.js` sets the purple Chemistry branding and adds a formula parser, so every formula's atom count and every balanced equation is checked when a deck is built.
 
+`aqa-chemistry/separate/` holds the Section-style (house style: Georgia titles, lilac header band, orange and red exam-question tabs) separate-science decks. `Section_4_7_OrganicChemistry_Higher.pptx` (54 slides) covers all of 4.7 at Higher tier with grade 7–9 stretch. Build it with `NODE_PATH=node_modules node aqa-chemistry/separate/build_4_7.js`; it uses `aqa_sep_template.js` (an AQA-branded copy of `edexcel-chemistry/edx_chem_template.js`) and asserts every equation and number.
+
 Build and render one deck with `aqa-chemistry/render_<lesson>.sh`; `render_template.sh` is the starting point for a new lesson. Write `^{...}` in slide text for a true superscript (e.g. `10^{−10}`), because the font has no superscript zero.
 
 | Lesson | Deck |
